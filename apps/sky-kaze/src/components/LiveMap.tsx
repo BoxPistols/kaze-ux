@@ -137,12 +137,12 @@ export const LiveMap = () => {
         closeButton: false,
         maxWidth: '220px',
       }).setHTML(`
-        <div style="font-family:'JetBrains Mono',Inter,sans-serif;font-size:14px;line-height:1.5;">
+        <div style="font-family:inherit;font-size:14px;line-height:1.5;color:#0F172A;">
           <div style="font-weight:700;margin-bottom:2px;">${hub.name}</div>
-          <div style="color:#64748B;font-size:14px;">${HUB_TYPE_LABELS[hub.type]} — ${hub.city}</div>
+          <div style="color:#475569;font-size:13px;">${HUB_TYPE_LABELS[hub.type]}・${hub.city}</div>
           <div style="margin-top:4px;font-size:14px;">
-            処理能力: <strong>${hub.capacity.toLocaleString()}</strong> t/日<br/>
-            現在荷物: <strong>${shipmentsHere}</strong> 件
+            処理能力 <strong>${hub.capacity.toLocaleString()}</strong> t/日<br/>
+            保管中の荷物 <strong>${shipmentsHere}</strong> 件
           </div>
         </div>
       `)
@@ -327,7 +327,17 @@ export const LiveMap = () => {
         left: 0,
         width: '100%',
         height: '100%',
-        '& .maplibregl-ctrl-top-right': { top: 72, right: 12 },
+        // タイルが届くまで（または届かないとき）も真っ白な面にしない
+        bgcolor: 'background.default',
+        // 拡大縮小はドライバーパネルの左へ逃がす（重ねると押せない）
+        // 狭い画面はピンチで拡大縮小できる。ボタンは要対応リストと重なるので出さない
+        '& .maplibregl-ctrl-top-right': {
+          display: { xs: 'none', md: 'block' },
+          top: 12,
+          right: { xs: 12, md: 344 },
+          margin: 0,
+        },
+        '& .maplibregl-ctrl-top-right .maplibregl-ctrl': { margin: 0 },
         '& .maplibregl-popup-content': {
           borderRadius: '8px',
           padding: '10px 12px',

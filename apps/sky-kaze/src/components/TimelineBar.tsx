@@ -1,36 +1,77 @@
 /**
- * タイムラインコントロールバー — 再生/停止/速度/経過時間/配送カウント/ログ切替
+ * タイムラインコントロールバー — 再生/停止/速度/経過時間/状況の内訳/ログ切替
  */
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import FastForwardIcon from '@mui/icons-material/FastForward'
 import ListAltIcon from '@mui/icons-material/ListAlt'
 import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import ReplayIcon from '@mui/icons-material/Replay'
-import { Box, Typography, alpha, keyframes, useMediaQuery } from '@mui/material'
+import { Box, Typography, useMediaQuery } from '@mui/material'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { motionOf } from '@/themes/motion'
 
 import { useSimulation, DRIVER_STATUS_COLOR } from '~/data/simulation'
+import { formatElapsedTime } from '~/utils/format'
 import { floatingPanelSx } from '~/utils/panelStyles'
-import { readableStatusColor } from '~/utils/readableStatusColor'
 
 const SPEEDS = [1, 2, 5, 10]
 
-// コロン点滅アニメーション（再生中のみ使用）
-const colonBlink = keyframes`
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-`
+const Divider = () => (
+  <Box
+    aria-hidden='true'
+    sx={{ width: '1px', height: 24, bgcolor: 'divider', flexShrink: 0 }}
+  />
+)
 
-// 経過時間をHH:MM:SS形式で返す（コロンを独立spanで制御するためパーツ分割）
-const formatTimeParts = (seconds: number) => {
-  const h = String(Math.floor(seconds / 3600)).padStart(2, '0')
-  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')
-  const s = String(Math.floor(seconds % 60)).padStart(2, '0')
-  return { h, m, s }
-}
+/** 状況の内訳 1 件。点（地図のマーカーと同じ色）+ 表示名 + 件数 */
+const Tally = ({
+  label,
+  count,
+  dotColor,
+  emphasize = false,
+}: {
+  label: string
+  count: number
+  dotColor: string
+  emphasize?: boolean
+}) => (
+  <Box
+    sx={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1.5,
+      whiteSpace: 'nowrap',
+    }}>
+    <Box
+      aria-hidden='true'
+      sx={{
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        bgcolor: dotColor,
+        flexShrink: 0,
+      }}
+    />
+    <Typography
+      sx={{
+        fontSize: 13,
+        color: emphasize ? 'error.textContrast' : 'text.secondary',
+        fontWeight: emphasize ? 700 : 400,
+      }}>
+      {label}{' '}
+      <Box
+        component='span'
+        sx={{
+          fontSize: 14,
+          fontWeight: 700,
+          color: emphasize ? 'inherit' : 'text.primary',
+          fontVariantNumeric: 'tabular-nums',
+        }}>
+        {count}
+      </Box>
+    </Typography>
+  </Box>
+)
 
 export const TimelineBar = () => {
   const isMobile = useMediaQuery('(max-width:768px)')
@@ -58,239 +99,167 @@ export const TimelineBar = () => {
         zIndex: 20,
         display: 'flex',
         alignItems: 'center',
-        gap: isMobile ? 1 : 1.5,
-        px: isMobile ? 1.5 : 2,
-        py: 1,
-        // モバイル: 画面幅に合わせる
+        gap: isMobile ? 2 : 3,
+        px: 3,
+        py: 2,
+        // モバイル: 画面幅に合わせ、内訳を上の段へ送る（1 段では収まらない）
         ...(isMobile
-          ? {
-              left: 12,
-              width: 'calc(100% - 24px)',
-            }
-          : {
-              left: '50%',
-              transform: 'translateX(-50%)',
-            }),
+          ? { left: 12, width: 'calc(100% - 24px)', flexWrap: 'wrap' }
+          : { left: '50%', transform: 'translateX(-50%)' }),
         ...floatingPanelSx,
-        borderRadius: 2,
       }}>
-      {/* 再生/停止（medium相当のサイズ） */}
+      {/* 再生/停止。このバーで唯一の主操作なので面を敷いて目立たせる */}
       <IconButton
         onClick={isPlaying ? pause : play}
         tooltip={isPlaying ? '一時停止' : '再生'}
         size='small'
         sx={{
-          width: 36,
-          height: 36,
-          bgcolor: isPlaying
-            ? alpha(DRIVER_STATUS_COLOR.moving, 0.15)
-            : alpha(DRIVER_STATUS_COLOR.delivering, 0.15),
-          color: isPlaying
-            ? DRIVER_STATUS_COLOR.moving
-            : DRIVER_STATUS_COLOR.delivering,
-          '&:hover': {
-            bgcolor: isPlaying
-              ? alpha(DRIVER_STATUS_COLOR.moving, 0.25)
-              : alpha(DRIVER_STATUS_COLOR.delivering, 0.25),
-          },
+          width: 40,
+          height: 40,
+          flexShrink: 0,
+          bgcolor: 'primary.main',
+          color: 'primary.contrastText',
+          '&:hover': { bgcolor: 'primary.dark' },
         }}>
         {isPlaying ? (
-          <PauseIcon sx={{ fontSize: 24 }} />
+          <PauseIcon sx={{ fontSize: 22 }} />
         ) : (
-          <PlayArrowIcon sx={{ fontSize: 24 }} />
+          <PlayArrowIcon sx={{ fontSize: 22 }} />
         )}
       </IconButton>
 
-      <IconButton onClick={reset} tooltip='リセット' size='small'>
-        <ReplayIcon sx={{ fontSize: 18 }} />
-      </IconButton>
-
-      {/* 経過時間（再生中はコロンが点滅） */}
-      <Box
-        sx={{
-          px: 1.5,
-          py: 0.25,
-          borderRadius: 1.5,
-          bgcolor: 'action.hover',
-        }}>
+      {/* 経過時間 */}
+      <Box sx={{ flexShrink: 0 }}>
         <Typography
-          component='span'
+          sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.2 }}>
+          経過
+        </Typography>
+        <Typography
           sx={{
-            fontFamily: "'JetBrains Mono', monospace",
             fontWeight: 700,
-            fontSize: '16px',
-            letterSpacing: '0.05em',
-            display: 'inline-flex',
-            alignItems: 'center',
+            fontSize: 16,
+            lineHeight: 1.3,
+            fontVariantNumeric: 'tabular-nums',
           }}>
-          {(() => {
-            const { h, m, s } = formatTimeParts(elapsed)
-            const colonSx = isPlaying
-              ? { animation: `${colonBlink} 1s step-end infinite` }
-              : {}
-            return (
-              <>
-                {h}
-                <Box component='span' sx={colonSx}>
-                  :
-                </Box>
-                {m}
-                <Box component='span' sx={colonSx}>
-                  :
-                </Box>
-                {s}
-              </>
-            )
-          })()}
+          {formatElapsedTime(elapsed)}
         </Typography>
       </Box>
 
       {/* 速度（モバイル非表示） */}
       {!isMobile && (
-        <Box sx={{ display: 'flex', gap: 0.25, alignItems: 'center' }}>
-          {SPEEDS.map((s) => (
-            <Box
-              key={s}
-              role='button'
-              tabIndex={0}
-              aria-label={`再生速度 ${s}倍`}
-              onClick={() => setSpeed(s)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  setSpeed(s)
-                }
-              }}
-              sx={{
-                px: 0.75,
-                py: 0.25,
-                borderRadius: 1,
-                fontSize: '14px',
-                fontWeight: speed === s ? 700 : 700,
-                fontFamily: "'JetBrains Mono', monospace",
-                cursor: 'pointer',
-                bgcolor: 'transparent',
-                color:
-                  speed === s ? DRIVER_STATUS_COLOR.moving : 'text.secondary',
-                transition: motionOf(
-                  ['border-color', 'background-color', 'color'],
-                  'micro'
-                ),
-                '&:hover': {
-                  bgcolor: 'action.hover',
-                },
-              }}>
-              {s}x
-            </Box>
-          ))}
-          <FastForwardIcon
-            sx={{ fontSize: 14, color: 'text.disabled', ml: 0.25 }}
-            aria-hidden='true'
-          />
-        </Box>
+        <>
+          <Divider />
+          <Box
+            role='group'
+            aria-label='再生速度'
+            sx={{
+              display: 'flex',
+              p: 0.5,
+              borderRadius: 2,
+              bgcolor: 'action.hover',
+            }}>
+            {SPEEDS.map((s) => {
+              const active = speed === s
+              return (
+                <Box
+                  key={s}
+                  component='button'
+                  type='button'
+                  aria-label={`再生速度 ${s}倍`}
+                  aria-pressed={active}
+                  onClick={() => setSpeed(s)}
+                  sx={{
+                    appearance: 'none',
+                    border: 0,
+                    font: 'inherit',
+                    minWidth: 36,
+                    px: 2,
+                    py: 1,
+                    borderRadius: 1.5,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums',
+                    cursor: 'pointer',
+                    // 選択中は面で示す（色だけに頼らない）
+                    bgcolor: active ? 'background.paper' : 'transparent',
+                    color: active ? 'text.primary' : 'text.secondary',
+                    boxShadow: active ? 1 : 0,
+                    transition: motionOf(
+                      ['background-color', 'color'],
+                      'micro'
+                    ),
+                    '&:hover': { color: 'text.primary' },
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.main',
+                      outlineOffset: 1,
+                    },
+                  }}>
+                  {s}×
+                </Box>
+              )
+            })}
+          </Box>
+        </>
       )}
 
-      {!isMobile && <Box sx={{ width: 1, height: 24, bgcolor: 'divider' }} />}
+      {!isMobile && <Divider />}
 
-      {/* ステータス */}
-      {isMobile && <Box sx={{ width: 1, height: 24, bgcolor: 'divider' }} />}
+      {/* 状況の内訳 */}
       <Box
         sx={{
           display: 'flex',
-          gap: isMobile ? 1 : 1.5,
+          gap: 4,
           alignItems: 'center',
-          flex: isMobile ? 1 : 'none',
-          justifyContent: isMobile ? 'center' : 'flex-start',
+          minWidth: 0,
+          ...(isMobile && {
+            order: -1,
+            flexBasis: '100%',
+            justifyContent: 'space-between',
+            pb: 2,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }),
         }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <Box
-            sx={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              bgcolor: DRIVER_STATUS_COLOR.moving,
-            }}
-          />
-          <Typography
-            sx={{
-              fontSize: '14px',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 700,
-            }}>
-            {movingCount} 走行
-          </Typography>
-        </Box>
-
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <CheckCircleIcon
-            sx={{
-              fontSize: 12,
-              color: (theme) =>
-                readableStatusColor(
-                  DRIVER_STATUS_COLOR.delivering,
-                  theme.palette.mode
-                ),
-            }}
-            aria-hidden='true'
-          />
-          <Typography
-            sx={{
-              fontSize: '14px',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontWeight: 700,
-              color: (theme) =>
-                readableStatusColor(
-                  DRIVER_STATUS_COLOR.delivering,
-                  theme.palette.mode
-                ),
-            }}>
-            {deliveryCount} 完了
-          </Typography>
-        </Box>
-
+        <Tally
+          label='走行中'
+          count={movingCount}
+          dotColor={DRIVER_STATUS_COLOR.moving}
+        />
+        <Tally
+          label='完了'
+          count={deliveryCount}
+          dotColor={DRIVER_STATUS_COLOR.delivering}
+        />
         {incidentCount > 0 && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box
-              sx={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                bgcolor: DRIVER_STATUS_COLOR.incident,
-                animation: 'pulse-dot 1.5s infinite',
-              }}
-            />
-            <Typography
-              sx={{
-                fontSize: '14px',
-                fontFamily: "'JetBrains Mono', monospace",
-                fontWeight: 700,
-                color: (theme) =>
-                  readableStatusColor(
-                    DRIVER_STATUS_COLOR.incident,
-                    theme.palette.mode
-                  ),
-              }}>
-              {incidentCount} 異常
-            </Typography>
-          </Box>
+          <Tally
+            label='要対応'
+            count={incidentCount}
+            dotColor={DRIVER_STATUS_COLOR.incident}
+            emphasize
+          />
         )}
       </Box>
 
-      <Box sx={{ width: 1, height: 24, bgcolor: 'divider' }} />
+      {!isMobile && <Divider />}
 
-      {/* ログ切替 */}
-      <IconButton
-        onClick={toggleLog}
-        tooltip={showLog ? 'ログを閉じる' : 'イベントログ'}
-        size='small'
-        sx={{
-          color: showLog ? DRIVER_STATUS_COLOR.loading : 'text.secondary',
-          bgcolor: showLog
-            ? alpha(DRIVER_STATUS_COLOR.loading, 0.1)
-            : 'transparent',
-        }}>
-        <ListAltIcon sx={{ fontSize: 18 }} />
-      </IconButton>
+      {/* ログ切替・やり直し */}
+      <Box sx={{ display: 'flex', flexShrink: 0, ml: isMobile ? 'auto' : 0 }}>
+        <IconButton
+          onClick={toggleLog}
+          tooltip={showLog ? 'ログを閉じる' : 'イベントログ'}
+          aria-pressed={showLog}
+          size='small'
+          sx={{
+            color: showLog ? 'text.primary' : 'text.secondary',
+            bgcolor: showLog ? 'action.selected' : 'transparent',
+          }}>
+          <ListAltIcon sx={{ fontSize: 20 }} />
+        </IconButton>
+        <IconButton onClick={reset} tooltip='最初からやり直す' size='small'>
+          <ReplayIcon sx={{ fontSize: 20 }} />
+        </IconButton>
+      </Box>
     </Box>
   )
 }

@@ -21,8 +21,6 @@ export const KE_GREEN = '#0F8048'
 export const KE_GREEN_DARK = '#0B5F35'
 /** 面に薄く敷く tint（sx から直接使う） */
 export const KE_GREEN_LIGHT = 'rgba(15, 128, 72, 0.08)'
-export const KE_BLACK = '#000000'
-export const KE_BLACK_HOVER = '#282828'
 export const KE_STAR = '#fbbf24'
 
 /**

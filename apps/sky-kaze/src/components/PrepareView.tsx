@@ -1,19 +1,18 @@
 /**
- * 出荷準備フェーズ（ステッパー方式）
- * DSコンポーネント活用: PageTitle, SectionTitle, Card, Button, StatusTag, CustomChip
+ * 出荷準備フェーズ — 荷物確認 → 出発前点検 → ドライバー確認 → 配送開始
+ *
+ * 「次に何をすれば出発できるか」を画面下の固定バーが常に答える
  */
-import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
+import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import {
   Box,
-  CircularProgress,
   Grid,
   Step,
   StepLabel,
   Stepper,
   Typography,
-  alpha,
   useMediaQuery,
   useTheme,
 } from '@mui/material'
@@ -23,35 +22,27 @@ import { toast } from 'sonner'
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/Card'
-import { CustomChip } from '@/components/ui/chip'
 import { FormDialog } from '@/components/ui/dialog'
 import { StatCard } from '@/components/ui/stat-card'
-import { SectionTitle } from '@/components/ui/text/sectionTitle'
+import { PageHeader } from '@/components/ui/text/pageHeader'
 import { motionOf } from '@/themes/motion'
 
-import {
-  SHIPMENTS,
-  DRIVERS,
-  HUBS,
-  DRIVER_STATUS_LABELS,
-  STATUS_LABELS,
-  STATUS_COLORS,
-  type Shipment,
-} from '~/data/logistics'
+import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
+import { Panel } from './Panel'
+import { StatusBadge } from './StatusBadge'
+
+import { SHIPMENTS, DRIVERS, HUBS } from '~/data/logistics'
 import { useSimulation } from '~/data/simulation'
 import {
-  LOGI_ORANGE,
-  logiForeground,
-  logiForegroundLarge,
-} from '~/theme/colors'
-import { readableOnTint } from '~/utils/readableStatusColor'
+  drivingHoursLevel,
+  loadRate,
+  urgentPendingShipments,
+} from '~/utils/dispatch'
+import {
+  PRIORITY_META,
+  ROSTER_STATUS_META,
+  SHIPMENT_STATUS_META,
+} from '~/utils/statusMeta'
 
 interface CheckItem {
   id: string
@@ -70,12 +61,13 @@ const CHECKLIST: CheckItem[] = [
   { id: 'c8', label: 'ドライバーのアルコール検査', category: '車両' },
 ]
 
-const STEP_LABELS = ['荷物確認', '伝票・点検', 'ドライバー割当']
+const STEP_LABELS = ['荷物確認', '出発前点検', 'ドライバー確認']
 
-const STEP_DESCRIPTIONS = [
-  '出荷予定の荷物を確認してください',
-  '全8項目をチェックすると次に進めます',
-  'ドライバーの割当状況を確認してください',
+/** 各ステップで担当が確かめること。区画見出しの横に置く */
+const STEP_INSTRUCTIONS = [
+  '内容・ルート・優先度に誤りがないか確認します',
+  `全${CHECKLIST.length}項目を確認すると配送を開始できます`,
+  '出発できるドライバーと積載の余裕を確認します',
 ]
 
 /** CustomSelect は MenuItem の children ではなく options 配列を受け取る */
@@ -90,19 +82,14 @@ const PRIORITY_OPTIONS = [
   { value: 'same_day', label: '当日' },
 ]
 
-const PriorityChip = ({ priority }: { priority: Shipment['priority'] }) => {
-  const map = {
-    same_day: { label: '当日', color: 'error' as const },
-    express: { label: '速達', color: 'warning' as const },
-    standard: { label: '標準', color: 'default' as const },
-  }
-  const { label, color } = map[priority]
-  return <CustomChip label={label} color={color} size='small' />
-}
+const DRIVING_HOURS_NOTE = {
+  ok: null,
+  warning: '上限が近い',
+  over: '上限超過',
+} as const
 
 export const PrepareView = () => {
   const theme = useTheme()
-  const mode = theme.palette.mode
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'))
   const setViewMode = useSimulation((s) => s.setViewMode)
   const play = useSimulation((s) => s.play)
@@ -129,12 +116,11 @@ export const PrepareView = () => {
     })
   }
 
+  const allChecked = checked.size === CHECKLIST.length
+  const remainingChecks = CHECKLIST.length - checked.size
+
   const toggleAllChecks = () => {
-    if (allChecked) {
-      setChecked(new Set())
-    } else {
-      setChecked(new Set(CHECKLIST.map((c) => c.id)))
-    }
+    setChecked(allChecked ? new Set() : new Set(CHECKLIST.map((c) => c.id)))
   }
 
   const handleAddShipment = () => {
@@ -160,8 +146,6 @@ export const PrepareView = () => {
     })
   }
 
-  const allChecked = checked.size === CHECKLIST.length
-
   const pendingShipments = SHIPMENTS.filter((s) =>
     ['awaiting_pickup', 'picked_up', 'sorting'].includes(s.status)
   )
@@ -170,338 +154,222 @@ export const PrepareView = () => {
   )
   const availableDrivers = DRIVERS.filter((d) => d.status === 'available')
   const categories = [...new Set(CHECKLIST.map((c) => c.category))]
-
-  // ステップ完了判定
   const allShipments = [...pendingShipments, ...activeShipments]
-  const step1Complete = allShipments.length > 0
-  const step2Complete = allChecked
-  // Step 3 は常に有効（割当確認のみ）
-  const stepCompleted = [step1Complete, step2Complete, true]
+  const urgent = urgentPendingShipments(allShipments)
 
-  const handleNext = () => {
-    setActiveStep((prev) => Math.min(prev + 1, STEP_LABELS.length - 1))
-  }
+  const isLastStep = activeStep === STEP_LABELS.length - 1
+  // 荷物が 1 件も無ければ先へ進めない。点検は最後にまとめて止める
+  const canGoNext = activeStep !== 0 || allShipments.length > 0
 
-  const handleBack = () => {
-    setActiveStep((prev) => Math.max(prev - 1, 0))
+  const handleStart = () => {
+    if (!allChecked) return
+    play()
+    setViewMode('monitor')
   }
 
   return (
     <Box
       component='main'
-      sx={{ flex: 1, overflow: 'auto', bgcolor: 'background.default' }}>
-      <Box sx={{ maxWidth: 1040, mx: 'auto', px: { xs: 2, md: 4 }, py: 4 }}>
-        {/* ページタイトル */}
-        <Typography
-          variant='xl'
-          component='h1'
-          display='block'
-          sx={{ fontWeight: 700, fontSize: '26px', mb: 0.5 }}>
-          出荷準備
-        </Typography>
-        <Typography
-          variant='body2'
-          color='text.secondary'
-          sx={{ fontSize: '15px', mb: 3 }}>
-          荷物の確認・伝票発行・車両点検を完了してから配送を開始してください
-        </Typography>
-
-        {/* ── KPIサマリー（常に表示） ── */}
-        <Grid container spacing={2} sx={{ mb: 4 }}>
-          {[
-            {
-              label: '出荷待ち',
-              value: pendingShipments.length,
-              color: '#F59E0B',
-              current: pendingShipments.length,
-              max: SHIPMENTS.length,
-            },
-            {
-              label: '配送中',
-              value: activeShipments.length,
-              color: LOGI_ORANGE,
-              current: activeShipments.length,
-              max: SHIPMENTS.length,
-            },
-            {
-              label: '待機ドライバー',
-              value: availableDrivers.length,
-              color: '#22C55E',
-              current: availableDrivers.length,
-              max: DRIVERS.length,
-            },
-            {
-              label: '点検進捗',
-              value: `${checked.size}/${CHECKLIST.length}`,
-              color: allChecked ? '#22C55E' : '#3B82F6',
-              current: checked.size,
-              max: CHECKLIST.length,
-            },
-          ].map((kpi) => (
-            <Grid key={kpi.label} size={{ xs: 6, md: 3 }}>
-              <StatCard
-                label={kpi.label}
-                value={kpi.value}
-                progress={{ value: kpi.current, max: kpi.max }}
-                // 36px は WCAG の「大きい文字」。ブランド色のまま白地に
-                // 置くと 2.15〜2.8:1 しか出ないため、明度だけ寄せた値を渡す
-                accentColor={logiForegroundLarge(kpi.color, mode)}
-              />
-            </Grid>
-          ))}
-        </Grid>
-
-        {/* ── 進捗テキスト ── */}
-        <Typography
-          variant='body2'
-          sx={{
-            fontWeight: 700,
-            fontSize: '15px',
-            mb: 2,
-            color: 'text.secondary',
-          }}>
-          Step {activeStep + 1}/{STEP_LABELS.length} — {STEP_LABELS[activeStep]}
-        </Typography>
-
-        {/* ── ステッパー ── */}
-        {/* 狭い幅ではラベルを丸の下へ置く。横並びのままだと 2〜3 文字で折り返す */}
-        <Stepper
-          activeStep={activeStep}
-          alternativeLabel={isNarrow}
-          sx={{ mb: 4 }}>
-          {STEP_LABELS.map((label, idx) => (
-            <Step
-              key={label}
-              completed={stepCompleted[idx] && idx < activeStep}>
-              <StepLabel
-                optional={
-                  stepCompleted[idx] && idx < activeStep ? (
-                    <Typography variant='caption' color='success.main'>
-                      完了
-                    </Typography>
-                  ) : undefined
-                }>
-                {label}
-              </StepLabel>
-            </Step>
-          ))}
-        </Stepper>
-
-        {/* ── ステップ説明 ── */}
-        <Box
-          sx={{
-            mb: 3,
-            px: 2,
-            py: 1.5,
-            borderRadius: 1,
-            bgcolor: (theme) =>
-              alpha(LOGI_ORANGE, theme.palette.mode === 'dark' ? 0.1 : 0.06),
-            border: '1px solid',
-            borderColor: (theme) =>
-              alpha(LOGI_ORANGE, theme.palette.mode === 'dark' ? 0.3 : 0.2),
-          }}>
-          {/* いまやることの指示。副次情報ではないので主の文字色で出す */}
-          <Typography
-            variant='body2'
-            sx={{ fontSize: '15px', color: 'text.primary' }}>
-            {STEP_DESCRIPTIONS[activeStep]}
-          </Typography>
-        </Box>
-
-        {/* ── Step 1: 荷物確認 ── */}
-        {activeStep === 0 && (
-          <>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                mb: 2,
-              }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <SectionTitle>出荷予定の荷物</SectionTitle>
-                <CustomChip
-                  label={allShipments.length}
-                  size='small'
-                  color='primary'
-                />
-              </Box>
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: 'background.default',
+      }}>
+      <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+        <Box sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 4, md: 8 }, py: 8 }}>
+          <PageHeader
+            title='出荷準備'
+            subtitle='荷物・出発前点検・ドライバーを確認してから配送を開始します'
+            actions={
               <Button
                 variant='outline'
                 size='sm'
                 onClick={() => setAddDialogOpen(true)}>
-                + 新規追加
+                荷物を追加
               </Button>
-            </Box>
-            <Card sx={{ mb: 4 }}>
-              <CardContent
-                className='p-0'
-                // 固定列のテーブルは狭い画面で潰れる。列幅を保ったまま
-                // 横スクロールさせる（1 文字ずつ折り返す描画を防ぐ）
-                sx={{ overflowX: 'auto' }}>
-                {/* ヘッダー行 */}
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: '160px 1fr 120px 80px 100px',
-                    minWidth: 700,
-                    gap: 2,
-                    px: 3,
-                    py: 1.5,
-                    bgcolor: 'action.hover',
-                    borderBottom: '1px solid',
-                    borderColor: 'divider',
-                  }}>
-                  {[
-                    '追跡番号',
-                    '内容・送受先',
-                    'ルート',
-                    '重量',
-                    'ステータス',
-                  ].map((h) => (
-                    <Typography
-                      key={h}
-                      variant='caption'
-                      sx={{
-                        fontWeight: 700,
-                        fontSize: '13px',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: 'text.secondary',
-                      }}>
-                      {h}
-                    </Typography>
-                  ))}
-                </Box>
-                {/* データ行 */}
-                {allShipments.map((s) => (
-                  <Box
-                    key={s.id}
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: '160px 1fr 120px 80px 100px',
-                      minWidth: 700,
-                      gap: 2,
-                      px: 3,
-                      py: 2,
-                      borderBottom: '1px solid',
-                      borderColor: 'divider',
-                      alignItems: 'center',
-                      '&:hover': { bgcolor: 'action.hover' },
-                      '&:last-child': { borderBottom: 'none' },
-                    }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography
-                        sx={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontWeight: 700,
-                          fontSize: '14px',
-                          color: (t) =>
-                            logiForeground(LOGI_ORANGE, t.palette.mode),
-                        }}>
-                        {s.trackingNo}
-                      </Typography>
-                      <PriorityChip priority={s.priority} />
-                    </Box>
-                    <Box>
-                      <Typography
-                        variant='body2'
-                        sx={{ fontWeight: 400, fontSize: '15px' }}>
-                        {s.contents}
-                      </Typography>
-                      <Typography
-                        variant='caption'
-                        sx={{ fontSize: '13px' }}
-                        color='text.secondary'>
-                        {s.sender.company} → {s.receiver.company}
-                      </Typography>
-                    </Box>
-                    <Typography
-                      sx={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '14px',
-                      }}>
-                      {s.originHub} → {s.destinationHub}
-                    </Typography>
-                    <Typography
-                      sx={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '14px',
-                      }}>
-                      {s.weight}kg
-                    </Typography>
-                    <CustomChip
-                      label={STATUS_LABELS[s.status]}
-                      size='small'
-                      sx={{
-                        bgcolor: alpha(STATUS_COLORS[s.status], 0.12),
-                        // Chip は面に自身の色を 12% 敷く。パネル基準で測ると
-                        // その分ずれるので、実際に描かれる面を合成して測る
-                        color: (theme) =>
-                          readableOnTint(
-                            STATUS_COLORS[s.status],
-                            theme.palette.background.paper
-                          ),
-                        fontWeight: 700,
-                        justifySelf: 'start',
-                      }}
-                    />
-                  </Box>
-                ))}
-              </CardContent>
-            </Card>
-          </>
-        )}
+            }
+          />
 
-        {/* ── Step 2: 伝票・点検 ── */}
-        {activeStep === 1 && (
-          <>
+          {/* ── 準備状況。数値は本文色で置き、色は例外にだけ使う ── */}
+          <Grid container spacing={4} sx={{ mb: 6 }}>
+            <Grid size={{ xs: 6, md: 3 }}>
+              <StatCard
+                label='出荷待ち'
+                value={`${pendingShipments.length}件`}
+                caption={
+                  urgent.length > 0
+                    ? `うち当日便 ${urgent.length}件が集荷待ち`
+                    : '当日便の集荷待ちなし'
+                }
+              />
+            </Grid>
+            <Grid size={{ xs: 6, md: 3 }}>
+              <StatCard
+                label='輸送中'
+                value={`${activeShipments.length}件`}
+                caption={`全 ${SHIPMENTS.length}件中`}
+              />
+            </Grid>
+            <Grid size={{ xs: 6, md: 3 }}>
+              <StatCard
+                label='待機ドライバー'
+                value={`${availableDrivers.length}名`}
+                caption={`全 ${DRIVERS.length}名中`}
+              />
+            </Grid>
+            <Grid size={{ xs: 6, md: 3 }}>
+              <StatCard
+                label='出発前点検'
+                value={`${checked.size}/${CHECKLIST.length}`}
+                caption={
+                  allChecked ? 'すべて確認済み' : `残り ${remainingChecks}項目`
+                }
+                progress={{ value: checked.size, max: CHECKLIST.length }}
+              />
+            </Grid>
+          </Grid>
+
+          {/* ── 例外: 当日便がまだ集荷できていない ── */}
+          {urgent.length > 0 && (
             <Box
+              role='status'
               sx={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                mb: 2,
+                alignItems: 'flex-start',
+                gap: 3,
+                px: 4,
+                py: 3,
+                mb: 6,
+                borderRadius: 2,
+                bgcolor: 'warning.lighter',
+                color: 'warning.textContrast',
               }}>
-              <SectionTitle>出発前チェックリスト</SectionTitle>
-              <Button
-                variant='ghost'
-                size='sm'
-                onClick={toggleAllChecks}
-                className='gap-1'>
-                <CheckBoxIcon sx={{ fontSize: 16 }} />
-                {allChecked ? '全解除' : '一括チェック'}
-              </Button>
+              <WarningAmberIcon
+                aria-hidden='true'
+                sx={{ fontSize: 20, mt: 0.5, flexShrink: 0 }}
+              />
+              <Typography sx={{ fontSize: 14, color: 'text.primary' }}>
+                <Box component='span' sx={{ fontWeight: 700 }}>
+                  当日便 {urgent.length}件がまだ集荷待ちです。
+                </Box>{' '}
+                {urgent.map((s) => s.trackingNo).join('、')}{' '}
+                を先に手配してください。
+              </Typography>
             </Box>
-            <Card sx={{ mb: 4 }}>
-              <CardContent
-                className='p-0'
-                // 固定列のテーブルは狭い画面で潰れる。列幅を保ったまま
-                // 横スクロールさせる（1 文字ずつ折り返す描画を防ぐ）
-                sx={{ overflowX: 'auto' }}>
-                {categories.map((cat, catIdx) => (
-                  <Box key={cat}>
-                    <Box
+          )}
+
+          {/* ── ステッパー ── */}
+          {/* 狭い幅ではラベルを丸の下へ置く。横並びのままだと 2〜3 文字で折り返す */}
+          <Stepper
+            activeStep={activeStep}
+            alternativeLabel={isNarrow}
+            sx={{
+              mb: 6,
+              // 狭い幅で「ドライバー確認」が 2 行に割れないよう一段小さくする
+              '& .MuiStepLabel-label': { fontSize: { xs: 13, sm: 15 } },
+            }}>
+            {STEP_LABELS.map((label, idx) => (
+              <Step key={label} completed={idx < activeStep}>
+                <StepLabel>{label}</StepLabel>
+              </Step>
+            ))}
+          </Stepper>
+
+          {/* ── Step 1: 荷物確認 ── */}
+          {activeStep === 0 && (
+            <Panel
+              title='出荷予定の荷物'
+              meta={`${allShipments.length}件`}
+              description={STEP_INSTRUCTIONS[0]}
+              flush>
+              {/* 列を潰さず、狭い画面では表ごと横に送る */}
+              <Box sx={{ overflowX: 'auto' }}>
+                <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 820 }}>
+                  <thead>
+                    <tr>
+                      <th scope='col'>追跡番号</th>
+                      <th scope='col'>優先度</th>
+                      <th scope='col'>内容・荷主</th>
+                      <th scope='col'>ルート</th>
+                      <th scope='col' className='num'>
+                        重量
+                      </th>
+                      <th scope='col'>状態</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allShipments.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <Box component='span' sx={IDENTIFIER_SX}>
+                            {s.trackingNo}
+                          </Box>
+                        </td>
+                        <td>
+                          <StatusBadge {...PRIORITY_META[s.priority]} plain />
+                        </td>
+                        <td>
+                          {s.contents}
+                          <span className='sub'>
+                            {s.sender.company} → {s.receiver.company}
+                          </span>
+                        </td>
+                        <td className='nowrap'>
+                          <Box
+                            component='span'
+                            sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                            {s.originHub} → {s.destinationHub}
+                          </Box>
+                        </td>
+                        <td className='num nowrap'>
+                          {s.weight.toLocaleString()} kg
+                        </td>
+                        <td>
+                          <StatusBadge {...SHIPMENT_STATUS_META[s.status]} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Box>
+              </Box>
+            </Panel>
+          )}
+
+          {/* ── Step 2: 出発前点検 ── */}
+          {activeStep === 1 && (
+            <Panel
+              title='出発前チェックリスト'
+              meta={`${checked.size}/${CHECKLIST.length}`}
+              description={STEP_INSTRUCTIONS[1]}
+              action={
+                <Button variant='ghost' size='sm' onClick={toggleAllChecks}>
+                  {allChecked ? 'すべて外す' : 'すべて確認済みにする'}
+                </Button>
+              }
+              flush>
+              {categories.map((cat) => {
+                const items = CHECKLIST.filter((c) => c.category === cat)
+                const doneCount = items.filter((c) => checked.has(c.id)).length
+                return (
+                  <Box
+                    key={cat}
+                    role='group'
+                    aria-label={cat}
+                    sx={{ borderTop: 1, borderColor: 'divider' }}>
+                    <Typography
                       sx={{
-                        px: 3,
-                        py: 1.5,
-                        bgcolor: 'action.hover',
-                        borderTop: catIdx > 0 ? '1px solid' : 'none',
-                        borderColor: 'divider',
+                        px: 5,
+                        pt: 3,
+                        pb: 1,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'text.secondary',
                       }}>
-                      <Typography
-                        variant='caption'
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '13px',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.08em',
-                          color: 'text.secondary',
-                        }}>
-                        {cat}
-                      </Typography>
-                    </Box>
-                    {CHECKLIST.filter((c) => c.category === cat).map((item) => {
+                      {cat}（{doneCount}/{items.length}）
+                    </Typography>
+                    {items.map((item) => {
                       const done = checked.has(item.id)
                       return (
                         <Box
@@ -511,38 +379,31 @@ export const PrepareView = () => {
                           aria-checked={done}
                           tabIndex={0}
                           onKeyDown={(e: React.KeyboardEvent) => {
-                            if (e.key === 'Enter' || e.key === ' ')
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              // Space でページが送られるのを止める
+                              e.preventDefault()
                               toggleCheck(item.id)
+                            }
                           }}
                           sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: 2,
-                            px: 3,
-                            py: 1.5,
+                            gap: 3,
+                            px: 5,
+                            py: 2.5,
+                            minHeight: 44,
                             cursor: 'pointer',
-                            borderTop: '1px solid',
-                            borderColor: 'divider',
                             transition: motionOf(['background-color'], 'short'),
-                            bgcolor: (theme) =>
-                              done
-                                ? alpha(
-                                    '#22C55E',
-                                    theme.palette.mode === 'dark' ? 0.12 : 0.06
-                                  )
-                                : 'transparent',
-                            '&:hover': {
-                              bgcolor: (theme) =>
-                                done
-                                  ? alpha(
-                                      '#22C55E',
-                                      theme.palette.mode === 'dark' ? 0.18 : 0.1
-                                    )
-                                  : 'action.hover',
+                            '&:hover': { bgcolor: 'action.hover' },
+                            '&:focus-visible': {
+                              outline: '2px solid',
+                              outlineColor: 'primary.main',
+                              outlineOffset: -2,
                             },
                           }}>
                           {done ? (
                             <CheckCircleIcon
+                              aria-hidden='true'
                               sx={{
                                 fontSize: 22,
                                 color: 'success.textContrast',
@@ -550,155 +411,207 @@ export const PrepareView = () => {
                             />
                           ) : (
                             <RadioButtonUncheckedIcon
-                              sx={{ fontSize: 22, color: 'text.disabled' }}
+                              aria-hidden='true'
+                              sx={{ fontSize: 22, color: 'text.secondary' }}
                             />
                           )}
                           <Typography
-                            variant='body1'
                             sx={{
-                              fontSize: '15px',
-                              textDecoration: done ? 'line-through' : 'none',
+                              fontSize: 14,
                               color: done ? 'text.secondary' : 'text.primary',
                             }}>
                             {item.label}
                           </Typography>
+                          {done && (
+                            <Typography
+                              sx={{
+                                ml: 'auto',
+                                fontSize: 12,
+                                color: 'text.secondary',
+                              }}>
+                              確認済み
+                            </Typography>
+                          )}
                         </Box>
                       )
                     })}
                   </Box>
-                ))}
-              </CardContent>
-            </Card>
-          </>
-        )}
+                )
+              })}
+            </Panel>
+          )}
 
-        {/* ── Step 3: ドライバー割当 ── */}
-        {activeStep === 2 && (
-          <>
-            <SectionTitle sx={{ mb: 2 }}>ドライバー割当</SectionTitle>
-            <Grid container spacing={2} sx={{ mb: 4 }}>
-              {DRIVERS.map((d) => (
-                <Grid key={d.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                  <Card>
-                    <CardHeader>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          width: '100%',
-                        }}>
-                        <CardTitle>{d.name}</CardTitle>
-                        <CustomChip
-                          label={DRIVER_STATUS_LABELS[d.status]}
-                          size='small'
-                          color={
-                            d.status === 'available'
-                              ? 'success'
-                              : d.status === 'on_route'
-                                ? 'warning'
-                                : 'default'
-                          }
-                        />
-                      </Box>
-                    </CardHeader>
-                    <CardContent>
-                      <CardDescription>
-                        {d.vehicle} — {d.licensePlate}
-                      </CardDescription>
-                      <Typography
-                        variant='caption'
-                        color='text.secondary'
-                        sx={{ fontSize: '13px', mt: 0.5, display: 'block' }}>
-                        {d.phone}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                </Grid>
-              ))}
-            </Grid>
-          </>
-        )}
+          {/* ── Step 3: ドライバー確認 ── */}
+          {activeStep === 2 && (
+            <Panel
+              title='ドライバー'
+              meta={`出発可 ${availableDrivers.length}名`}
+              description={STEP_INSTRUCTIONS[2]}
+              flush>
+              <Box sx={{ overflowX: 'auto' }}>
+                <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 720 }}>
+                  <thead>
+                    <tr>
+                      <th scope='col'>ドライバー</th>
+                      <th scope='col'>車両</th>
+                      <th scope='col'>積載</th>
+                      <th scope='col' className='num'>
+                        本日の運転
+                      </th>
+                      <th scope='col'>状態</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DRIVERS.map((d) => {
+                      const rate = loadRate(d)
+                      const hoursNote =
+                        DRIVING_HOURS_NOTE[
+                          drivingHoursLevel(d.totalDrivingHours)
+                        ]
+                      return (
+                        <tr key={d.id}>
+                          <td>
+                            <Box component='span' sx={{ fontWeight: 700 }}>
+                              {d.name}
+                            </Box>
+                            <span className='sub'>{d.phone}</span>
+                          </td>
+                          <td>
+                            {d.vehicle}
+                            <span className='sub'>{d.licensePlate}</span>
+                          </td>
+                          <td>
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 2,
+                                minWidth: 150,
+                              }}>
+                              <Box
+                                role='progressbar'
+                                aria-label={`${d.name} の積載率`}
+                                aria-valuenow={rate}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                sx={{
+                                  flex: 1,
+                                  height: 6,
+                                  borderRadius: 3,
+                                  bgcolor: 'action.hover',
+                                  overflow: 'hidden',
+                                }}>
+                                <Box
+                                  sx={{
+                                    width: `${Math.min(rate, 100)}%`,
+                                    height: '100%',
+                                    bgcolor: 'text.secondary',
+                                  }}
+                                />
+                              </Box>
+                              <Box
+                                component='span'
+                                sx={{
+                                  width: 40,
+                                  textAlign: 'right',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}>
+                                {rate}%
+                              </Box>
+                            </Box>
+                            <span className='sub'>
+                              {d.currentLoadWeight.toLocaleString()} /{' '}
+                              {d.maxLoadWeight.toLocaleString()} kg
+                            </span>
+                          </td>
+                          <td className='num nowrap'>
+                            {d.totalDrivingHours.toFixed(1)} 時間
+                            {hoursNote && (
+                              <Box
+                                component='span'
+                                className='sub'
+                                sx={{
+                                  color: 'warning.textContrast',
+                                  fontWeight: 700,
+                                }}>
+                                {hoursNote}
+                              </Box>
+                            )}
+                          </td>
+                          <td>
+                            <StatusBadge {...ROSTER_STATUS_META[d.status]} />
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </Box>
+              </Box>
+            </Panel>
+          )}
+        </Box>
+      </Box>
 
-        {/* ── ナビゲーションボタン ── */}
+      {/* ── 固定の操作バー。スクロール位置に関わらず次の一手を出す ── */}
+      <Box
+        sx={{
+          flexShrink: 0,
+          borderTop: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+        }}>
         <Box
           sx={{
+            maxWidth: 1120,
+            mx: 'auto',
+            px: { xs: 4, md: 8 },
+            py: 3,
             display: 'flex',
-            justifyContent: 'space-between',
             alignItems: 'center',
-            mb: 2,
+            gap: 3,
           }}>
           <Button
             variant='outline'
-            size='default'
-            onClick={handleBack}
+            onClick={() => setActiveStep((prev) => Math.max(prev - 1, 0))}
             disabled={activeStep === 0}>
             戻る
           </Button>
-
-          {activeStep < STEP_LABELS.length - 1 ? (
-            <Button
-              variant='default'
-              size='default'
-              onClick={handleNext}
-              disabled={!stepCompleted[activeStep]}>
-              次へ
+          <Typography
+            aria-live='polite'
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              textAlign: 'right',
+              fontSize: 13,
+              color: 'text.secondary',
+            }}>
+            {isLastStep
+              ? allChecked
+                ? '準備が整いました'
+                : `出発前点検があと ${remainingChecks}項目残っています`
+              : `ステップ ${activeStep + 1} / ${STEP_LABELS.length}`}
+          </Typography>
+          {isLastStep && !allChecked && (
+            <Button variant='outline' onClick={() => setActiveStep(1)}>
+              点検に戻る
+            </Button>
+          )}
+          {isLastStep ? (
+            <Button onClick={handleStart} disabled={!allChecked}>
+              配送を開始
             </Button>
           ) : (
-            <Box sx={{ flex: 1 }} />
+            <Button
+              onClick={() =>
+                setActiveStep((prev) =>
+                  Math.min(prev + 1, STEP_LABELS.length - 1)
+                )
+              }
+              disabled={!canGoNext}>
+              次へ
+            </Button>
           )}
         </Box>
-
-        {/* ── 配送開始ボタン（最終ステップ） ── */}
-        {activeStep === STEP_LABELS.length - 1 && (
-          <Box sx={{ mb: 6 }}>
-            <Button
-              onClick={() => {
-                if (!allChecked) return
-                play()
-                setViewMode('monitor')
-              }}
-              variant={allChecked ? 'default' : 'outline'}
-              size='lg'
-              disabled={!allChecked}
-              className='w-full gap-2 text-base'>
-              {/* チェック完了率プログレスリング */}
-              <Box sx={{ position: 'relative', display: 'inline-flex' }}>
-                <CircularProgress
-                  variant='determinate'
-                  value={Math.round((checked.size / CHECKLIST.length) * 100)}
-                  size={24}
-                  thickness={5}
-                  sx={{
-                    color: allChecked ? '#22C55E' : LOGI_ORANGE,
-                    '& .MuiCircularProgress-circle': {
-                      transition: motionOf(
-                        ['stroke-dashoffset'],
-                        'scene',
-                        'enter'
-                      ),
-                    },
-                  }}
-                />
-                {/* 背景リング */}
-                <CircularProgress
-                  variant='determinate'
-                  value={100}
-                  size={24}
-                  thickness={5}
-                  sx={{
-                    color: alpha(allChecked ? '#22C55E' : LOGI_ORANGE, 0.15),
-                    position: 'absolute',
-                    left: 0,
-                  }}
-                />
-              </Box>
-              {allChecked
-                ? '全チェック完了 — 配送開始'
-                : `チェック未完了（${checked.size}/${CHECKLIST.length}）`}
-            </Button>
-          </Box>
-        )}
       </Box>
 
       {/* 新規配送追加ダイアログ */}

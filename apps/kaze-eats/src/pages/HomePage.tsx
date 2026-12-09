@@ -1,26 +1,23 @@
-import AccessTimeIcon from '@mui/icons-material/AccessTime'
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
-import DeliveryDiningIcon from '@mui/icons-material/DeliveryDining'
 import SearchIcon from '@mui/icons-material/Search'
-import StarIcon from '@mui/icons-material/Star'
-import TrendingUpIcon from '@mui/icons-material/TrendingUp'
-import { Box, Typography, Grid, InputAdornment, Rating } from '@mui/material'
-import { useState, useMemo } from 'react'
+import { Box, InputAdornment, Typography } from '@mui/material'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent } from '@/components/ui/Card'
-import { CustomChip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/feedback'
-import { elevation } from '@/themes/elevation'
-import { motionOf } from '@/themes/motion'
+import { toast } from '@/components/ui/toast'
 
-import { RestaurantImage } from '~/components/RestaurantImage'
-import { restaurants, categories } from '~/data/restaurants'
-import { KE_GREEN, KE_GREEN_DARK, KE_ON_GREEN, KE_STAR } from '~/theme/colors'
-import { formatPrice } from '~/utils/format'
+import { ActiveOrderCard } from '~/components/ActiveOrderCard'
+import { FilterChip } from '~/components/FilterChip'
+import { RestaurantCard } from '~/components/RestaurantCard'
+import { useCartStore } from '~/data/cart'
+import { useOrders, type Order } from '~/data/orders'
+import { categories, restaurants } from '~/data/restaurants'
+import { formatOrderDay, formatPrice, pluralize } from '~/utils/format'
+import { getOrderStatus, isActiveStatus } from '~/utils/orderStatus'
+import { buildReorder } from '~/utils/reorder'
 import {
   FAST_MAX_MINUTES,
   LOW_FEE_MAX,
@@ -30,6 +27,8 @@ import {
   type QuickFilter,
   type RestaurantSort,
 } from '~/utils/restaurantFilters'
+import { useNow } from '~/utils/useNow'
+import { VISUALLY_HIDDEN_SX } from '~/utils/visuallyHidden'
 
 const SORT_OPTIONS: { value: RestaurantSort; label: string }[] = [
   { value: 'recommended', label: 'Recommended' },
@@ -46,14 +45,49 @@ const QUICK_FILTER_OPTIONS: { id: QuickFilter; label: string }[] = [
   { id: 'lowFee', label: `Delivery ${formatPrice(LOW_FEE_MAX)} or less` },
 ]
 
-const formatCount = (count: number) =>
-  `${count} ${count === 1 ? 'restaurant' : 'restaurants'}`
+/** 「もう一度注文」に出す件数 */
+const REORDER_LIMIT = 3
+
+const PAGE_SX = {
+  maxWidth: 1200,
+  mx: 'auto',
+  px: { xs: 4, md: 6 },
+} as const
+
+/** 横に流す列。端まで寄せ、スクロールバーは出さない */
+const RAIL_SX = {
+  display: 'flex',
+  gap: 2,
+  overflowX: 'auto',
+  mx: { xs: -4, md: 0 },
+  px: { xs: 4, md: 0 },
+  scrollbarWidth: 'none',
+  '&::-webkit-scrollbar': { display: 'none' },
+} as const
+
+const SectionHeading = ({ title, meta }: { title: string; meta?: string }) => (
+  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2, mb: 4 }}>
+    <Typography
+      component='h2'
+      sx={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em' }}>
+      {title}
+    </Typography>
+    {meta && (
+      <Typography variant='body2' color='text.secondary'>
+        {meta}
+      </Typography>
+    )}
+  </Box>
+)
 
 export const HomePage = () => {
   const navigate = useNavigate()
+  const now = useNow()
+  const orders = useOrders()
+  const setCartItems = useCartStore((s) => s.setItems)
+
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
-
   const [sort, setSort] = useState<RestaurantSort>('recommended')
   const [quickFilters, setQuickFilters] = useState<ReadonlySet<QuickFilter>>(
     () => new Set()
@@ -68,6 +102,24 @@ export const HomePage = () => {
     [query]
   )
   const isFiltering = hasActiveQuery(query)
+
+  const activeOrders = orders
+    .map((order) => ({ order, status: getOrderStatus(order, now) }))
+    .filter(({ status }) => isActiveStatus(status))
+
+  // 同じ店を何度も並べない。店ごとに直近の 1 件だけ出す
+  const pastOrders = useMemo(() => {
+    const seen = new Set<string>()
+    const result: Order[] = []
+    for (const order of orders) {
+      if (getOrderStatus(order, now) !== 'delivered') continue
+      if (seen.has(order.restaurantId)) continue
+      seen.add(order.restaurantId)
+      result.push(order)
+      if (result.length === REORDER_LIMIT) break
+    }
+    return result
+  }, [orders, now])
 
   const toggleQuickFilter = (filter: QuickFilter) => {
     setQuickFilters((prev) => {
@@ -84,498 +136,205 @@ export const HomePage = () => {
     setQuickFilters(new Set())
   }
 
-  const featuredRestaurants = restaurants.filter((r) => r.featured)
+  const handleReorder = (order: Order) => {
+    const reorder = buildReorder(order, restaurants)
+    if (!reorder || reorder.items.length === 0) {
+      toast.error('These items are no longer available')
+      return
+    }
+    setCartItems(reorder.items, reorder.restaurant)
+    if (reorder.missing.length > 0) {
+      toast.warning(`No longer available: ${reorder.missing.join(', ')}`)
+    }
+    navigate('/cart')
+  }
 
   return (
-    <Box sx={{ bgcolor: 'background.default', minHeight: '100vh' }}>
-      {/* Hero Section */}
-      <Box
+    <Box sx={{ ...PAGE_SX, pt: { xs: 4, md: 6 }, pb: 10 }}>
+      <Typography
+        component='h1'
         sx={{
-          background: (theme) =>
-            theme.palette.mode === 'dark'
-              ? 'linear-gradient(135deg, #0a0a0a 0%, #1a2e1a 100%)'
-              : `linear-gradient(135deg, ${KE_GREEN} 0%, ${KE_GREEN_DARK} 100%)`,
-          pt: { xs: 4, md: 6 },
-          pb: { xs: 5, md: 7 },
-          px: 3,
+          fontSize: { xs: 24, md: 28 },
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+          mb: 4,
         }}>
-        <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
-          <Typography
-            variant='h3'
-            component='h1'
-            sx={{
-              fontWeight: 700,
-              color: '#fff',
-              mb: 1,
-              fontSize: { xs: '1.75rem', md: '2.5rem' },
-              letterSpacing: '-0.02em',
-            }}>
-            Delicious food,
-            <br />
-            delivered to your door.
-          </Typography>
-          <Typography
-            variant='body1'
-            sx={{
-              color: 'rgba(255,255,255,0.8)',
-              mb: 3,
-              fontSize: { xs: '0.95rem', md: '1.1rem' },
-              maxWidth: 480,
-            }}>
-            Order from the best restaurants near you
-          </Typography>
+        What would you like to eat?
+      </Typography>
 
-          <Box sx={{ maxWidth: 560 }}>
-            <CustomTextField
-              label=''
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              fullWidth
-              placeholder='Search restaurants, cuisines, dishes...'
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position='start'>
-                    <SearchIcon sx={{ color: 'text.secondary' }} />
-                  </InputAdornment>
-                ),
-              }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  bgcolor: 'background.paper',
-                  borderRadius: 3,
-                  boxShadow: (theme) => theme.shadows[elevation.overlay],
-                },
-              }}
-            />
-          </Box>
-        </Box>
+      <Box sx={{ maxWidth: 640, mb: 4 }}>
+        <CustomTextField
+          label=''
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          fullWidth
+          placeholder='Search restaurants or cuisines'
+          inputProps={{ 'aria-label': 'Search restaurants or cuisines' }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position='start'>
+                <SearchIcon
+                  aria-hidden='true'
+                  sx={{ color: 'text.secondary' }}
+                />
+              </InputAdornment>
+            ),
+          }}
+        />
       </Box>
 
-      <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, pt: 3 }}>
-        {/* Category Chips */}
+      {activeOrders.length > 0 && !isFiltering && (
         <Box
+          component='section'
+          aria-label='Orders in progress'
           sx={{
-            display: 'flex',
-            gap: 1,
-            mb: 1.5,
-            overflowX: 'auto',
-            pb: 1,
-            '&::-webkit-scrollbar': { height: 4 },
-            '&::-webkit-scrollbar-thumb': {
-              borderRadius: 2,
-              bgcolor: 'divider',
-            },
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
+            mb: 6,
           }}>
-          {categories.map((cat) => (
-            <CustomChip
-              key={cat.id}
-              label={cat.label}
-              onClick={() => setSelectedCategory(cat.id)}
-              variant={selectedCategory === cat.id ? 'filled' : 'outlined'}
-              color={selectedCategory === cat.id ? 'success' : 'default'}
-              sx={{
-                flexShrink: 0,
-                fontWeight: selectedCategory === cat.id ? 700 : 400,
-                px: 1,
-                cursor: 'pointer',
-              }}
+          {activeOrders.map(({ order, status }) => (
+            <ActiveOrderCard
+              key={order.id}
+              order={order}
+              status={status}
+              now={now}
             />
           ))}
         </Box>
+      )}
 
-        {/* 絞り込みと並び順。
-            カテゴリが「何を食べるか」なのに対し、こちらは「どう選ぶか」。
-            配達料・到着時間・評価は注文を決める主な材料なので、
-            店を開く前に一覧の段階で比べられるようにする */}
+      <Box role='group' aria-label='Cuisine' sx={{ ...RAIL_SX, pb: 1, mb: 3 }}>
+        {categories.map((cat) => (
+          <FilterChip
+            key={cat.id}
+            label={cat.label}
+            selected={selectedCategory === cat.id}
+            onClick={() => setSelectedCategory(cat.id)}
+          />
+        ))}
+      </Box>
+
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 2,
+          mb: 8,
+        }}>
         <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            flexWrap: 'wrap',
-            mb: 3,
-          }}>
-          {QUICK_FILTER_OPTIONS.map((option) => {
-            const active = quickFilters.has(option.id)
-            return (
-              <CustomChip
-                key={option.id}
-                label={option.label}
-                onClick={() => toggleQuickFilter(option.id)}
-                aria-pressed={active}
-                variant={active ? 'filled' : 'outlined'}
-                color={active ? 'success' : 'default'}
-                sx={{ fontWeight: active ? 700 : 400, cursor: 'pointer' }}
-              />
-            )
-          })}
-          <Box sx={{ ml: 'auto', minWidth: 190 }}>
-            <CustomSelect
-              label='Sort by'
-              size='small'
-              value={sort}
-              // 並び順は必ず 1 つ選ばれている。解除できると未定義の並び順になる
-              clearable={false}
-              onChange={(e) => setSort(e.target.value as RestaurantSort)}
-              options={SORT_OPTIONS}
-              fullWidth
+          role='group'
+          aria-label='Filters'
+          sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, flex: 1 }}>
+          {QUICK_FILTER_OPTIONS.map((option) => (
+            <FilterChip
+              key={option.id}
+              label={option.label}
+              selected={quickFilters.has(option.id)}
+              onClick={() => toggleQuickFilter(option.id)}
             />
-          </Box>
+          ))}
         </Box>
+        <Box sx={{ width: { xs: '100%', sm: 220 } }}>
+          <CustomSelect
+            clearable={false}
+            label=''
+            value={sort}
+            onChange={(e) => setSort(e.target.value as RestaurantSort)}
+            options={SORT_OPTIONS}
+            fullWidth
+            size='small'
+            inputProps={{ 'aria-label': 'Sort restaurants' }}
+          />
+        </Box>
+      </Box>
 
-        {/* Featured Restaurants */}
-        {!isFiltering && (
-          <Box sx={{ mb: 5 }}>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                mb: 2,
-              }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <TrendingUpIcon
-                  sx={{ color: 'primary.textContrast', fontSize: 24 }}
-                  aria-hidden='true'
-                />
-                <Typography
-                  variant='h6'
-                  sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
-                  Featured Restaurants
-                </Typography>
-              </Box>
-            </Box>
-            <Box
-              sx={{
-                display: 'flex',
-                gap: 3,
-                overflowX: 'auto',
-                pb: 2,
-                '&::-webkit-scrollbar': { height: 4 },
-                '&::-webkit-scrollbar-thumb': {
-                  borderRadius: 2,
-                  bgcolor: 'divider',
-                },
-              }}>
-              {featuredRestaurants.map((r) => (
-                <Card
-                  key={r.id}
-                  role='link'
-                  tabIndex={0}
-                  aria-label={r.name}
-                  onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      navigate(`/restaurant/${r.id}`)
-                    }
-                  }}
-                  sx={{
-                    minWidth: 300,
-                    cursor: 'pointer',
-                    // 影スケールが mode 別に生成されるため light/dark 分岐は不要
-                    transition: motionOf(
-                      ['box-shadow', 'transform', 'border-color'],
-                      'short'
-                    ),
-                    overflow: 'hidden',
-                    '&:hover': {
-                      transform: 'translateY(-6px)',
-                      boxShadow: (theme) => theme.shadows[elevation.popover],
-                    },
-                  }}
-                  onClick={() => navigate(`/restaurant/${r.id}`)}>
-                  <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-                    {/* 注目店舗は最初の表示に入るので、遅延させず先に読む */}
-                    <RestaurantImage src={r.image} height={180} eager />
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        height: '50%',
-                        // 写真の明るさは制御できない。最悪ケース（白い写真）
-                        // でも上に乗る文字が基準を満たす濃さにする。
-                        // 0.6 だと半透明の副次テキストが 4.07:1 まで落ちた
-                        background:
-                          'linear-gradient(to top, rgba(0,0,0,0.7), transparent)',
-                      }}
-                    />
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: 12,
-                        left: 12,
-                        bgcolor: KE_GREEN,
-                        color: KE_ON_GREEN,
-                        px: 1.5,
-                        py: 0.5,
-                        borderRadius: 2,
-                        fontSize: '0.86rem',
-                        fontWeight: 700,
-                      }}>
-                      Featured
-                    </Box>
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        bottom: 12,
-                        left: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.5,
-                      }}>
-                      <StarIcon
-                        sx={{ fontSize: 18, color: KE_STAR }}
-                        aria-hidden='true'
-                      />
-                      <Typography
-                        variant='body2'
-                        sx={{ color: '#fff', fontWeight: 700 }}>
-                        {r.rating}
-                      </Typography>
-                      <Typography
-                        variant='body2'
-                        sx={{ color: 'rgba(255,255,255,0.85)' }}>
-                        ({r.reviewCount}+)
-                      </Typography>
-                    </Box>
-                  </Box>
-                  <CardContent className='p-5'>
-                    <Typography
-                      variant='subtitle1'
-                      sx={{ fontWeight: 700, mb: 0.5 }}>
-                      {r.name}
-                    </Typography>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1.5,
-                        color: 'text.secondary',
-                      }}>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 0.5,
-                        }}>
-                        <AccessTimeIcon
-                          sx={{ fontSize: 18 }}
-                          aria-hidden='true'
-                        />
-                        <Typography variant='body2'>
-                          {r.deliveryTime}
-                        </Typography>
-                      </Box>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 0.5,
-                        }}>
-                        <DeliveryDiningIcon
-                          sx={{ fontSize: 18 }}
-                          aria-hidden='true'
-                        />
-                        <Typography variant='body2'>
-                          {formatPrice(r.deliveryFee)}
-                        </Typography>
-                      </Box>
-                    </Box>
-                  </CardContent>
-                </Card>
-              ))}
-            </Box>
-          </Box>
-        )}
-
-        {/* All Restaurants */}
-        <Box sx={{ mb: 4 }}>
+      {pastOrders.length > 0 && !isFiltering && (
+        <Box component='section' sx={{ mb: 10 }}>
+          <SectionHeading title='Order again' />
           <Box
             sx={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 1.5,
-              flexWrap: 'wrap',
-              mb: 3,
+              display: 'grid',
+              gap: 3,
+              gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
             }}>
-            <Typography
-              variant='h6'
-              component='h2'
-              sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
-              {selectedCategory === 'all'
-                ? 'All Restaurants'
-                : `${categories.find((c) => c.id === selectedCategory)?.label} Restaurants`}
-            </Typography>
-            {/* 件数は絞り込みの結果そのもの。読み上げにも変化を伝える */}
-            <Typography
-              variant='body2'
-              color='text.secondary'
-              role='status'
-              aria-live='polite'>
-              {formatCount(filteredRestaurants.length)}
-            </Typography>
-            {isFiltering && (
-              <Button variant='link' size='sm' onClick={clearAll}>
-                Clear all
-              </Button>
-            )}
-          </Box>
-
-          <Grid container spacing={3}>
-            {filteredRestaurants.map((r) => (
-              <Grid key={r.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card
-                  role='link'
-                  tabIndex={0}
-                  aria-label={r.name}
-                  onKeyDown={(e: React.KeyboardEvent) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      navigate(`/restaurant/${r.id}`)
-                    }
-                  }}
-                  sx={{
-                    cursor: 'pointer',
-                    transition: motionOf(
-                      ['box-shadow', 'transform', 'border-color'],
-                      'short'
-                    ),
-                    overflow: 'hidden',
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    '&:hover': {
-                      transform: 'translateY(-4px)',
-                      boxShadow: (theme) => theme.shadows[elevation.overlay],
-                    },
-                  }}
-                  onClick={() => navigate(`/restaurant/${r.id}`)}>
-                  <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-                    <RestaurantImage src={r.image} height={200} />
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        height: '40%',
-                        background:
-                          'linear-gradient(to top, rgba(0,0,0,0.5), transparent)',
-                      }}
-                    />
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        bottom: 10,
-                        right: 12,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.5,
-                        bgcolor: 'rgba(0,0,0,0.65)',
-                        px: 1.5,
-                        py: 0.5,
-                        borderRadius: 2,
-                      }}>
-                      <AccessTimeIcon
-                        sx={{ fontSize: 16, color: '#fff' }}
-                        aria-hidden='true'
-                      />
-                      <Typography
-                        variant='caption'
-                        sx={{ color: '#fff', fontWeight: 400 }}>
-                        {r.deliveryTime}
-                      </Typography>
-                    </Box>
-                  </Box>
-                  <CardContent className='flex-1 p-5'>
-                    <Typography
-                      variant='subtitle1'
-                      sx={{ fontWeight: 700, mb: 0.5 }}>
-                      {r.name}
-                    </Typography>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.5,
-                        mb: 1,
-                      }}>
-                      <Rating
-                        value={r.rating}
-                        precision={0.1}
-                        size='small'
-                        readOnly
-                      />
-                      <Typography
-                        variant='body2'
-                        sx={{ fontWeight: 700, ml: 0.5 }}>
-                        {r.rating}
-                      </Typography>
-                      <Typography variant='body2' color='text.secondary'>
-                        ({r.reviewCount}+)
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.5,
-                        color: 'text.secondary',
-                        mb: 1.5,
-                      }}>
-                      <DeliveryDiningIcon
-                        sx={{ fontSize: 16 }}
-                        aria-hidden='true'
-                      />
-                      {/* 配達料と最低注文額は、店を開く前に見せる。
-                          会計で初めて知る費用が、注文をやめる最大の理由になる */}
-                      <Typography variant='body2'>
-                        {formatPrice(r.deliveryFee)} delivery · Min.{' '}
-                        {formatPrice(r.minOrder)}
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        gap: 0.5,
-                        flexWrap: 'wrap',
-                      }}>
-                      {r.tags.map((tag) => (
-                        <CustomChip
-                          key={tag}
-                          label={tag}
-                          size='small'
-                          variant='outlined'
-                          sx={{ fontSize: '0.86rem' }}
-                        />
-                      ))}
-                    </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
+            {pastOrders.map((order) => (
+              <Box
+                key={order.id}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 3,
+                  p: 4,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 2,
+                }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontSize: 15, fontWeight: 700 }}>
+                    {order.restaurantName}
+                  </Typography>
+                  <Typography variant='body2' color='text.secondary' noWrap>
+                    {order.items.map((i) => i.name).join(', ')}
+                  </Typography>
+                  <Typography variant='body2' color='text.secondary'>
+                    {formatOrderDay(new Date(order.placedAt), now)} ·{' '}
+                    {formatPrice(order.total)}
+                  </Typography>
+                </Box>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => handleReorder(order)}
+                  aria-label={`Reorder from ${order.restaurantName}`}>
+                  Reorder
+                </Button>
+              </Box>
             ))}
-            {filteredRestaurants.length === 0 && (
-              <Grid size={12}>
-                <EmptyState
-                  icon={<SearchIcon />}
-                  title='No restaurants found'
-                  description='Try a different search or category'
-                  action={
-                    <Button variant='outline' onClick={clearAll}>
-                      <ArrowForwardIcon
-                        sx={{ fontSize: 18, mr: 0.5 }}
-                        aria-hidden='true'
-                      />
-                      View all restaurants
-                    </Button>
-                  }
-                />
-              </Grid>
-            )}
-          </Grid>
+          </Box>
         </Box>
+      )}
+
+      <Box component='section'>
+        <SectionHeading
+          title={isFiltering ? 'Results' : 'All restaurants'}
+          meta={pluralize(filteredRestaurants.length, 'restaurant')}
+        />
+        {/* 件数の変化を読み上げる。見出しの横の件数は視覚向け */}
+        <Box role='status' sx={VISUALLY_HIDDEN_SX}>
+          {isFiltering
+            ? `${pluralize(filteredRestaurants.length, 'restaurant')} found`
+            : ''}
+        </Box>
+        {filteredRestaurants.length > 0 ? (
+          <Box
+            sx={{
+              display: 'grid',
+              columnGap: 4,
+              rowGap: 8,
+              gridTemplateColumns: {
+                xs: '1fr',
+                sm: 'repeat(2, 1fr)',
+                lg: 'repeat(3, 1fr)',
+              },
+            }}>
+            {filteredRestaurants.map((r, index) => (
+              <RestaurantCard key={r.id} restaurant={r} eager={index < 3} />
+            ))}
+          </Box>
+        ) : (
+          <EmptyState
+            icon={<SearchIcon />}
+            title='No restaurants match'
+            description='Try a different search, or clear the filters.'
+            action={
+              <Button variant='outline' onClick={clearAll}>
+                Clear filters
+              </Button>
+            }
+          />
+        )}
       </Box>
     </Box>
   )

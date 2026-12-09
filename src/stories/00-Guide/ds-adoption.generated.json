@@ -9,13 +9,13 @@
     },
     {
       "app": "kaze-eats",
-      "dsUse": 98,
+      "dsUse": 35,
       "bypass": 0,
       "rate": 100
     },
     {
       "app": "sky-kaze",
-      "dsUse": 57,
+      "dsUse": 31,
       "bypass": 0,
       "rate": 100
     },
@@ -27,10 +27,10 @@
     }
   ],
   "totals": {
-    "dsUse": 306,
+    "dsUse": 217,
     "bypass": 0,
     "rate": 100
   },
-  "dsOnly": 78,
+  "dsOnly": 79,
   "violations": []
 }
