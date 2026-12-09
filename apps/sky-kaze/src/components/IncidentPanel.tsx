@@ -3,7 +3,7 @@
  */
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import { Box, Typography, alpha, useMediaQuery } from '@mui/material'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
 
@@ -48,11 +48,31 @@ export const IncidentPanel = () => {
   const activeIncident = incidents.find((i) => i.id === activeIncidentId)
   const isDialogOpen = Boolean(activeIncident && !activeIncident.resolved)
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+
   // 解決パネルは Esc で閉じられる（背景クリックと同じ「後で対応する」）
   useEffect(() => {
     if (!isDialogOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') selectIncident(null)
+      if (e.key === 'Escape') {
+        selectIncident(null)
+        return
+      }
+      if (e.key !== 'Tab') return
+      // aria-modal は読み上げ対象を絞るだけなので、Tab の行き先は自分で閉じ込める
+      const buttons = dialogRef.current?.querySelectorAll('button')
+      if (!buttons || buttons.length === 0) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      const active = document.activeElement
+      const isInside = dialogRef.current?.contains(active) ?? false
+      if (e.shiftKey && (active === first || !isInside)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !isInside)) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -81,6 +101,7 @@ export const IncidentPanel = () => {
           }}
         />
         <Box
+          ref={dialogRef}
           role='dialog'
           aria-modal='true'
           aria-labelledby={DIALOG_TITLE_ID}
