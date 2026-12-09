@@ -92,8 +92,12 @@ export { CustomToaster } from './toast'
 export { CustomTooltip } from './tooltip'
 
 // Feedback components
-export { NotFoundView, EmptyState } from './feedback'
-export type { NotFoundViewProps, EmptyStateProps } from './feedback'
+export { NotFoundView, EmptyState, PageLoading } from './feedback'
+export type {
+  NotFoundViewProps,
+  EmptyStateProps,
+  PageLoadingProps,
+} from './feedback'
 export { StatCard } from './stat-card'
 export type {
   StatCardProps,

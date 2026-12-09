@@ -11,6 +11,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import RestaurantIcon from '@mui/icons-material/Restaurant'
 import SettingsIcon from '@mui/icons-material/Settings'
 import SummarizeIcon from '@mui/icons-material/Summarize'
+import { lazy, Suspense } from 'react'
 import {
   Navigate,
   Route,
@@ -20,7 +21,7 @@ import {
 } from 'react-router-dom'
 
 import { ThemeProvider } from '@/components/ThemeProvider'
-import { NotFoundView } from '@/components/ui/feedback'
+import { NotFoundView, PageLoading } from '@/components/ui/feedback'
 import { KazeLogo } from '@/components/ui/logo'
 import { CustomToaster } from '@/components/ui/toast'
 import {
@@ -32,18 +33,50 @@ import {
 import { CalendarSettingsProvider } from '@/providers/CalendarSettingsProvider'
 import { APP_LINKS } from '@/utils/appLinks'
 
-import { CalendarPage } from '~/pages/CalendarPage'
-import { ContactsPage } from '~/pages/ContactsPage'
-import { DashboardPage } from '~/pages/DashboardPage'
-import { IntegrationsPage } from '~/pages/IntegrationsPage'
-import { InvoicesPage } from '~/pages/InvoicesPage'
-import { MapPage } from '~/pages/MapPage'
-import { ProjectDetailPage } from '~/pages/ProjectDetailPage'
-import { ProjectFormPage } from '~/pages/ProjectFormPage'
-import { ProjectsPage } from '~/pages/ProjectsPage'
-import { ReportsPage } from '~/pages/ReportsPage'
-import { SettingsPage } from '~/pages/SettingsPage'
-import { TeamPage } from '~/pages/TeamPage'
+// 画面ごとにコードを分割する。1 本にまとめると、ダッシュボードを開く
+// だけで DataGrid・日付ピッカー・地図まで全部を取得することになる
+const CalendarPage = lazy(() =>
+  import('~/pages/CalendarPage').then((m) => ({ default: m.CalendarPage }))
+)
+const ContactsPage = lazy(() =>
+  import('~/pages/ContactsPage').then((m) => ({ default: m.ContactsPage }))
+)
+const DashboardPage = lazy(() =>
+  import('~/pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+)
+const IntegrationsPage = lazy(() =>
+  import('~/pages/IntegrationsPage').then((m) => ({
+    default: m.IntegrationsPage,
+  }))
+)
+const InvoicesPage = lazy(() =>
+  import('~/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+)
+const MapPage = lazy(() =>
+  import('~/pages/MapPage').then((m) => ({ default: m.MapPage }))
+)
+const ProjectDetailPage = lazy(() =>
+  import('~/pages/ProjectDetailPage').then((m) => ({
+    default: m.ProjectDetailPage,
+  }))
+)
+const ProjectFormPage = lazy(() =>
+  import('~/pages/ProjectFormPage').then((m) => ({
+    default: m.ProjectFormPage,
+  }))
+)
+const ProjectsPage = lazy(() =>
+  import('~/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage }))
+)
+const ReportsPage = lazy(() =>
+  import('~/pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+)
+const SettingsPage = lazy(() =>
+  import('~/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+)
+const TeamPage = lazy(() =>
+  import('~/pages/TeamPage').then((m) => ({ default: m.TeamPage }))
+)
 
 const menuItems: SidebarMenuItem[] = [
   {
@@ -207,22 +240,24 @@ const AppContent = () => {
         accountMenu={accountMenu}
         appName='Kaze Dashboard'
         defaultUrl='/dashboard'>
-        <Routes>
-          <Route path='/' element={<Navigate to='/dashboard' replace />} />
-          <Route path='/dashboard' element={<DashboardPage />} />
-          <Route path='/projects' element={<ProjectsPage />} />
-          <Route path='/projects/new' element={<ProjectFormPage />} />
-          <Route path='/projects/:id' element={<ProjectDetailPage />} />
-          <Route path='/contacts' element={<ContactsPage />} />
-          <Route path='/calendar' element={<CalendarPage />} />
-          <Route path='/reports' element={<ReportsPage />} />
-          <Route path='/invoices' element={<InvoicesPage />} />
-          <Route path='/team' element={<TeamPage />} />
-          <Route path='/map' element={<MapPage />} />
-          <Route path='/integrations' element={<IntegrationsPage />} />
-          <Route path='/settings' element={<SettingsPage />} />
-          <Route path='*' element={<NotFoundView homePath='/dashboard' />} />
-        </Routes>
+        <Suspense fallback={<PageLoading />}>
+          <Routes>
+            <Route path='/' element={<Navigate to='/dashboard' replace />} />
+            <Route path='/dashboard' element={<DashboardPage />} />
+            <Route path='/projects' element={<ProjectsPage />} />
+            <Route path='/projects/new' element={<ProjectFormPage />} />
+            <Route path='/projects/:id' element={<ProjectDetailPage />} />
+            <Route path='/contacts' element={<ContactsPage />} />
+            <Route path='/calendar' element={<CalendarPage />} />
+            <Route path='/reports' element={<ReportsPage />} />
+            <Route path='/invoices' element={<InvoicesPage />} />
+            <Route path='/team' element={<TeamPage />} />
+            <Route path='/map' element={<MapPage />} />
+            <Route path='/integrations' element={<IntegrationsPage />} />
+            <Route path='/settings' element={<SettingsPage />} />
+            <Route path='*' element={<NotFoundView homePath='/dashboard' />} />
+          </Routes>
+        </Suspense>
       </LayoutWithSidebar>
       <CustomToaster />
     </SidebarProvider>

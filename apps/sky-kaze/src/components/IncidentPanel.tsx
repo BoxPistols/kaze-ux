@@ -3,6 +3,7 @@
  */
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import { Box, Typography, alpha, useMediaQuery } from '@mui/material'
+import { useEffect } from 'react'
 
 import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
 
@@ -13,6 +14,25 @@ import {
   INCIDENT_COLORS,
   INCIDENT_RESOLUTIONS,
 } from '~/data/simulation'
+import { formatShortTime } from '~/utils/format'
+import {
+  INCIDENT_SEVERITY,
+  SEVERITY_LABEL,
+  incidentAgeSeconds,
+  rankIncidents,
+} from '~/utils/incidentPriority'
+
+const DIALOG_TITLE_ID = 'incident-dialog-title'
+
+/** div を button にしたときにブラウザ既定の見た目を消す */
+const BUTTON_RESET_SX = {
+  appearance: 'none',
+  font: 'inherit',
+  color: 'inherit',
+  textAlign: 'left',
+  bgcolor: 'transparent',
+  width: '100%',
+} as const
 
 export const IncidentPanel = () => {
   const isMobile = useMediaQuery('(max-width:768px)')
@@ -21,8 +41,22 @@ export const IncidentPanel = () => {
   const selectIncident = useSimulation((s) => s.selectIncident)
   const resolveIncident = useSimulation((s) => s.resolveIncident)
 
-  const unresolvedIncidents = incidents.filter((i) => !i.resolved)
+  const elapsedSeconds = useSimulation((s) => s.elapsedSeconds)
+
+  // 重大度 → 放置時間の順。発生順のままだと止まった車両が埋もれる
+  const unresolvedIncidents = rankIncidents(incidents)
   const activeIncident = incidents.find((i) => i.id === activeIncidentId)
+  const isDialogOpen = Boolean(activeIncident && !activeIncident.resolved)
+
+  // 解決パネルは Esc で閉じられる（背景クリックと同じ「後で対応する」）
+  useEffect(() => {
+    if (!isDialogOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') selectIncident(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isDialogOpen, selectIncident])
 
   if (unresolvedIncidents.length === 0 && !activeIncident) return null
 
@@ -36,6 +70,7 @@ export const IncidentPanel = () => {
       <>
         {/* 背景オーバーレイ — クリックで「後で対応する」 */}
         <Box
+          aria-hidden='true'
           onClick={() => selectIncident(null)}
           sx={{
             position: 'absolute',
@@ -46,6 +81,9 @@ export const IncidentPanel = () => {
           }}
         />
         <Box
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby={DIALOG_TITLE_ID}
           sx={{
             position: 'absolute',
             top: '50%',
@@ -89,7 +127,10 @@ export const IncidentPanel = () => {
 
           {/* 詳細 */}
           <Box sx={{ px: 2.5, py: 2 }}>
-            <Typography sx={{ fontWeight: 700, fontSize: '16px', mb: 0.5 }}>
+            <Typography
+              id={DIALOG_TITLE_ID}
+              component='h2'
+              sx={{ fontWeight: 700, fontSize: '16px', mb: 0.5 }}>
               {activeIncident.title}
             </Typography>
             <Typography
@@ -115,20 +156,16 @@ export const IncidentPanel = () => {
               対応を選択
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-              {resolutions.map((r) => (
+              {resolutions.map((r, index) => (
                 <Box
                   key={r}
-                  role='button'
-                  tabIndex={0}
-                  aria-label={`対応: ${r}`}
+                  component='button'
+                  type='button'
+                  // 開いた直後にキーボードで選べるよう、先頭の選択肢へフォーカスを移す
+                  autoFocus={index === 0}
                   onClick={() => resolveIncident(activeIncident.id, r)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      resolveIncident(activeIncident.id, r)
-                    }
-                  }}
                   sx={{
+                    ...BUTTON_RESET_SX,
                     px: 2,
                     py: 1.25,
                     borderRadius: 1.5,
@@ -152,27 +189,23 @@ export const IncidentPanel = () => {
             </Box>
 
             {/* キャンセル */}
-            <Typography
-              role='button'
-              tabIndex={0}
-              aria-label='後で対応する'
+            <Box
+              component='button'
+              type='button'
               onClick={() => selectIncident(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  selectIncident(null)
-                }
-              }}
               sx={{
+                ...BUTTON_RESET_SX,
+                border: 'none',
                 fontSize: '13px',
                 color: 'text.secondary',
                 textAlign: 'center',
                 mt: 1.5,
+                py: 0.5,
                 cursor: 'pointer',
                 '&:hover': { color: 'text.primary' },
               }}>
               後で対応する
-            </Typography>
+            </Box>
           </Box>
         </Box>
       </>
@@ -190,25 +223,36 @@ export const IncidentPanel = () => {
         display: 'flex',
         flexDirection: 'column',
         gap: 0.75,
-        maxWidth: isMobile ? 200 : 'none',
+        maxWidth: isMobile ? 220 : 320,
       }}>
+      {/* 件数は読み上げ対象。個々の経過時間は毎秒変わるので live にしない */}
+      <Typography
+        role='status'
+        aria-live='polite'
+        sx={{
+          alignSelf: 'flex-start',
+          px: 1,
+          py: 0.25,
+          borderRadius: 1,
+          fontSize: '12px',
+          fontWeight: 700,
+          color: 'error.contrastText',
+          bgcolor: 'error.main',
+        }}>
+        要対応 {unresolvedIncidents.length}件
+      </Typography>
       {unresolvedIncidents.map((incident) => {
         const color = INCIDENT_COLORS[incident.type]
         const driver = DRIVERS.find((d) => d.id === incident.driverId)
+        const severity = INCIDENT_SEVERITY[incident.type]
         return (
           <Box
             key={incident.id}
-            role='button'
-            tabIndex={0}
-            aria-label={`${INCIDENT_LABELS[incident.type]}: ${incident.title}`}
+            component='button'
+            type='button'
             onClick={() => selectIncident(incident.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                selectIncident(incident.id)
-              }
-            }}
             sx={{
+              ...BUTTON_RESET_SX,
               display: 'flex',
               alignItems: 'center',
               gap: 1,
@@ -236,20 +280,33 @@ export const IncidentPanel = () => {
               },
             }}>
             <Box
+              aria-hidden='true'
               sx={{
+                flexShrink: 0,
                 width: 8,
                 height: 8,
                 borderRadius: '50%',
                 bgcolor: color,
-                animation: 'pulse-dot 1.5s infinite',
+                // 動かすのは緊急だけ。全部が点滅すると優先度が読めなくなる
+                animation:
+                  severity === 'critical' ? 'pulse-dot 1.5s infinite' : 'none',
               }}
             />
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontSize: '13px', fontWeight: 700, color }}>
-                {INCIDENT_LABELS[incident.type]}
+                {SEVERITY_LABEL[severity]}・{INCIDENT_LABELS[incident.type]}
               </Typography>
               <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
                 {driver?.name} — {incident.title}
+              </Typography>
+              <Typography
+                sx={{
+                  fontSize: '12px',
+                  color: 'text.secondary',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                発生から{' '}
+                {formatShortTime(incidentAgeSeconds(incident, elapsedSeconds))}
               </Typography>
             </Box>
           </Box>

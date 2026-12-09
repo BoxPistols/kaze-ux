@@ -763,6 +763,24 @@
         }
       }
     },
+    "pageLoading": {
+      "name": "PageLoading",
+      "category": "Feedback",
+      "story": "Components/Feedback/PageLoading",
+      "storyFile": "src/stories/04-Components/PageLoading.stories.tsx",
+      "import": "@/components/ui/feedback",
+      "description": "画面の読み込み中に出す骨組み。\n\n画面ごとにコードを分割（`React.lazy`）すると、初めて開く画面では\n取得を待つ時間が生まれる。その間を白紙にしないために、\n`Suspense` の `fallback` に渡す。\n\n一覧が 0 件のときは EmptyState、経路の誤りは NotFoundView を使う。",
+      "variants": ["page", "fill"],
+      "props": {
+        "label": {
+          "control": "text"
+        },
+        "variant": {
+          "control": "radio",
+          "options": ["page", "fill"]
+        }
+      }
+    },
     "pagination": {
       "name": "Pagination",
       "category": "UI",
