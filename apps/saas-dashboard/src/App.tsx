@@ -17,11 +17,16 @@ import {
   Route,
   HashRouter as Router,
   Routes,
+  useLocation,
   useNavigate,
 } from 'react-router-dom'
 
 import { ThemeProvider } from '@/components/ThemeProvider'
-import { NotFoundView, PageLoading } from '@/components/ui/feedback'
+import {
+  NotFoundView,
+  PageErrorBoundary,
+  PageLoading,
+} from '@/components/ui/feedback'
 import { KazeLogo } from '@/components/ui/logo'
 import { CustomToaster } from '@/components/ui/toast'
 import {
@@ -211,6 +216,7 @@ const availablePaths = [
 
 const AppContent = () => {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const accountMenu: AccountMenuType = {
     userName: 'Takeshi Yamada',
     userEmail: 'takeshi@example.com',
@@ -240,24 +246,30 @@ const AppContent = () => {
         accountMenu={accountMenu}
         appName='Kaze Dashboard'
         defaultUrl='/dashboard'>
-        <Suspense fallback={<PageLoading />}>
-          <Routes>
-            <Route path='/' element={<Navigate to='/dashboard' replace />} />
-            <Route path='/dashboard' element={<DashboardPage />} />
-            <Route path='/projects' element={<ProjectsPage />} />
-            <Route path='/projects/new' element={<ProjectFormPage />} />
-            <Route path='/projects/:id' element={<ProjectDetailPage />} />
-            <Route path='/contacts' element={<ContactsPage />} />
-            <Route path='/calendar' element={<CalendarPage />} />
-            <Route path='/reports' element={<ReportsPage />} />
-            <Route path='/invoices' element={<InvoicesPage />} />
-            <Route path='/team' element={<TeamPage />} />
-            <Route path='/map' element={<MapPage />} />
-            <Route path='/integrations' element={<IntegrationsPage />} />
-            <Route path='/settings' element={<SettingsPage />} />
-            <Route path='*' element={<NotFoundView homePath='/dashboard' />} />
-          </Routes>
-        </Suspense>
+        {/* 画面コードの取得に失敗しても、サイドバーは残して再試行できるようにする */}
+        <PageErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Routes>
+              <Route path='/' element={<Navigate to='/dashboard' replace />} />
+              <Route path='/dashboard' element={<DashboardPage />} />
+              <Route path='/projects' element={<ProjectsPage />} />
+              <Route path='/projects/new' element={<ProjectFormPage />} />
+              <Route path='/projects/:id' element={<ProjectDetailPage />} />
+              <Route path='/contacts' element={<ContactsPage />} />
+              <Route path='/calendar' element={<CalendarPage />} />
+              <Route path='/reports' element={<ReportsPage />} />
+              <Route path='/invoices' element={<InvoicesPage />} />
+              <Route path='/team' element={<TeamPage />} />
+              <Route path='/map' element={<MapPage />} />
+              <Route path='/integrations' element={<IntegrationsPage />} />
+              <Route path='/settings' element={<SettingsPage />} />
+              <Route
+                path='*'
+                element={<NotFoundView homePath='/dashboard' />}
+              />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
       </LayoutWithSidebar>
       <CustomToaster />
     </SidebarProvider>

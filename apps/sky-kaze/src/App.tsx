@@ -12,7 +12,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { ThemeProvider } from '@/components/ThemeProvider'
-import { PageLoading } from '@/components/ui/feedback'
+import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { CustomToaster } from '@/components/ui/toast'
 
 import { skyTheme } from './theme/skyTheme'
@@ -83,10 +83,13 @@ const App = () => {
 
         {/* フェーズ別コンテンツ */}
         {viewMode === 'prepare' && <PrepareView />}
-        <Suspense fallback={<PageLoading variant='fill' />}>
-          {viewMode === 'monitor' && <MonitorView />}
-          {viewMode === 'complete' && <CompleteView />}
-        </Suspense>
+        {/* ビューの取得に失敗しても、ヘッダーから別のビューへ移れるようにする */}
+        <PageErrorBoundary resetKey={viewMode}>
+          <Suspense fallback={<PageLoading variant='fill' />}>
+            {viewMode === 'monitor' && <MonitorView />}
+            {viewMode === 'complete' && <CompleteView />}
+          </Suspense>
+        </PageErrorBoundary>
       </Box>
     </ThemeProvider>
   )

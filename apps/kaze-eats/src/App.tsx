@@ -28,7 +28,7 @@ import {
 } from 'react-router-dom'
 
 import { AppSwitcher } from '@/components/ui/AppSwitcher'
-import { PageLoading } from '@/components/ui/feedback'
+import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
 import { CustomToaster } from '@/components/ui/toast'
 
@@ -288,18 +288,23 @@ const AppContent = ({
       </AppBar>
 
       <Box component='main' sx={{ flex: 1, pb: isMobile ? 8 : 0 }}>
-        <Suspense
-          fallback={<PageLoading sx={{ maxWidth: 1200, mx: 'auto', p: 3 }} />}>
-          <Routes>
-            <Route path='/' element={<HomePage />} />
-            <Route path='/restaurant/:id' element={<RestaurantPage />} />
-            <Route path='/cart' element={<CartPage />} />
-            <Route path='/orders' element={<OrderHistoryPage />} />
-            <Route path='/orders/:id' element={<OrderTrackingPage />} />
-            <Route path='/profile' element={<ProfilePage />} />
-            <Route path='*' element={<Navigate to='/' replace />} />
-          </Routes>
-        </Suspense>
+        {/* 画面コードの取得に失敗しても、ヘッダーとナビは残して再試行できるようにする */}
+        <PageErrorBoundary resetKey={location.pathname}>
+          <Suspense
+            fallback={
+              <PageLoading sx={{ maxWidth: 1200, mx: 'auto', p: 3 }} />
+            }>
+            <Routes>
+              <Route path='/' element={<HomePage />} />
+              <Route path='/restaurant/:id' element={<RestaurantPage />} />
+              <Route path='/cart' element={<CartPage />} />
+              <Route path='/orders' element={<OrderHistoryPage />} />
+              <Route path='/orders/:id' element={<OrderTrackingPage />} />
+              <Route path='/profile' element={<ProfilePage />} />
+              <Route path='*' element={<Navigate to='/' replace />} />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
       </Box>
 
       {/* Mobile Bottom Navigation */}

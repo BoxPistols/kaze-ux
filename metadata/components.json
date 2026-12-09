@@ -763,6 +763,25 @@
         }
       }
     },
+    "pageErrorBoundary": {
+      "name": "PageErrorBoundary",
+      "category": "Feedback",
+      "story": "Components/Feedback/PageErrorBoundary",
+      "storyFile": "src/stories/04-Components/PageErrorBoundary.stories.tsx",
+      "import": "@/components/ui/feedback",
+      "description": "画面の読み込み・描画の失敗を受け止める境界。\n\n`React.lazy` で分割した画面は、移動先のコード取得が通信断などで\n失敗しうる。`Suspense` は待ち時間しか扱わないため、境界が無いと\nヘッダーやナビゲーションごと白紙になる。`Suspense` の外側に置く。\n\n`resetKey` に経路（pathname）を渡すと、別の画面へ移動したときに\n自動で復帰する。\n\n待ち時間には PageLoading、経路の誤りには NotFoundView を使う。",
+      "props": {
+        "title": {
+          "control": "text"
+        },
+        "description": {
+          "control": "text"
+        },
+        "retryLabel": {
+          "control": "text"
+        }
+      }
+    },
     "pageLoading": {
       "name": "PageLoading",
       "category": "Feedback",
