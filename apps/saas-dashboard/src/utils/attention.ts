@@ -16,6 +16,12 @@ export type AttentionItem = {
   href: string
 }
 
+/** 並べ替えにだけ使う。放置された日数（期限からの経過。期限前は負） */
+type Ranked = AttentionItem & { neglectedDays: number }
+
+const daysPast = (date: string, now: dayjs.Dayjs) =>
+  now.startOf('day').diff(dayjs(date), 'day')
+
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 
 /**
@@ -34,8 +40,8 @@ export const getAttentionItems = (
   const overdueInvoices = invoices
     .map((invoice) => ({ invoice, days: getDaysOverdue(invoice, now) }))
     .filter(({ days }) => days > 0)
-    .sort((a, b) => b.days - a.days)
-    .map(({ invoice, days }): AttentionItem => ({
+    .map(({ invoice, days }): Ranked => ({
+      neglectedDays: days,
       id: `invoice-${invoice.id}`,
       kind: 'invoice',
       severity: 'critical',
@@ -47,8 +53,8 @@ export const getAttentionItems = (
   const troubledProjects = projects
     .map((project) => ({ project, health: getProjectHealth(project, now) }))
     .filter(({ health }) => health === 'off-track' || health === 'at-risk')
-    .sort((a, b) => a.project.dueDate.localeCompare(b.project.dueDate))
-    .map(({ project, health }): AttentionItem => ({
+    .map(({ project, health }): Ranked => ({
+      neglectedDays: daysPast(project.dueDate, now),
       id: `project-${project.id}`,
       kind: 'project',
       severity: health === 'off-track' ? 'critical' : 'warning',
@@ -59,8 +65,8 @@ export const getAttentionItems = (
 
   const overdueTasks = getOpenTasks(projects)
     .filter((task) => isTaskOverdue(task, now))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-    .map((task): AttentionItem => ({
+    .map((task): Ranked => ({
+      neglectedDays: daysPast(task.dueDate, now),
       id: `task-${task.id}`,
       kind: 'task',
       severity: 'warning',
@@ -69,10 +75,12 @@ export const getAttentionItems = (
       href: `/projects/${task.projectId}`,
     }))
 
-  const all = [...overdueInvoices, ...troubledProjects, ...overdueTasks]
-  // sort は安定なので、深刻度だけで並べ替えれば各群の中の順は保たれる
-  return all.sort(
-    (a, b) =>
-      Number(b.severity === 'critical') - Number(a.severity === 'critical')
-  )
+  // 深刻度が同じなら、請求・案件・タスクの別なく放置が長い順に並べる
+  return [...overdueInvoices, ...troubledProjects, ...overdueTasks]
+    .sort(
+      (a, b) =>
+        Number(b.severity === 'critical') - Number(a.severity === 'critical') ||
+        b.neglectedDays - a.neglectedDays
+    )
+    .map(({ neglectedDays: _neglectedDays, ...item }) => item)
 }

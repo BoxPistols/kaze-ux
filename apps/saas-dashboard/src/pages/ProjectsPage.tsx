@@ -154,7 +154,12 @@ export const ProjectsPage = () => {
       headerName: 'Health',
       width: 120,
       sortable: false,
-      // 進行中の案件だけに付く。期間に対する進捗の遅れから導く
+      // 進行中の案件だけに付く。期間に対する進捗の遅れから導く。
+      // 行に health の値は無いので、絞り込みと検索が表示名を見られるよう値も返す
+      valueGetter: (_value, row) => {
+        const health = getProjectHealth(row)
+        return health ? PROJECT_HEALTH_META[health].label : ''
+      },
       renderCell: (params) => {
         const health = getProjectHealth(params.row)
         return health ? <StatusBadge {...PROJECT_HEALTH_META[health]} /> : null
@@ -304,6 +309,7 @@ export const ProjectsPage = () => {
       </Box>
 
       <ResourceTable
+        searchPlaceholder='Search…'
         columns={columns}
         rows={filteredProjects}
         showQuickFilter

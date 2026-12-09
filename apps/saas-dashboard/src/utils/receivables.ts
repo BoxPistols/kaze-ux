@@ -12,11 +12,16 @@ import type { Invoice, InvoiceStatus } from '~/data/invoices'
 export const getInvoiceStatus = (
   invoice: Pick<Invoice, 'status' | 'dueDate'>,
   now: dayjs.Dayjs = dayjs()
-): InvoiceStatus =>
-  invoice.status === 'pending' &&
-  dayjs(invoice.dueDate).isBefore(now.startOf('day'))
+): InvoiceStatus => {
+  // 入金済み・下書き・取消は期日に関係なくそのまま
+  if (invoice.status !== 'pending' && invoice.status !== 'overdue') {
+    return invoice.status
+  }
+  // 「延滞」と保存された請求も、期日を先へ延ばせば支払待ちに戻る
+  return dayjs(invoice.dueDate).isBefore(now.startOf('day'))
     ? 'overdue'
-    : invoice.status
+    : 'pending'
+}
 
 /** 延滞日数。延滞していなければ 0 */
 export const getDaysOverdue = (
@@ -28,7 +33,7 @@ export const getDaysOverdue = (
     : 0
 
 export type AgingBucket = {
-  id: 'current' | '1-30' | '31-60' | '60+'
+  id: 'current' | '1-30' | '31-60' | '61+'
   label: string
   amount: number
   count: number
@@ -56,7 +61,7 @@ export const summarizeReceivables = (
     { id: 'current', label: 'Not yet due', amount: 0, count: 0 },
     { id: '1-30', label: '1–30 days overdue', amount: 0, count: 0 },
     { id: '31-60', label: '31–60 days overdue', amount: 0, count: 0 },
-    { id: '60+', label: '60+ days overdue', amount: 0, count: 0 },
+    { id: '61+', label: 'Over 60 days overdue', amount: 0, count: 0 },
   ]
   let paid = 0
   let overdue = 0

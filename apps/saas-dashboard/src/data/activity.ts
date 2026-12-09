@@ -1,3 +1,5 @@
+import { invoices } from './invoices'
+
 import { shiftDemoDate } from '~/utils/demoClock'
 
 export type ActivityType =
@@ -155,7 +157,23 @@ const RAW_ACTIVITIES: Activity[] = [
   },
 ]
 
+const INVOICE_NUMBER_PATTERN = /INV-\d{4}-(\d+)/g
+
+/**
+ * 文中の請求番号を、請求一覧に出ている番号へ置き換える。
+ * 一覧側は発行日の年に合わせて番号を振り直すので、履歴だけ元の年のままだと
+ * 同じ請求を番号で探せなくなる
+ */
+const withCurrentInvoiceNumbers = (message: string) =>
+  message.replace(INVOICE_NUMBER_PATTERN, (original, sequence: string) => {
+    const match = invoices.find((i) => i.number.endsWith(`-${sequence}`))
+    return match ? match.number : original
+  })
+
+// 時刻つきの履歴は「未来に置かない」ために個別に 1 日戻ることがある。
+// 元の配列順のままだと前後が入れ替わるので、ずらした後の時刻で並べ直す
 export const activities: Activity[] = RAW_ACTIVITIES.map((a) => ({
   ...a,
+  message: withCurrentInvoiceNumbers(a.message),
   timestamp: shiftDemoDate(a.timestamp),
-}))
+})).sort((a, b) => b.timestamp.localeCompare(a.timestamp))

@@ -190,6 +190,29 @@ describe('receivables', () => {
     expect(summary.collectionRate).toBe(60)
   })
 
+  it('区分の境目: 60 日ちょうどは 31–60、61 日から最後の区分に入る', () => {
+    const bucketOf = (dueDate: string) =>
+      summarizeReceivables([invoice({ dueDate })], NOW).aging.find(
+        (b) => b.count === 1
+      )?.id
+    expect(bucketOf('2026-05-16')).toBe('1-30')
+    expect(bucketOf('2026-05-15')).toBe('31-60')
+    expect(bucketOf('2026-04-16')).toBe('31-60')
+    expect(bucketOf('2026-04-15')).toBe('61+')
+  })
+
+  it('延滞と保存された請求も、期日が先なら支払待ちに戻る', () => {
+    const extended = invoice({ status: 'overdue', dueDate: '2026-06-16' })
+    expect(getInvoiceStatus(extended, NOW)).toBe('pending')
+    expect(getDaysOverdue(extended, NOW)).toBe(0)
+    expect(
+      getInvoiceStatus(
+        invoice({ status: 'overdue', dueDate: '2026-06-01' }),
+        NOW
+      )
+    ).toBe('overdue')
+  })
+
   it('請求が無いとき回収率は 0（NaN にしない）', () => {
     expect(summarizeReceivables([], NOW).collectionRate).toBe(0)
   })
@@ -254,6 +277,31 @@ describe('attention', () => {
   })
 })
 
+describe('並び順と開始前の扱い', () => {
+  it('同じ深刻度なら、種類をまたいで放置が長い順に並べる', () => {
+    const items = getAttentionItems(
+      [
+        project({
+          id: 'old',
+          name: 'Old project',
+          progress: 10,
+          dueDate: '2026-05-30',
+        }),
+      ],
+      [invoice({ id: 'new', dueDate: '2026-06-14' })],
+      NOW
+    )
+    expect(items.map((i) => i.id)).toEqual(['project-old', 'invoice-new'])
+    expect(items[0]).not.toHaveProperty('neglectedDays')
+  })
+
+  it('開始日と期限が同じ案件は、始まる前は予定進捗 0', () => {
+    const sameDay = { startDate: '2026-06-23', dueDate: '2026-06-23' }
+    expect(expectedProgress(sameDay, NOW)).toBe(0)
+    expect(expectedProgress(sameDay, dayjs('2026-06-23T09:00:00'))).toBe(100)
+  })
+})
+
 describe('toCsv', () => {
   it('カンマ・引用符・改行を含む値を囲む', () => {
     expect(
@@ -265,6 +313,13 @@ describe('toCsv', () => {
         ]
       )
     ).toBe('a,b\r\n"x,y","say ""hi"""\r\n"line\nbreak",1')
+  })
+
+  it('先頭のタブ・復帰に続く式も無害化する', () => {
+    expect(toCsv(['name'], [['\t=HYPERLINK("x")']])).toBe(
+      'name\r\n"\'\t=HYPERLINK(""x"")"'
+    )
+    expect(toCsv(['name'], [['\r=1+1']])).toBe('name\r\n"\'\r=1+1"')
   })
 
   it('式として実行されうる文字列は無害化し、負の数値はそのまま通す', () => {

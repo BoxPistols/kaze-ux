@@ -389,6 +389,7 @@ export const InvoicesPage = () => {
       </Box>
 
       <ResourceTable
+        searchPlaceholder='Search…'
         columns={columns}
         rows={filteredInvoices}
         showQuickFilter

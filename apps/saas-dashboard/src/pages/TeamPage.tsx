@@ -28,11 +28,17 @@ const PRESENCE_META: Record<MemberStatus, StatusMeta> = {
   offline: { label: 'Offline', tone: 'neutral' },
 }
 
+// 案件は担当者を名前で持っている。表示名を編集しても担当が外れないよう、
+// 登録時の名前を ID から引いて突き合わせる
+const ORIGINAL_NAME_BY_ID = new Map(initialMembers.map((m) => [m.id, m.name]))
+
 /** その人が担当または参加している進行中の案件数 */
-const activeProjectCount = (name: string) =>
-  projects.filter(
+const activeProjectCount = (member: Pick<TeamMember, 'id' | 'name'>) => {
+  const name = ORIGINAL_NAME_BY_ID.get(member.id) ?? member.name
+  return projects.filter(
     (p) => p.status === 'active' && (p.owner === name || p.team.includes(name))
   ).length
+}
 
 const CONTACT_LINK_SX = {
   color: 'text.secondary',
@@ -141,7 +147,7 @@ export const TeamPage = () => {
 
       <Grid container spacing={4}>
         {teamList.map((member) => {
-          const projectCount = activeProjectCount(member.name)
+          const projectCount = activeProjectCount(member)
           return (
             <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={member.id}>
               <Card sx={{ height: '100%' }}>

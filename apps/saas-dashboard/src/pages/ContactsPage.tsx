@@ -146,6 +146,9 @@ export const ContactsPage = () => {
       headerName: 'Contact',
       flex: 1.2,
       minWidth: 240,
+      // 検索と絞り込みは描画内容ではなく列の値を見る。名前の下に出している
+      // メールでも探せるよう値に含める（名前が先なので並び順は変わらない）
+      valueGetter: (_value, row) => `${row.name} ${row.email}`,
       renderCell: (params) => (
         <Box
           sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
@@ -170,6 +173,7 @@ export const ContactsPage = () => {
       headerName: 'Company',
       flex: 1,
       minWidth: 200,
+      valueGetter: (_value, row) => `${row.company} ${row.role}`,
       renderCell: (params) => (
         <Box sx={{ lineHeight: 1.35, minWidth: 0 }}>
           <Box>{params.row.company}</Box>
@@ -290,6 +294,7 @@ export const ContactsPage = () => {
       </Box>
 
       <ResourceTable
+        searchPlaceholder='Search…'
         columns={columns}
         rows={rows}
         showQuickFilter

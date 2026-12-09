@@ -14,9 +14,11 @@ export const expectedProgress = (
   now: dayjs.Dayjs = dayjs()
 ): number => {
   const start = dayjs(project.startDate)
+  const elapsed = now.startOf('day').diff(start, 'day')
+  // 開始前の判定を先に置く。開始日と期限が同じ案件が、始まる前から 100 にならない
+  if (elapsed < 0) return 0
   const total = dayjs(project.dueDate).diff(start, 'day')
   if (total <= 0) return 100
-  const elapsed = now.startOf('day').diff(start, 'day')
   return Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)))
 }
 

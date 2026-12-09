@@ -9,6 +9,7 @@ import {
   type GridColDef,
   type GridRowParams,
   GridToolbarQuickFilter,
+  Toolbar,
   type GridRowSelectionModel,
   type GridFilterModel,
   type GridSortModel,
@@ -28,25 +29,28 @@ export interface FilterConfig {
 interface CustomToolbarProps {
   children?: React.ReactNode
   showQuickFilter?: boolean
+  searchPlaceholder?: string
 }
+
+const DEFAULT_SEARCH_PLACEHOLDER = '検索...'
 
 const CustomToolbar = ({
   children,
   showQuickFilter = true,
+  searchPlaceholder = DEFAULT_SEARCH_PLACEHOLDER,
 }: CustomToolbarProps) => (
-  <Box
-    sx={{
+  // v8 の検索欄は Toolbar の文脈の中でしか動かない。外側を Box にすると実行時に落ちる
+  <Toolbar
+    style={{
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      p: 2,
-      borderBottom: 1,
-      borderColor: 'divider',
+      gap: 8,
     }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>{children}</Box>
     {showQuickFilter && (
       <GridToolbarQuickFilter
-        placeholder='検索...'
+        placeholder={searchPlaceholder}
         sx={{
           '& .MuiInputBase-root': {
             borderRadius: 1.5,
@@ -54,7 +58,7 @@ const CustomToolbar = ({
         }}
       />
     )}
-  </Box>
+  </Toolbar>
 )
 
 // データなしオーバーレイ
@@ -118,6 +122,8 @@ export interface ResourceTableProps<T extends { id: string | number }> {
   toolbarContent?: React.ReactNode
   /** クイックフィルターを表示 */
   showQuickFilter?: boolean
+  /** 検索欄のプレースホルダー。画面の言語に合わせて渡す */
+  searchPlaceholder?: string
   /** 非表示カラムID配列 */
   hideColumns?: string[]
   /** 行クリック時のコールバック */
@@ -157,6 +163,7 @@ export const ResourceTable = <T extends { id: string | number }>({
   onSortModelChange,
   toolbarContent,
   showQuickFilter = true,
+  searchPlaceholder,
   hideColumns = [],
   onRowClick,
   loading = false,
@@ -199,7 +206,9 @@ export const ResourceTable = <T extends { id: string | number }>({
   // デフォルトスロット
   const defaultSlots: Partial<GridSlots> = {
     toolbar: () => (
-      <CustomToolbar showQuickFilter={showQuickFilter}>
+      <CustomToolbar
+        showQuickFilter={showQuickFilter}
+        searchPlaceholder={searchPlaceholder}>
         {toolbarContent}
       </CustomToolbar>
     ),
@@ -252,6 +261,8 @@ export const ResourceTable = <T extends { id: string | number }>({
           onFilterModelChange={onFilterModelChange}
           sortModel={sortModel}
           onSortModelChange={onSortModelChange}
+          // MUI X v8 は slots.toolbar を渡すだけでは描画しない。明示が要る
+          showToolbar
           slots={{ ...defaultSlots, ...slots }}
           onRowClick={onRowClick}
           checkboxSelection={checkboxSelection}
