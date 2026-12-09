@@ -76,16 +76,15 @@ export const CalendarControl = ({
           </Box>
           <Typography
             variant='h5'
-            // 長い日付は領域内で省略し、全文はツールチップで読めるようにする
-            title={dateHeaderText}
             sx={{
               fontWeight: 700,
               color: 'text.primary',
               ml: 1,
+              // 通常は 1 行。領域に収まらない長い日付だけ折り返して全文を見せる
+              // （省略 + title だと、タッチやキーボードでは全文を読めない）
               minWidth: 0,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
+              wordBreak: 'keep-all',
+              overflowWrap: 'anywhere',
             }}>
             {dateHeaderText}
           </Typography>
