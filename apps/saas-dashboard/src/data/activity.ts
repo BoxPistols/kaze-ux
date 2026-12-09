@@ -1,6 +1,6 @@
 import { invoices } from './invoices'
 
-import { shiftDemoDate } from '~/utils/demoClock'
+import { shiftDemoTimeline } from '~/utils/demoClock'
 
 export type ActivityType =
   'project' | 'contact' | 'task' | 'invoice' | 'team' | 'system'
@@ -170,10 +170,14 @@ const withCurrentInvoiceNumbers = (message: string) =>
     return match ? match.number : original
   })
 
-// 時刻つきの履歴は「未来に置かない」ために個別に 1 日戻ることがある。
-// 元の配列順のままだと前後が入れ替わるので、ずらした後の時刻で並べ直す
-export const activities: Activity[] = RAW_ACTIVITIES.map((a) => ({
+// 履歴は全件を同じ日数だけずらす（個別にずらすと前後が入れ替わる）。
+// 元データの順に依存しないよう、ずらした後の時刻で新しい順に並べる
+const SHIFTED_TIMESTAMPS = shiftDemoTimeline(
+  RAW_ACTIVITIES.map((a) => a.timestamp)
+)
+
+export const activities: Activity[] = RAW_ACTIVITIES.map((a, index) => ({
   ...a,
   message: withCurrentInvoiceNumbers(a.message),
-  timestamp: shiftDemoDate(a.timestamp),
+  timestamp: SHIFTED_TIMESTAMPS[index],
 })).sort((a, b) => b.timestamp.localeCompare(a.timestamp))

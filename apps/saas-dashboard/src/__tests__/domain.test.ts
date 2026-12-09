@@ -6,7 +6,11 @@ import type { Project } from '~/data/projects'
 
 import { getAttentionItems } from '~/utils/attention'
 import { toCsv } from '~/utils/csv'
-import { DEMO_ANCHOR, shiftDemoDate } from '~/utils/demoClock'
+import {
+  DEMO_ANCHOR,
+  shiftDemoDate,
+  shiftDemoTimeline,
+} from '~/utils/demoClock'
 import {
   formatCurrencyCompact,
   formatDate,
@@ -67,6 +71,17 @@ describe('demoClock', () => {
     expect(shiftDemoDate('2025-03-24T14:30:00', NOW)).toBe(
       '2026-06-14T14:30:00'
     )
+  })
+
+  it('履歴は全件を同じだけずらし、元の前後関係を保つ', () => {
+    // 午前 10 時に開くと 14:30 の履歴は未来になる。全件を 1 日戻す
+    expect(
+      shiftDemoTimeline(['2025-03-24T14:30:00', '2025-03-24T09:00:00'], NOW)
+    ).toEqual(['2026-06-14T14:30:00', '2026-06-14T09:00:00'])
+    // 未来になるものが無ければ戻さない
+    expect(
+      shiftDemoTimeline(['2025-03-24T09:00:00', '2025-03-23T18:00:00'], NOW)
+    ).toEqual(['2026-06-15T09:00:00', '2026-06-14T18:00:00'])
   })
 })
 

@@ -29,12 +29,14 @@ const PRESENCE_META: Record<MemberStatus, StatusMeta> = {
 }
 
 // 案件は担当者を名前で持っている。表示名を編集しても担当が外れないよう、
-// 登録時の名前を ID から引いて突き合わせる
+// 登録時の名前を ID から引いて突き合わせる。画面で追加したメンバーは
+// どの案件にも紐づいていないので、同名でも数えない
 const ORIGINAL_NAME_BY_ID = new Map(initialMembers.map((m) => [m.id, m.name]))
 
 /** その人が担当または参加している進行中の案件数 */
-const activeProjectCount = (member: Pick<TeamMember, 'id' | 'name'>) => {
-  const name = ORIGINAL_NAME_BY_ID.get(member.id) ?? member.name
+const activeProjectCount = (member: Pick<TeamMember, 'id'>) => {
+  const name = ORIGINAL_NAME_BY_ID.get(member.id)
+  if (!name) return 0
   return projects.filter(
     (p) => p.status === 'active' && (p.owner === name || p.team.includes(name))
   ).length

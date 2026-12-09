@@ -27,3 +27,22 @@ export const shiftDemoDate = (
   const past = shifted.isAfter(now) ? shifted.subtract(1, 'day') : shifted
   return past.format(DATE_TIME_FORMAT)
 }
+
+/**
+ * 時刻つきの履歴をまとめてずらす。
+ *
+ * 1 件ずつ「未来なら前日へ」とすると、同じ日の午前と午後で送り先の日が
+ * 分かれ、元の前後関係が入れ替わる。最も新しい 1 件が未来になるときは
+ * 全件を同じだけ 1 日戻し、並びを保ったまま未来を避ける
+ */
+export const shiftDemoTimeline = (
+  isos: string[],
+  now: dayjs.Dayjs = dayjs()
+): string[] => {
+  const offset = demoOffsetDays(now)
+  const shifted = isos.map((iso) => dayjs(iso).add(offset, 'day'))
+  const hasFuture = shifted.some((d) => d.isAfter(now))
+  return shifted.map((d) =>
+    (hasFuture ? d.subtract(1, 'day') : d).format(DATE_TIME_FORMAT)
+  )
+}
