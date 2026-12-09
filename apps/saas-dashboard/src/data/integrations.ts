@@ -1,3 +1,5 @@
+import { shiftDemoDate } from '~/utils/demoClock'
+
 export type IntegrationStatus =
   'connected' | 'disconnected' | 'error' | 'pending'
 
@@ -13,7 +15,8 @@ export type Integration = {
   webhookUrl?: string
 }
 
-export const integrations: Integration[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_INTEGRATIONS: Integration[] = [
   {
     id: 'int1',
     name: 'Slack',
@@ -74,3 +77,8 @@ export const integrations: Integration[] = [
     category: 'Finance',
   },
 ]
+
+export const integrations: Integration[] = RAW_INTEGRATIONS.map((i) => ({
+  ...i,
+  lastSync: i.lastSync ? shiftDemoDate(i.lastSync) : undefined,
+}))

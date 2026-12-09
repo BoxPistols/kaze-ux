@@ -74,7 +74,7 @@ describe('SaaS Dashboard Pages - Smoke Tests', () => {
 
   it('renders ProjectFormPage without crashing', () => {
     renderPage(<ProjectFormPage />)
-    expect(screen.getByText('New Project')).toBeTruthy()
+    expect(screen.getByText('New project')).toBeTruthy()
   })
 
   it('renders ContactsPage without crashing', () => {

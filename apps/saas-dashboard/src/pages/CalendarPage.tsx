@@ -224,15 +224,19 @@ export const CalendarPage = () => {
 
   return (
     <Box sx={{ p: 3 }}>
-      <PageHeader title='Calendar' subtitle='View and manage your schedule.'>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-          <WeekStartSelector compact />
-          <Button variant='default' onClick={() => openAdd()}>
-            <AddIcon sx={{ fontSize: 18, mr: 0.5 }} aria-hidden='true' /> Add
-            Event
-          </Button>
-        </Box>
-      </PageHeader>
+      <PageHeader
+        title='Calendar'
+        subtitle='View and manage your schedule.'
+        actions={
+          <>
+            <WeekStartSelector compact />
+            <Button variant='default' onClick={() => openAdd()}>
+              <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+              Add event
+            </Button>
+          </>
+        }
+      />
 
       <Card>
         <CardContent sx={{ p: { xs: 1.5, md: 2.5 } }}>

@@ -1,6 +1,4 @@
 import AddIcon from '@mui/icons-material/Add'
-import EmailIcon from '@mui/icons-material/Email'
-import PhoneIcon from '@mui/icons-material/Phone'
 import { Box, Grid, Typography } from '@mui/material'
 import { useState } from 'react'
 
@@ -10,25 +8,41 @@ import { UserAvatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
 import { ActionMenu } from '@/components/ui/menu'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
 import { PageHeader } from '@/components/ui/text'
 import { toast } from '@/components/ui/toast'
 
+import type { StatusMeta } from '~/components/statusMeta'
 import type { TeamMember } from '~/data/team'
 
+import { StatusBadge } from '~/components/StatusBadge'
+import { projects } from '~/data/projects'
 import { teamMembers as initialMembers } from '~/data/team'
 
 type MemberStatus = TeamMember['status']
 
-const statusMap: Record<string, StatusType> = {
-  online: 'active',
-  offline: 'inactive',
-  busy: 'rejected',
-  away: 'pending',
+const PRESENCE_META: Record<MemberStatus, StatusMeta> = {
+  online: { label: 'Online', tone: 'success' },
+  busy: { label: 'Busy', tone: 'error' },
+  away: { label: 'Away', tone: 'warning' },
+  offline: { label: 'Offline', tone: 'neutral' },
 }
+
+/** その人が担当または参加している進行中の案件数 */
+const activeProjectCount = (name: string) =>
+  projects.filter(
+    (p) => p.status === 'active' && (p.owner === name || p.team.includes(name))
+  ).length
+
+const CONTACT_LINK_SX = {
+  color: 'text.secondary',
+  fontSize: 13,
+  textDecoration: 'none',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  '&:hover': { color: 'primary.textContrast', textDecoration: 'underline' },
+} as const
 
 const statusOptions: { value: MemberStatus; label: string }[] = [
   { value: 'online', label: 'Online' },
@@ -114,103 +128,102 @@ export const TeamPage = () => {
     <Box sx={{ p: 3 }}>
       <PageHeader
         title='Team'
-        subtitle='Your team members and their current status.'>
-        <Button variant='default' onClick={openAdd}>
-          <AddIcon sx={{ fontSize: 18, mr: 0.5 }} aria-hidden='true' /> Add
-          Member
-        </Button>
-      </PageHeader>
+        subtitle={`${teamList.length} members · ${
+          teamList.filter((m) => m.status === 'online').length
+        } online now`}
+        actions={
+          <Button variant='default' onClick={openAdd}>
+            <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+            Add member
+          </Button>
+        }
+      />
 
-      <Grid container spacing={3}>
-        {teamList.map((member) => (
-          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={member.id}>
-            <Card>
-              <CardContent className='p-4'>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 2,
-                    mb: 2,
-                  }}>
-                  <UserAvatar
-                    name={member.name}
-                    size='large'
-                    color={
-                      member.status === 'online'
-                        ? 'success'
-                        : member.status === 'busy'
-                          ? 'error'
-                          : 'secondary'
-                    }
-                  />
-                  <Box sx={{ flex: 1 }}>
-                    <Typography variant='subtitle1' sx={{ fontWeight: 700 }}>
-                      {member.name}
-                    </Typography>
-                    <Typography variant='body2' color='text.secondary'>
-                      {member.role}
-                    </Typography>
+      <Grid container spacing={4}>
+        {teamList.map((member) => {
+          const projectCount = activeProjectCount(member.name)
+          return (
+            <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={member.id}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent className='p-5'>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                    {/* 在席状況は名前の横の小片で示す。アバターの色を状況で
+                        変えると、「赤い人」が誰なのか覚え直すことになる */}
+                    <UserAvatar name={member.name} size='medium' />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        component='h2'
+                        variant='subtitle1'
+                        noWrap
+                        sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+                        {member.name}
+                      </Typography>
+                      <Typography variant='body2' color='text.secondary' noWrap>
+                        {member.role} · {member.department}
+                      </Typography>
+                    </Box>
+                    <ActionMenu
+                      ariaLabel={`Actions for ${member.name}`}
+                      items={[
+                        {
+                          id: 'edit',
+                          label: 'Edit',
+                          onClick: () => openEdit(member),
+                        },
+                        {
+                          id: 'delete',
+                          label: 'Remove',
+                          danger: true,
+                          onClick: () => openDelete(member),
+                        },
+                      ]}
+                      size='small'
+                    />
+                  </Box>
+
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      mt: 4,
+                    }}>
+                    <StatusBadge {...PRESENCE_META[member.status]} />
                     <Typography variant='caption' color='text.secondary'>
-                      {member.department}
+                      {projectCount === 0
+                        ? 'No active projects'
+                        : `${projectCount} active ${projectCount === 1 ? 'project' : 'projects'}`}
                     </Typography>
                   </Box>
-                  <ActionMenu
-                    items={[
-                      {
-                        id: 'edit',
-                        label: 'Edit',
-                        onClick: () => openEdit(member),
-                      },
-                      {
-                        id: 'delete',
-                        label: 'Remove',
-                        danger: true,
-                        onClick: () => openDelete(member),
-                      },
-                    ]}
-                    size='small'
-                  />
-                </Box>
 
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    mb: 1,
-                  }}>
-                  <StatusTag
-                    text={member.status}
-                    status={statusMap[member.status]}
-                  />
-                </Box>
-
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
-                  <IconButton
-                    tooltip={member.email}
-                    aria-label={`Email ${member.name}`}
-                    size='small'>
-                    <EmailIcon />
-                  </IconButton>
-                  <IconButton
-                    tooltip={member.phone}
-                    aria-label={`Call ${member.name}`}
-                    size='small'>
-                    <PhoneIcon />
-                  </IconButton>
-                  <Typography
-                    variant='caption'
-                    color='text.secondary'
-                    sx={{ ml: 'auto' }}>
-                    Joined {member.joinedAt}
-                  </Typography>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-        ))}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 1,
+                      mt: 4,
+                      pt: 4,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                    }}>
+                    <Box
+                      component='a'
+                      href={`mailto:${member.email}`}
+                      sx={CONTACT_LINK_SX}>
+                      {member.email}
+                    </Box>
+                    <Box
+                      component='a'
+                      href={`tel:${member.phone}`}
+                      sx={CONTACT_LINK_SX}>
+                      {member.phone}
+                    </Box>
+                  </Box>
+                </CardContent>
+              </Card>
+            </Grid>
+          )
+        })}
       </Grid>
 
       <FormDialog

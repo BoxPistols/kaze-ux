@@ -1,3 +1,5 @@
+import { shiftDemoDate } from '~/utils/demoClock'
+
 export type ActivityType =
   'project' | 'contact' | 'task' | 'invoice' | 'team' | 'system'
 
@@ -9,7 +11,8 @@ export type Activity = {
   timestamp: string
 }
 
-export const activities: Activity[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_ACTIVITIES: Activity[] = [
   {
     id: 'a1',
     type: 'project',
@@ -151,3 +154,8 @@ export const activities: Activity[] = [
     timestamp: '2025-03-19T09:00:00',
   },
 ]
+
+export const activities: Activity[] = RAW_ACTIVITIES.map((a) => ({
+  ...a,
+  timestamp: shiftDemoDate(a.timestamp),
+}))

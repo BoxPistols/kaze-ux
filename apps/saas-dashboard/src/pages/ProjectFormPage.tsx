@@ -9,6 +9,7 @@ import { CustomTextField } from '@/components/Form/CustomTextField'
 import { DateTimePicker } from '@/components/Form/DateTimePicker'
 import type { Dayjs } from '@/components/Form/DateTimePicker'
 import { MultiSelectAutocomplete } from '@/components/Form/MultiSelectAutocomplete'
+import { Button } from '@/components/ui/Button'
 import { SaveButton } from '@/components/ui/button/saveButton'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { IconButton } from '@/components/ui/icon-button'
@@ -83,13 +84,16 @@ export const ProjectFormPage = () => {
       </Box>
 
       <PageHeader
-        title='New Project'
+        title='New project'
         subtitle='Create a new project and assign team members.'
       />
 
-      <Card>
+      {/* 入力欄を画面幅いっぱいに伸ばさない。1 行が長いと項目を目で追いにくい */}
+      <Card sx={{ maxWidth: 880 }}>
         <CardHeader>
-          <CardTitle>Project Details</CardTitle>
+          <CardTitle component='h2' className='text-base'>
+            Project Details
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Grid container spacing={3}>
@@ -181,7 +185,10 @@ export const ProjectFormPage = () => {
                   gap: 2,
                   mt: 1,
                 }}>
-                <SaveButton onClick={handleSave} label='Create Project' />
+                <Button variant='ghost' onClick={() => navigate('/projects')}>
+                  Cancel
+                </Button>
+                <SaveButton onClick={handleSave} label='Create project' />
               </Box>
             </Grid>
           </Grid>

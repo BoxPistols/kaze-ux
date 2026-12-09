@@ -1,5 +1,6 @@
 import { Box, Divider, Stack } from '@mui/material'
 
+import { Button } from '@/components/ui/Button'
 import { PageTitle, PageHeader, SectionTitle } from '@/components/ui/text'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -82,5 +83,19 @@ export const AllComponents: Story = {
       <SectionTitle>SectionTitle</SectionTitle>
       <SectionTitle required>SectionTitle (必須)</SectionTitle>
     </Stack>
+  ),
+}
+
+/**
+ * 主操作は `actions` に渡す。見出しと同じ行の右端に置かれ、幅が足りなければ
+ * 見出しの下へ折り返す。絞り込みのような補助は `children` に渡す。
+ */
+export const PageHeaderWithActions: Story = {
+  render: () => (
+    <PageHeader
+      title='Projects'
+      subtitle='20 projects · 3 behind schedule'
+      actions={<Button>New project</Button>}
+    />
   ),
 }

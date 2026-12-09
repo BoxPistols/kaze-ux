@@ -14,26 +14,35 @@ import type { ReactNode } from 'react'
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
-import { ServiceCard } from '@/components/ui/card/serviceCard'
-import { ConnectionStatusChip } from '@/components/ui/chip'
+import { Card, CardContent } from '@/components/ui/Card'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
 import { ActionMenu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/text'
 import { toast } from '@/components/ui/toast'
 
+import type { StatusMeta } from '~/components/statusMeta'
 import type { Integration, IntegrationStatus } from '~/data/integrations'
 
+import { StatusBadge } from '~/components/StatusBadge'
 import { integrations as initialIntegrations } from '~/data/integrations'
+import { formatRelativeTime } from '~/utils/format'
+
+const INTEGRATION_STATUS_META: Record<IntegrationStatus, StatusMeta> = {
+  connected: { label: 'Connected', tone: 'success' },
+  disconnected: { label: 'Not connected', tone: 'neutral' },
+  error: { label: 'Sync failed', tone: 'error' },
+  pending: { label: 'Pending', tone: 'warning' },
+}
 
 const iconMap: Record<string, ReactNode> = {
-  slack: <ChatIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  github: <CodeIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  aws: <CloudIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  jira: <AssignmentIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  'google-drive': <StorageIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  stripe: <PaymentIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  settings: <SettingsIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
-  extension: <ExtensionIcon sx={{ fontSize: 32 }} aria-hidden='true' />,
+  slack: <ChatIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  github: <CodeIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  aws: <CloudIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  jira: <AssignmentIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  'google-drive': <StorageIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  stripe: <PaymentIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  settings: <SettingsIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
+  extension: <ExtensionIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
 }
 
 const iconOptions = [
@@ -218,65 +227,158 @@ export const IntegrationsPage = () => {
     setDisconnectTarget(null)
   }
 
+  const failing = integrationList.filter((i) => i.status === 'error').length
+
   return (
     <Box sx={{ p: 3 }}>
       <PageHeader
         title='Integrations'
-        subtitle='Connect your favorite tools and services.'>
-        <Button variant='default' onClick={openAdd}>
-          <AddIcon sx={{ fontSize: 18, mr: 0.5 }} aria-hidden='true' /> Add
-          Integration
-        </Button>
-      </PageHeader>
+        subtitle={`${
+          integrationList.filter((i) => i.status === 'connected').length
+        } of ${integrationList.length} connected${
+          failing > 0
+            ? ` · ${failing} ${failing === 1 ? 'needs' : 'need'} attention`
+            : ''
+        }`}
+        actions={
+          <Button variant='default' onClick={openAdd}>
+            <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+            Add integration
+          </Button>
+        }
+      />
 
-      <Grid container spacing={3}>
-        {integrationList.map((integration) => (
-          <Grid size={{ xs: 12, sm: 6, md: 4 }} key={integration.id}>
-            <ServiceCard
-              title={integration.name}
-              description={integration.description}
-              icon={iconMap[integration.icon] ?? iconMap.extension}
-              connected={integration.status === 'connected'}
-              error={integration.status === 'error'}
-              onRegisterClick={() => handleToggle(integration)}
-              registerButtonLabel={
-                integration.status === 'connected' ? 'Disconnect' : 'Connect'
-              }
-              headerContent={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <ConnectionStatusChip
-                    connected={integration.status === 'connected'}
-                    connectedLabel='Connected'
-                    disconnectedLabel={
-                      integration.status === 'error' ? 'Error' : 'Disconnected'
-                    }
-                  />
-                  <ActionMenu
-                    items={[
-                      {
-                        id: 'edit',
-                        label: 'Settings',
-                        onClick: () => openEdit(integration),
-                      },
-                      {
-                        id: 'delete',
-                        label: 'Remove',
-                        danger: true,
-                        onClick: () => openDelete(integration),
-                      },
-                    ]}
-                    size='small'
-                  />
-                </Box>
-              }>
-              {integration.lastSync && (
-                <Typography variant='caption' color='text.secondary'>
-                  Last sync: {new Date(integration.lastSync).toLocaleString()}
-                </Typography>
-              )}
-            </ServiceCard>
-          </Grid>
-        ))}
+      <Grid container spacing={4}>
+        {integrationList.map((integration) => {
+          const { status } = integration
+          return (
+            <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={integration.id}>
+              <Card sx={{ height: '100%' }}>
+                <CardContent
+                  className='p-5'
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    height: '100%',
+                  }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                    <Box
+                      sx={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        bgcolor: 'action.hover',
+                        color: 'text.secondary',
+                        flexShrink: 0,
+                      }}>
+                      {iconMap[integration.icon] ?? iconMap.extension}
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        component='h2'
+                        variant='subtitle1'
+                        noWrap
+                        sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+                        {integration.name}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary'>
+                        {integration.category}
+                      </Typography>
+                    </Box>
+                    <ActionMenu
+                      ariaLabel={`Actions for ${integration.name}`}
+                      items={[
+                        {
+                          id: 'edit',
+                          label: 'Settings',
+                          onClick: () => openEdit(integration),
+                        },
+                        ...(status === 'connected'
+                          ? [
+                              {
+                                id: 'disconnect',
+                                label: 'Disconnect',
+                                onClick: () => handleToggle(integration),
+                              },
+                            ]
+                          : []),
+                        {
+                          id: 'delete',
+                          label: 'Remove',
+                          danger: true,
+                          onClick: () => openDelete(integration),
+                        },
+                      ]}
+                      size='small'
+                    />
+                  </Box>
+
+                  <Typography
+                    variant='body2'
+                    color='text.secondary'
+                    sx={{ mt: 3, flex: 1 }}>
+                    {integration.description}
+                  </Typography>
+
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 2,
+                      mt: 4,
+                      pt: 4,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                      minHeight: 56,
+                    }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <StatusBadge {...INTEGRATION_STATUS_META[status]} />
+                      {integration.lastSync && (
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          component='p'
+                          sx={{ mt: 1 }}>
+                          {status === 'error'
+                            ? 'Last successful sync'
+                            : 'Synced'}{' '}
+                          {/* 文中に置くので相対表記の頭だけ小文字にする（月名は崩さない） */}
+                          {formatRelativeTime(integration.lastSync).replace(
+                            /^(Yesterday|Just)/,
+                            (word) => word.toLowerCase()
+                          )}
+                        </Typography>
+                      )}
+                    </Box>
+                    {/*
+                      接続済みに「切断」を主ボタンで置かない（押す理由が一番
+                      薄い操作が一番目立つ）。失敗中こそ再接続を押せるようにする
+                    */}
+                    {status === 'connected' ? (
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        onClick={() => openEdit(integration)}>
+                        Manage
+                      </Button>
+                    ) : (
+                      <Button
+                        variant='default'
+                        size='sm'
+                        onClick={() => handleToggle(integration)}>
+                        {status === 'error' ? 'Reconnect' : 'Connect'}
+                      </Button>
+                    )}
+                  </Box>
+                </CardContent>
+              </Card>
+            </Grid>
+          )
+        })}
       </Grid>
 
       {/* Add / Edit FormDialog */}

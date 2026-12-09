@@ -1,3 +1,5 @@
+import { shiftDemoDate } from '~/utils/demoClock'
+
 export type InvoiceStatus =
   'paid' | 'pending' | 'overdue' | 'draft' | 'cancelled'
 
@@ -13,7 +15,8 @@ export type Invoice = {
   description: string
 }
 
-export const invoices: Invoice[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_INVOICES: Invoice[] = [
   {
     id: 'inv1',
     number: 'INV-2025-001',
@@ -180,3 +183,14 @@ export const invoices: Invoice[] = [
     description: 'Additional reporting features',
   },
 ]
+
+export const invoices: Invoice[] = RAW_INVOICES.map((inv) => {
+  const issueDate = shiftDemoDate(inv.issueDate)
+  return {
+    ...inv,
+    issueDate,
+    dueDate: shiftDemoDate(inv.dueDate),
+    // 番号の年は発行日に合わせる。ずらした発行日と食い違わせない
+    number: inv.number.replace(/^INV-\d{4}/, `INV-${issueDate.slice(0, 4)}`),
+  }
+})

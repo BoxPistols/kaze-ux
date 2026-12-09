@@ -1,45 +1,42 @@
 import AddIcon from '@mui/icons-material/Add'
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import SendIcon from '@mui/icons-material/Send'
-import TimerIcon from '@mui/icons-material/Timer'
-import { Box, Grid, Typography } from '@mui/material'
+import { Box, Grid } from '@mui/material'
 import { useMemo, useState } from 'react'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { LoadingButton } from '@/components/ui/button/loadingButton'
-import { Card, CardContent } from '@/components/ui/Card'
 import { CustomChip } from '@/components/ui/chip'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
 import { ActionMenu } from '@/components/ui/menu'
+import { StatCard } from '@/components/ui/stat-card'
 import { ResourceTable } from '@/components/ui/table'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
 import { PageHeader } from '@/components/ui/text'
 import { toast } from '@/components/ui/toast'
 
 import type { GridColDef } from '@mui/x-data-grid'
 import type { Invoice, InvoiceStatus } from '~/data/invoices'
 
+import { StatusBadge } from '~/components/StatusBadge'
+import { INVOICE_STATUS_META } from '~/components/statusMeta'
 import { invoices as initialInvoices } from '~/data/invoices'
-
-const formatCurrency = (amount: number) => `¥${amount.toLocaleString()}`
-
-const statusMap: Record<InvoiceStatus, StatusType> = {
-  paid: 'approved',
-  pending: 'pending',
-  overdue: 'rejected',
-  draft: 'draft',
-  cancelled: 'inactive',
-}
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatDate,
+  formatRelativeDay,
+} from '~/utils/format'
+import {
+  getDaysOverdue,
+  getInvoiceStatus,
+  summarizeReceivables,
+} from '~/utils/receivables'
 
 const statusFilters: { value: InvoiceStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'paid', label: 'Paid' },
-  { value: 'pending', label: 'Pending' },
+  { value: 'pending', label: 'Awaiting payment' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'draft', label: 'Draft' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -74,37 +71,30 @@ export const InvoicesPage = () => {
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null)
   const [form, setForm] = useState(emptyForm)
 
+  // 絞り込みも集計も、期日から導いた状態で行う。保存値の pending の
+  // ままでも、期日を過ぎた請求は「延滞」として数える
   const filteredInvoices = useMemo(
     () =>
       statusFilter === 'all'
         ? invoiceList
-        : invoiceList.filter((i) => i.status === statusFilter),
+        : invoiceList.filter((i) => getInvoiceStatus(i) === statusFilter),
     [statusFilter, invoiceList]
   )
 
-  const totalPaid = useMemo(
-    () =>
-      invoiceList
-        .filter((i) => i.status === 'paid')
-        .reduce((sum, i) => sum + i.amount, 0),
+  const receivables = useMemo(
+    () => summarizeReceivables(invoiceList),
     [invoiceList]
   )
 
-  const totalPending = useMemo(
-    () =>
-      invoiceList
-        .filter((i) => i.status === 'pending')
-        .reduce((sum, i) => sum + i.amount, 0),
-    [invoiceList]
-  )
-
-  const totalOverdue = useMemo(
-    () =>
-      invoiceList
-        .filter((i) => i.status === 'overdue')
-        .reduce((sum, i) => sum + i.amount, 0),
-    [invoiceList]
-  )
+  const handleRemind = () => {
+    setSending('reminders')
+    setTimeout(() => {
+      setSending(null)
+      toast.success(
+        `Payment reminders sent for ${receivables.overdueCount} overdue invoices`
+      )
+    }, 1500)
+  }
 
   const handleSend = (invoice: Invoice) => {
     setSending(invoice.id)
@@ -190,39 +180,85 @@ export const InvoicesPage = () => {
   const columns: GridColDef<Invoice>[] = [
     {
       field: 'number',
-      headerName: 'Invoice #',
+      headerName: 'Invoice',
       width: 150,
       renderCell: (params) => (
-        <Typography variant='body2' sx={{ fontWeight: 700 }}>
+        <Box component='span' sx={{ fontWeight: 700 }}>
           {params.value}
-        </Typography>
+        </Box>
       ),
     },
-    { field: 'client', headerName: 'Client', flex: 1, minWidth: 150 },
-    { field: 'project', headerName: 'Project', flex: 1, minWidth: 150 },
+    {
+      field: 'client',
+      headerName: 'Client',
+      flex: 1,
+      minWidth: 200,
+      renderCell: (params) => (
+        <Box sx={{ lineHeight: 1.35, minWidth: 0 }}>
+          <Box>{params.row.client}</Box>
+          <Box
+            sx={{
+              fontSize: 12,
+              color: 'text.secondary',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}>
+            {params.row.project}
+          </Box>
+        </Box>
+      ),
+    },
     {
       field: 'amount',
       headerName: 'Amount',
       width: 130,
+      align: 'right',
+      headerAlign: 'right',
       renderCell: (params) => (
-        <Typography variant='body2' sx={{ fontWeight: 700 }}>
-          {formatCurrency(params.value)}
-        </Typography>
+        <Box component='span' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          {formatCurrency(params.row.amount)}
+        </Box>
       ),
     },
     {
       field: 'status',
       headerName: 'Status',
-      width: 120,
+      width: 160,
+      valueGetter: (_value, row) => getInvoiceStatus(row),
       renderCell: (params) => (
-        <StatusTag
-          text={params.value}
-          status={statusMap[params.value as InvoiceStatus]}
-        />
+        <StatusBadge {...INVOICE_STATUS_META[getInvoiceStatus(params.row)]} />
       ),
     },
-    { field: 'issueDate', headerName: 'Issue Date', width: 120 },
-    { field: 'dueDate', headerName: 'Due Date', width: 120 },
+    {
+      field: 'dueDate',
+      headerName: 'Due',
+      width: 160,
+      renderCell: (params) => {
+        const status = getInvoiceStatus(params.row)
+        const days = getDaysOverdue(params.row)
+        return (
+          <Box sx={{ lineHeight: 1.35 }}>
+            <Box>{formatDate(params.row.dueDate)}</Box>
+            {status === 'overdue' && (
+              <Box sx={{ fontSize: 12, color: 'error.textContrast' }}>
+                {days} {days === 1 ? 'day' : 'days'} overdue
+              </Box>
+            )}
+            {status === 'pending' && (
+              <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+                {formatRelativeDay(params.row.dueDate)}
+              </Box>
+            )}
+          </Box>
+        )
+      },
+    },
+    {
+      field: 'issueDate',
+      headerName: 'Issued',
+      width: 120,
+      valueFormatter: (value: string) => formatDate(value),
+    },
     {
       field: 'actions',
       headerName: '',
@@ -262,186 +298,85 @@ export const InvoicesPage = () => {
 
   return (
     <Box sx={{ p: 3 }}>
-      <PageHeader title='Invoices' subtitle='Manage billing and payments.'>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <LoadingButton
-            loading={sending !== null}
-            loadingText='Sending...'
-            variant='outlined'
-            onClick={() => toast.info('Send all pending invoices')}
-            startIcon={<SendIcon aria-hidden='true' />}
-            size='small'>
-            Send All Pending
-          </LoadingButton>
-          <Button variant='default' onClick={openAdd}>
-            <AddIcon sx={{ fontSize: 18, mr: 0.5 }} aria-hidden='true' /> New
-            Invoice
-          </Button>
-        </Box>
-      </PageHeader>
+      <PageHeader
+        title='Invoices'
+        subtitle='Track what has been billed, what is due and what is late.'
+        actions={
+          <>
+            <LoadingButton
+              loading={sending === 'reminders'}
+              loadingText='Sending...'
+              variant='outlined'
+              onClick={handleRemind}
+              disabled={receivables.overdueCount === 0}
+              startIcon={<SendIcon aria-hidden='true' />}>
+              Remind overdue ({receivables.overdueCount})
+            </LoadingButton>
+            <Button variant='default' onClick={openAdd}>
+              <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+              New invoice
+            </Button>
+          </>
+        }
+      />
 
-      {/* Summary Stats */}
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card>
-            <CardContent
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                py: 2.5,
-                px: 3,
-              }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: 'primary.main',
-                  color: '#fff',
-                  flexShrink: 0,
-                }}>
-                <ReceiptLongIcon aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography variant='h5' sx={{ fontWeight: 700 }}>
-                  {invoiceList.length}
-                </Typography>
-                <Typography
-                  variant='caption'
-                  color='text.secondary'
-                  sx={{ fontWeight: 400 }}>
-                  Total Invoices
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card>
-            <CardContent
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                py: 2.5,
-                px: 3,
-              }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: 'success.main',
-                  color: '#fff',
-                  flexShrink: 0,
-                }}>
-                <AttachMoneyIcon aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography variant='h5' sx={{ fontWeight: 700 }}>
-                  {formatCurrency(totalPaid)}
-                </Typography>
-                <Typography
-                  variant='caption'
-                  color='text.secondary'
-                  sx={{ fontWeight: 400 }}>
-                  Paid
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card>
-            <CardContent
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                py: 2.5,
-                px: 3,
-              }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: 'warning.main',
-                  color: '#fff',
-                  flexShrink: 0,
-                }}>
-                <TimerIcon aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography variant='h5' sx={{ fontWeight: 700 }}>
-                  {formatCurrency(totalPending)}
-                </Typography>
-                <Typography
-                  variant='caption'
-                  color='text.secondary'
-                  sx={{ fontWeight: 400 }}>
-                  Pending
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <Card>
-            <CardContent
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                py: 2.5,
-                px: 3,
-              }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: 'error.main',
-                  color: '#fff',
-                  flexShrink: 0,
-                }}>
-                <ErrorOutlineIcon aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography variant='h5' sx={{ fontWeight: 700 }}>
-                  {formatCurrency(totalOverdue)}
-                </Typography>
-                <Typography
-                  variant='caption'
-                  color='text.secondary'
-                  sx={{ fontWeight: 400 }}>
-                  Overdue
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      {/* 件数ではなく、回収の状況が分かる数字を置く */}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 4,
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(4, minmax(0, 1fr))',
+          },
+          mb: 4,
+        }}>
+        <StatCard
+          label='Outstanding'
+          value={formatCurrencyCompact(receivables.outstanding)}
+          caption={`${receivables.outstandingCount} unpaid invoices`}
+        />
+        <StatCard
+          label='Overdue'
+          value={formatCurrencyCompact(receivables.overdue)}
+          caption={
+            receivables.overdueCount > 0
+              ? `${receivables.overdueCount} invoices past due`
+              : 'Nothing past due'
+          }
+          accentColor={
+            receivables.overdueCount > 0 ? 'error.textContrast' : undefined
+          }
+        />
+        <StatCard
+          label='Collected'
+          value={formatCurrencyCompact(receivables.paid)}
+          caption='Paid invoices'
+        />
+        <StatCard
+          label='Collection rate'
+          value={`${receivables.collectionRate}%`}
+          progress={{ value: receivables.collectionRate, max: 100 }}
+          caption='of billed amount'
+        />
+      </Box>
 
       {/* Status Filter */}
-      <Box sx={{ display: 'flex', gap: 1, mb: 2.5, flexWrap: 'wrap' }}>
+      <Box
+        role='group'
+        aria-label='Filter by status'
+        sx={{ display: 'flex', gap: 2, mb: 4, flexWrap: 'wrap' }}>
         {statusFilters.map((filter) => (
           <CustomChip
             key={filter.value}
-            label={filter.label}
+            label={`${filter.label} ${
+              filter.value === 'all'
+                ? invoiceList.length
+                : invoiceList.filter(
+                    (i) => getInvoiceStatus(i) === filter.value
+                  ).length
+            }`}
+            aria-pressed={statusFilter === filter.value}
             onClick={() => setStatusFilter(filter.value)}
             variant={statusFilter === filter.value ? 'filled' : 'outlined'}
             color={statusFilter === filter.value ? 'primary' : 'default'}

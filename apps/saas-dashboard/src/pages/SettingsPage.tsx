@@ -61,7 +61,9 @@ export const SettingsPage = () => {
                 'primary.textContrast',
                 'rgba(38, 66, 190, 0.08)'
               )}
-              <CardTitle>Profile</CardTitle>
+              <CardTitle component='h2' className='text-base'>
+                Profile
+              </CardTitle>
             </Box>
           </CardHeader>
           <CardContent>
@@ -130,7 +132,9 @@ export const SettingsPage = () => {
                 'info.textContrast',
                 'rgba(29, 175, 194, 0.08)'
               )}
-              <CardTitle>Preferences</CardTitle>
+              <CardTitle component='h2' className='text-base'>
+                Preferences
+              </CardTitle>
             </Box>
           </CardHeader>
           <CardContent>
@@ -186,7 +190,9 @@ export const SettingsPage = () => {
                 'warning.textContrast',
                 'rgba(235, 129, 23, 0.08)'
               )}
-              <CardTitle>Theme</CardTitle>
+              <CardTitle component='h2' className='text-base'>
+                Theme
+              </CardTitle>
             </Box>
           </CardHeader>
           <CardContent>
@@ -207,7 +213,9 @@ export const SettingsPage = () => {
                 'success.textContrast',
                 'rgba(70, 171, 74, 0.08)'
               )}
-              <CardTitle>Calendar</CardTitle>
+              <CardTitle component='h2' className='text-base'>
+                Calendar
+              </CardTitle>
             </Box>
           </CardHeader>
           <CardContent>
@@ -230,7 +238,9 @@ export const SettingsPage = () => {
             'error.textContrast',
             'rgba(218, 55, 55, 0.08)'
           )}
-          <CardTitle>Advanced Settings</CardTitle>
+          <CardTitle component='h2' className='text-base'>
+            Advanced Settings
+          </CardTitle>
         </Box>
       </CardHeader>
       <CardContent className='p-0'>

@@ -139,6 +139,7 @@
     "@mui/icons-material": "^7.3.11",
     "@mui/lab": "7.0.1-beta.25",
     "@mui/system": "^7.3.11",
+    "@mui/x-charts": "^8.29.3",
     "@mui/x-data-grid": "^8.29.3",
     "@mui/x-date-pickers": "^8.29.3",
     "@tailwindcss/aspect-ratio": "^0.4.2",
