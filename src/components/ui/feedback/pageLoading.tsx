@@ -40,7 +40,11 @@ export const PageLoading = ({
         role='status'
         aria-label={label}
         aria-busy='true'
-        sx={{ flex: 1, minHeight: 240, display: 'flex', ...sx }}>
+        // sx は関数・配列でも渡せるので、展開せず配列で合成する
+        sx={[
+          { flex: 1, minHeight: 240, display: 'flex' },
+          ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+        ]}>
         <Skeleton
           variant='rectangular'
           animation='wave'

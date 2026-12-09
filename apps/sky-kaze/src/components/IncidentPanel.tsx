@@ -49,6 +49,22 @@ export const IncidentPanel = () => {
   const isDialogOpen = Boolean(activeIncident && !activeIncident.resolved)
 
   const dialogRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  /** ダイアログを開いた元のバッジ。閉じたときにフォーカスを戻す先 */
+  const openerIdRef = useRef<string | null>(null)
+
+  // ダイアログを閉じたら、開いた元のバッジへフォーカスを戻す。
+  // 解決してバッジが消えた場合は、先頭（最優先）のバッジへ移す
+  useEffect(() => {
+    if (isDialogOpen || openerIdRef.current === null) return
+    const list = listRef.current
+    const target =
+      list?.querySelector<HTMLElement>(
+        `[data-incident-id="${openerIdRef.current}"]`
+      ) ?? list?.querySelector<HTMLElement>('[data-incident-id]')
+    target?.focus()
+    openerIdRef.current = null
+  }, [isDialogOpen])
 
   // 解決パネルは Esc で閉じられる（背景クリックと同じ「後で対応する」）
   useEffect(() => {
@@ -236,6 +252,7 @@ export const IncidentPanel = () => {
   // アラートバッジリスト（左上）
   return (
     <Box
+      ref={listRef}
       sx={{
         position: 'absolute',
         top: 72,
@@ -271,7 +288,11 @@ export const IncidentPanel = () => {
             key={incident.id}
             component='button'
             type='button'
-            onClick={() => selectIncident(incident.id)}
+            data-incident-id={incident.id}
+            onClick={() => {
+              openerIdRef.current = incident.id
+              selectIncident(incident.id)
+            }}
             sx={{
               ...BUTTON_RESET_SX,
               display: 'flex',

@@ -4,14 +4,8 @@ import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import RestaurantIcon from '@mui/icons-material/Restaurant'
 import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard'
 import StorefrontIcon from '@mui/icons-material/Storefront'
-import { Box, Typography, alpha, useTheme } from '@mui/material'
-import {
-  motion,
-  useInView,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from 'framer-motion'
+import { Box, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
+import { motion, useInView, useScroll, useTransform } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
 import { KazeLogo } from '@/components/ui/logo'
@@ -25,6 +19,10 @@ import {
   saveDevPorts,
 } from '@/utils/appLinks'
 import type { DevPorts } from '@/utils/appLinks'
+
+// framer-motion の useReducedMotion は初期値を保持するだけなので、
+// 表示中の設定変更にも追従するメディアクエリで判定する
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 // アンビエント（オーブ・粒子・グロー）は同じ色を何段もの alpha で重ねるため、
 // `rgba(r,g,b,` までを組んで末尾の alpha を呼び出し側が足す形にしている。
@@ -503,7 +501,7 @@ const BauhausDivider = ({
   })
   // スクロール連動の移動は MotionConfig では止まらない（motion value を
   // 直接 style に渡しているため）。動きを減らす設定では移動量を 0 にする
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useMediaQuery(REDUCED_MOTION_QUERY)
   const x1 = useTransform(
     scrollYProgress,
     [0, 1],
@@ -793,7 +791,7 @@ export const LandingPage = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const { scrollYProgress } = useScroll({ target: containerRef })
   const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0])
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useMediaQuery(REDUCED_MOTION_QUERY)
   const heroScale = useTransform(
     scrollYProgress,
     [0, 0.15],

@@ -214,6 +214,8 @@ export const HomePage = () => {
               label='Sort by'
               size='small'
               value={sort}
+              // 並び順は必ず 1 つ選ばれている。解除できると未定義の並び順になる
+              clearable={false}
               onChange={(e) => setSort(e.target.value as RestaurantSort)}
               options={SORT_OPTIONS}
               fullWidth
@@ -561,12 +563,7 @@ export const HomePage = () => {
                   title='No restaurants found'
                   description='Try a different search or category'
                   action={
-                    <Button
-                      variant='outline'
-                      onClick={() => {
-                        setSearch('')
-                        setSelectedCategory('all')
-                      }}>
+                    <Button variant='outline' onClick={clearAll}>
                       <ArrowForwardIcon
                         sx={{ fontSize: 18, mr: 0.5 }}
                         aria-hidden='true'
