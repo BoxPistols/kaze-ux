@@ -95,6 +95,7 @@ export const CartPage = () => {
 
       <Typography
         variant='h4'
+        component='h1'
         sx={{ fontWeight: 700, mb: 0.5, letterSpacing: '-0.02em' }}>
         Checkout
       </Typography>

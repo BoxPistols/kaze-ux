@@ -1,5 +1,6 @@
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
+import { MotionConfig } from 'framer-motion'
 import { useEffect, useState } from 'react'
 
 import { LandingPage } from '@/pages/LandingPage'
@@ -29,7 +30,11 @@ const App = () => {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <LandingPage />
+      {/* 入場アニメーションの移動・拡縮を OS の「動きを減らす」設定に従わせる。
+          CSS 側の reducedMotionOverrides は JS で駆動する動きには届かない */}
+      <MotionConfig reducedMotion='user'>
+        <LandingPage />
+      </MotionConfig>
     </ThemeProvider>
   )
 }

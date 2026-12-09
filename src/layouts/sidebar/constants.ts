@@ -16,6 +16,17 @@ export const SIDEBAR_WIDTH = {
 } as const
 
 /**
+ * 狭い画面で本文の上に重ねて開くときの幅。
+ * 画面幅を超えないよう、利用側で 85vw を上限にしている
+ */
+export const OVERLAY_WIDTH = 280
+
+/**
+ * 狭い画面で常設する上部バーの高さ（メニューを開くボタンの置き場）
+ */
+export const MOBILE_TOP_BAR_HEIGHT = 48
+
+/**
  * メニューカテゴリの定数定義
  */
 export const MENU_CATEGORIES = {

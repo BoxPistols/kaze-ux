@@ -5,7 +5,13 @@ import RestaurantIcon from '@mui/icons-material/Restaurant'
 import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard'
 import StorefrontIcon from '@mui/icons-material/Storefront'
 import { Box, Typography, alpha, useTheme } from '@mui/material'
-import { motion, useScroll, useTransform, useInView } from 'framer-motion'
+import {
+  motion,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
 import { KazeLogo } from '@/components/ui/logo'
@@ -495,15 +501,18 @@ const BauhausDivider = ({
     target: ref,
     offset: ['start end', 'end start'],
   })
+  // スクロール連動の移動は MotionConfig では止まらない（motion value を
+  // 直接 style に渡しているため）。動きを減らす設定では移動量を 0 にする
+  const reduceMotion = useReducedMotion()
   const x1 = useTransform(
     scrollYProgress,
     [0, 1],
-    [flip ? 60 : -60, flip ? -20 : 20]
+    reduceMotion ? [0, 0] : [flip ? 60 : -60, flip ? -20 : 20]
   )
   const x2 = useTransform(
     scrollYProgress,
     [0, 1],
-    [flip ? -40 : 40, flip ? 20 : -20]
+    reduceMotion ? [0, 0] : [flip ? -40 : 40, flip ? 20 : -20]
   )
 
   const shapes: Record<string, React.ReactNode> = {
@@ -784,7 +793,12 @@ export const LandingPage = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const { scrollYProgress } = useScroll({ target: containerRef })
   const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0])
-  const heroScale = useTransform(scrollYProgress, [0, 0.15], [1, 0.96])
+  const reduceMotion = useReducedMotion()
+  const heroScale = useTransform(
+    scrollYProgress,
+    [0, 0.15],
+    reduceMotion ? [1, 1] : [1, 0.96]
+  )
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -951,7 +965,12 @@ export const LandingPage = () => {
                 animate={mounted ? { opacity: 1, y: 0 } : {}}
                 transition={{ duration: 0.8, ease: [0.25, 0.1, 0, 1] }}>
                 <Box
-                  sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 4 }}>
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    mb: 4,
+                  }}>
                   <Box
                     sx={{
                       width: 48,

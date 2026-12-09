@@ -60,6 +60,7 @@ export const HomePage = () => {
         <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
           <Typography
             variant='h3'
+            component='h1'
             sx={{
               fontWeight: 700,
               color: '#fff',
@@ -206,6 +207,8 @@ export const HomePage = () => {
                       sx={{
                         height: 180,
                         background: `url(${r.image}) center/cover`,
+                        // 画像が読めないとき、白い穴にせず面の色を出す
+                        backgroundColor: 'action.selected',
                         transition: motionOf(['transform'], 'macro', 'enter'),
                         '&:hover': { transform: 'scale(1.05)' },
                       }}
@@ -357,6 +360,8 @@ export const HomePage = () => {
                       sx={{
                         height: 200,
                         background: `url(${r.image}) center/cover`,
+                        // 画像が読めないとき、白い穴にせず面の色を出す
+                        backgroundColor: 'action.selected',
                         transition: motionOf(['transform'], 'macro', 'enter'),
                       }}
                     />

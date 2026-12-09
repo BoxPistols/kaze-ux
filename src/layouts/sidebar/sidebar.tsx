@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react'
 import { motionOf } from '@/themes/motion'
 
 import { AccountMenu } from './accountMenu'
-import { SIDEBAR_WIDTH } from './constants'
+import { OVERLAY_WIDTH, SIDEBAR_WIDTH } from './constants'
 import { MenuCategory } from './menuCategory'
 import { SidebarHeader } from './sidebarHeader'
 import { groupMenuItemsByCategory } from './utils'
@@ -44,6 +44,12 @@ export type SidebarProps = {
   titleColor?: string
   /** タイトルの背景色（オプション） */
   titleBackgroundColor?: string
+  /**
+   * 狭い画面用の表示にする。
+   * 本文の横に常設せず、開いたときだけ本文の上に重ねる
+   * @default false
+   */
+  overlay?: boolean
 }
 
 export const Sidebar = ({
@@ -57,6 +63,7 @@ export const Sidebar = ({
   accountMenu,
   titleColor,
   titleBackgroundColor,
+  overlay = false,
 }: SidebarProps) => {
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>(
     {}
@@ -94,6 +101,47 @@ export const Sidebar = ({
   const groupedMenuItems = groupMenuItemsByCategory(menuItems)
   const menuCategories = Object.entries(groupedMenuItems)
 
+  // 重ねて開く表示では、中身は常に展開形で描く（閉じている間は画面に無い）
+  const isExpanded = overlay || isOpen
+
+  const content = (
+    <SidebarContent
+      isOpen={isExpanded}
+      onClose={onClose}
+      onToggle={onToggle}
+      appName={appName}
+      defaultUrl={defaultUrl}
+      titleColor={titleColor}
+      titleBackgroundColor={titleBackgroundColor}
+      accountMenu={accountMenu}
+      menuCategories={menuCategories}
+      expandedItems={expandedItems}
+      onToggleExpanded={toggleExpanded}
+      pathname={pathname}
+      solid={overlay}
+    />
+  )
+
+  if (overlay) {
+    return (
+      <Drawer
+        variant='temporary'
+        open={isOpen}
+        onClose={onToggle}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          '& .MuiDrawer-paper': {
+            width: OVERLAY_WIDTH,
+            maxWidth: '85vw',
+            boxSizing: 'border-box',
+            overflowX: 'hidden',
+          },
+        }}>
+        {content}
+      </Drawer>
+    )
+  }
+
   return (
     <Drawer
       variant='permanent'
@@ -119,98 +167,141 @@ export const Sidebar = ({
           transition: motionOf(['width'], 'long'),
         },
       }}>
-      <Box
-        sx={{
-          height: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: (theme) => `${theme.palette.background.paper}CC`,
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          overflow: 'hidden',
-        }}>
-        {/* サイドバーヘッダー */}
-        <SidebarHeader
-          isOpen={isOpen}
-          onClose={onClose}
-          onToggle={onToggle}
-          appName={appName}
-          defaultUrl={defaultUrl}
-          titleColor={titleColor}
-          titleBackgroundColor={titleBackgroundColor}
-        />
-
-        {/* 折りたたみ時の開くボタン */}
-        {!isOpen && onToggle && (
-          <>
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                pt: 2,
-                pb: 2,
-                mt: 1,
-                mb: 1,
-              }}>
-              <IconButton
-                size='small'
-                onClick={onToggle}
-                aria-label='サイドバーを開く'
-                sx={{
-                  color: 'text.secondary',
-                  '&:hover': {
-                    backgroundColor: 'action.hover',
-                  },
-                }}>
-                <MenuIcon fontSize='small' />
-              </IconButton>
-            </Box>
-            <Divider sx={{ mx: 2 }} />
-          </>
-        )}
-
-        {/* メニューコンテンツエリア */}
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            flexGrow: 1,
-            py: 1,
-            overflowX: 'hidden',
-            minHeight: 0,
-            justifyContent: 'space-between',
-          }}>
-          <Stack
-            divider={<Divider sx={{ mx: 2 }} />}
-            spacing={0}
-            sx={{
-              minHeight: 0,
-              flex: 1,
-              overflowY: 'auto',
-            }}>
-            {menuCategories.map(([category, items]) => (
-              <MenuCategory
-                key={category}
-                category={category}
-                items={items}
-                isOpen={isOpen}
-                onClose={onClose}
-                expandedItems={expandedItems}
-                onToggleExpanded={toggleExpanded}
-                pathname={pathname}
-              />
-            ))}
-          </Stack>
-          {accountMenu && (
-            <AccountMenu
-              userName={accountMenu.userName}
-              userEmail={accountMenu.userEmail}
-              menuItems={accountMenu.menuItems}
-              isOpen={isOpen}
-            />
-          )}
-        </Box>
-      </Box>
+      {content}
     </Drawer>
   )
 }
+
+type SidebarContentProps = Pick<
+  SidebarProps,
+  | 'isOpen'
+  | 'onClose'
+  | 'onToggle'
+  | 'appName'
+  | 'defaultUrl'
+  | 'titleColor'
+  | 'titleBackgroundColor'
+  | 'accountMenu'
+  | 'pathname'
+> & {
+  menuCategories: [string, MenuItem[]][]
+  expandedItems: Record<string, boolean>
+  onToggleExpanded: (itemId: string) => void
+  /** 面を不透明にする（重ねて開く表示用） */
+  solid: boolean
+}
+
+/** サイドバーの中身。常設と重ね表示で共有する */
+const SidebarContent = ({
+  isOpen,
+  onClose,
+  onToggle,
+  appName = 'Kaze UX',
+  defaultUrl = '/',
+  titleColor,
+  titleBackgroundColor,
+  accountMenu,
+  menuCategories,
+  expandedItems,
+  onToggleExpanded,
+  pathname = '',
+  solid,
+}: SidebarContentProps) => (
+  <Box
+    sx={{
+      height: '100vh',
+      display: 'flex',
+      flexDirection: 'column',
+      // 重ねて開く面は背後が本文なので、透かすと文字が読めなくなる
+      ...(solid
+        ? { backgroundColor: 'background.paper' }
+        : {
+            backgroundColor: (theme) => `${theme.palette.background.paper}CC`,
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+          }),
+      overflow: 'hidden',
+    }}>
+    {/* サイドバーヘッダー */}
+    <SidebarHeader
+      isOpen={isOpen}
+      onClose={onClose}
+      onToggle={onToggle}
+      appName={appName}
+      defaultUrl={defaultUrl}
+      titleColor={titleColor}
+      titleBackgroundColor={titleBackgroundColor}
+    />
+
+    {/* 折りたたみ時の開くボタン */}
+    {!isOpen && onToggle && (
+      <>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            pt: 2,
+            pb: 2,
+            mt: 1,
+            mb: 1,
+          }}>
+          <IconButton
+            size='small'
+            onClick={onToggle}
+            aria-label='サイドバーを開く'
+            sx={{
+              color: 'text.secondary',
+              '&:hover': {
+                backgroundColor: 'action.hover',
+              },
+            }}>
+            <MenuIcon fontSize='small' />
+          </IconButton>
+        </Box>
+        <Divider sx={{ mx: 2 }} />
+      </>
+    )}
+
+    {/* メニューコンテンツエリア */}
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        flexGrow: 1,
+        py: 1,
+        overflowX: 'hidden',
+        minHeight: 0,
+        justifyContent: 'space-between',
+      }}>
+      <Stack
+        divider={<Divider sx={{ mx: 2 }} />}
+        spacing={0}
+        sx={{
+          minHeight: 0,
+          flex: 1,
+          overflowY: 'auto',
+        }}>
+        {menuCategories.map(([category, items]) => (
+          <MenuCategory
+            key={category}
+            category={category}
+            items={items}
+            isOpen={isOpen}
+            onClose={onClose}
+            expandedItems={expandedItems}
+            onToggleExpanded={onToggleExpanded}
+            pathname={pathname}
+          />
+        ))}
+      </Stack>
+      {accountMenu && (
+        <AccountMenu
+          userName={accountMenu.userName}
+          userEmail={accountMenu.userEmail}
+          menuItems={accountMenu.menuItems}
+          isOpen={isOpen}
+        />
+      )}
+    </Box>
+  </Box>
+)
