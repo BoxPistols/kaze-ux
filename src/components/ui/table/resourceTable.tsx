@@ -1,6 +1,7 @@
 // src/components/ui/table/resourceTable.tsx
 // ResourceTableコンポーネント
 import AddIcon from '@mui/icons-material/Add'
+import SearchIcon from '@mui/icons-material/Search'
 import SearchOffIcon from '@mui/icons-material/SearchOff'
 import TableRowsIcon from '@mui/icons-material/TableRows'
 import { Box, Button, Stack, Typography } from '@mui/material'
@@ -8,7 +9,8 @@ import {
   DataGrid,
   type GridColDef,
   type GridRowParams,
-  GridToolbarQuickFilter,
+  QuickFilter,
+  QuickFilterControl,
   Toolbar,
   type GridRowSelectionModel,
   type GridFilterModel,
@@ -33,6 +35,7 @@ interface CustomToolbarProps {
 }
 
 const DEFAULT_SEARCH_PLACEHOLDER = '検索...'
+const SEARCH_FIELD_WIDTH = 260
 
 const CustomToolbar = ({
   children,
@@ -49,14 +52,24 @@ const CustomToolbar = ({
     }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>{children}</Box>
     {showQuickFilter && (
-      <GridToolbarQuickFilter
-        placeholder={searchPlaceholder}
-        sx={{
-          '& .MuiInputBase-root': {
-            borderRadius: 1.5,
-          },
-        }}
-      />
+      // 既定の検索欄は「アイコンだけ」に畳まれ、畳まれた入力欄が 14px 幅の
+      // 操作対象として残る。常に開いた欄にして、見つけやすさと寸法を両立する
+      <QuickFilter expanded>
+        <QuickFilterControl
+          type='search'
+          size='small'
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
+          style={{ width: SEARCH_FIELD_WIDTH, maxWidth: '100%' }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <SearchIcon fontSize='small' sx={{ mr: 1, opacity: 0.7 }} />
+              ),
+            },
+          }}
+        />
+      </QuickFilter>
     )}
   </Toolbar>
 )
