@@ -8,23 +8,17 @@
  */
 import { Box } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { ThemeProvider } from '@/components/ThemeProvider'
+import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { CustomToaster } from '@/components/ui/toast'
 
 import { skyTheme } from './theme/skyTheme'
 
-import { CompleteView } from '~/components/CompleteView'
-import { DriverPanel } from '~/components/DriverPanel'
-import { EventLog } from '~/components/EventLog'
 import { HeaderBar } from '~/components/HeaderBar'
-import { IncidentPanel } from '~/components/IncidentPanel'
-import { LiveMap } from '~/components/LiveMap'
 import { PrepareView } from '~/components/PrepareView'
-import { TimelineBar } from '~/components/TimelineBar'
-import { WelcomeOverlay } from '~/components/WelcomeOverlay'
 import { useSimulation, type LogEvent } from '~/data/simulation'
 
 const SimulationRunner = () => {
@@ -59,16 +53,13 @@ const SimulationRunner = () => {
   return null
 }
 
-/** 監視フェーズ: フルスクリーンマップ + フローティングUI */
-const MonitorView = () => (
-  <Box sx={{ position: 'relative', flex: 1 }}>
-    <LiveMap />
-    <DriverPanel />
-    <IncidentPanel />
-    <EventLog />
-    <TimelineBar />
-    <WelcomeOverlay />
-  </Box>
+// 最初に開く「出荷準備」だけを先に読む。監視ビューは地図ライブラリ
+// （単体で最大の依存）を含むので、開いたときに取得する
+const MonitorView = lazy(() =>
+  import('~/components/MonitorView').then((m) => ({ default: m.MonitorView }))
+)
+const CompleteView = lazy(() =>
+  import('~/components/CompleteView').then((m) => ({ default: m.CompleteView }))
 )
 
 const App = () => {
@@ -92,8 +83,13 @@ const App = () => {
 
         {/* フェーズ別コンテンツ */}
         {viewMode === 'prepare' && <PrepareView />}
-        {viewMode === 'monitor' && <MonitorView />}
-        {viewMode === 'complete' && <CompleteView />}
+        {/* ビューの取得に失敗しても、ヘッダーから別のビューへ移れるようにする */}
+        <PageErrorBoundary resetKey={viewMode}>
+          <Suspense fallback={<PageLoading variant='fill' />}>
+            {viewMode === 'monitor' && <MonitorView />}
+            {viewMode === 'complete' && <CompleteView />}
+          </Suspense>
+        </PageErrorBoundary>
       </Box>
     </ThemeProvider>
   )

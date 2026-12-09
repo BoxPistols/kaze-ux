@@ -1,4 +1,5 @@
-import { Box, useMediaQuery } from '@mui/material'
+import MenuIcon from '@mui/icons-material/Menu'
+import { Box, IconButton, Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -10,6 +11,7 @@ import { motionOf } from '@/themes/motion'
 import {
   MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
   MAIN_ELEMENT_PADDING_TOP_SPACING,
+  MOBILE_TOP_BAR_HEIGHT,
 } from './constants'
 import { Sidebar, type SidebarProps } from './sidebar'
 import { useSidebar } from './sidebarContext'
@@ -102,18 +104,19 @@ export const LayoutWithSidebar = ({
   ...sidebarProps
 }: LayoutWithSidebarProps) => {
   // Context APIからサイドバーの状態を取得
-  const { isSidebarOpen, setSidebarOpen, toggleSidebar, sidebarWidth } =
-    useSidebar()
+  const {
+    isSidebarOpen,
+    setSidebarOpen,
+    toggleSidebar,
+    sidebarWidth,
+    isMobile,
+  } = useSidebar()
 
   // テーマとレスポンシブ判定
   const theme = useTheme()
-  const tabletBreakpoint = theme.breakpoints.values.md || 768
   const laptopBreakpoint = theme.breakpoints.values.lg || 1366
   const desktopBreakpoint = theme.breakpoints.values.xl || 1920
   // SSR時はデスクトップをデフォルトと仮定
-  const isMobile = useMediaQuery(`(max-width:${tabletBreakpoint - 1}px)`, {
-    defaultMatches: false,
-  })
   const isLaptop = useMediaQuery(
     `(min-width:${laptopBreakpoint}px) and (max-width:${desktopBreakpoint - 1}px)`,
     { defaultMatches: false }
@@ -149,20 +152,28 @@ export const LayoutWithSidebar = ({
   // サイドバー自動折りたたみ（パス遷移時のみ）
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
-      if (shouldCollapseSidebar && isSidebarOpen) {
+      // 狭い画面では重ねて開いているので、遷移したら必ず閉じる
+      if ((shouldCollapseSidebar || isMobile) && isSidebarOpen) {
         setSidebarOpen(false)
       }
       prevPathRef.current = pathname
     }
-  }, [pathname, shouldCollapseSidebar, isSidebarOpen, setSidebarOpen])
+  }, [pathname, shouldCollapseSidebar, isMobile, isSidebarOpen, setSidebarOpen])
 
   // Map系画面の判定（テーマ切り替えボタンを非表示にする）
   const isMapPage = shouldUseFullWidth
 
   // サイドバーを閉じる（メニューアイテムクリック時は呼ばれないようにする）
   const handleSidebarClose = () => {
-    // 何もしない（メニューアイテムクリック時にサイドバーを閉じないため）
+    // 常設表示では何もしない（メニューを選んでもサイドバーは閉じない）。
+    // 狭い画面では本文を覆っているので、選んだら閉じる
+    if (isMobile) setSidebarOpen(false)
   }
+
+  const hasSidebar = isValidPath && shouldApplySidebar
+  // 狭い画面では、メニューを開くボタンの置き場として上部バーを常設する
+  const hasMobileTopBar = isMobile && hasSidebar
+  const mobileTopOffset = hasMobileTopBar ? MOBILE_TOP_BAR_HEIGHT : 0
 
   // maxWidthの値を解決する
   const resolveMaxWidth = (): string | number => {
@@ -188,23 +199,24 @@ export const LayoutWithSidebar = ({
       return {
         marginLeft: hasVisibleSidebar ? `${sidebarWidth}px` : undefined,
         width: hasVisibleSidebar ? `calc(100% - ${sidebarWidth}px)` : '100%',
-        height: '100vh',
+        height: hasMobileTopBar
+          ? `calc(100vh - ${mobileTopOffset}px)`
+          : '100vh',
+        marginTop: hasMobileTopBar ? `${mobileTopOffset}px` : undefined,
         position: 'relative' as const,
         transition: motionOf(['margin-left', 'width'], 'long'),
       }
     }
 
-    // モバイル/タブレットレイアウト（サイドバーが表示されている場合はmarginLeftを設定）
+    // 狭い画面。サイドバーは本文の上に重なるので、横の余白は取らない
     if (isMobile) {
-      const mobileMargin = shouldApplySidebar ? sidebarWidth + 8 : 0
       return {
-        marginLeft: mobileMargin > 0 ? `${mobileMargin}px` : undefined,
-        width: mobileMargin > 0 ? `calc(100% - ${mobileMargin}px)` : '100%',
+        width: '100%',
+        minWidth: 0,
         minHeight: '100vh',
         height: 'auto',
-        overflow: 'auto',
         padding: 2,
-        paddingTop: MAIN_ELEMENT_PADDING_TOP_SPACING,
+        paddingTop: `calc(${theme.spacing(2)} + ${mobileTopOffset}px)`,
         paddingBottom: MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
         transition: motionOf(['margin-left', 'width'], 'long'),
       }
@@ -240,7 +252,7 @@ export const LayoutWithSidebar = ({
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       {/* サイドバーコンポーネント（固定位置） */}
-      {isValidPath && shouldApplySidebar && (
+      {hasSidebar && !isMobile && (
         <Box
           sx={{
             position: 'fixed',
@@ -257,6 +269,54 @@ export const LayoutWithSidebar = ({
             {...sidebarProps}
           />
         </Box>
+      )}
+
+      {/* 狭い画面: 上部バー + 本文の上に重ねて開くサイドバー */}
+      {hasMobileTopBar && (
+        <>
+          <Box
+            component='header'
+            sx={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              zIndex: 10,
+              height: MOBILE_TOP_BAR_HEIGHT,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 0.5,
+              px: 0.5,
+              // 右上に固定されたテーマ切替ボタンと重ならないよう空ける
+              pr: 6,
+              bgcolor: 'background.paper',
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+            }}>
+            <IconButton
+              onClick={toggleSidebar}
+              aria-label='メニューを開く'
+              aria-expanded={isSidebarOpen}
+              sx={{ color: 'text.primary' }}>
+              <MenuIcon />
+            </IconButton>
+            <Typography
+              component='span'
+              variant='body2'
+              noWrap
+              sx={{ fontWeight: 'bold', color: 'text.primary' }}>
+              {sidebarProps.appName}
+            </Typography>
+          </Box>
+          <Sidebar
+            overlay
+            isOpen={isSidebarOpen}
+            onClose={handleSidebarClose}
+            onToggle={toggleSidebar}
+            pathname={pathname}
+            {...sidebarProps}
+          />
+        </>
       )}
 
       {/* テーマ切り替えボタン（右上に固定表示、Map系画面では非表示） */}

@@ -66,6 +66,8 @@ export const RestaurantPage = () => {
             position: 'absolute',
             inset: 0,
             background: `url(${restaurant.image}) center/cover`,
+            // 画像が読めないとき、白い穴にせず面の色を出す
+            backgroundColor: 'action.selected',
           }}
         />
         <Box
@@ -123,6 +125,7 @@ export const RestaurantPage = () => {
           }}>
           <Typography
             variant='h4'
+            component='h1'
             sx={{
               fontWeight: 700,
               color: '#fff',

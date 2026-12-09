@@ -103,6 +103,7 @@ export const CompleteView = () => {
           <Box>
             <Typography
               variant='xl'
+              component='h1'
               display='block'
               sx={{ fontWeight: 700, fontSize: '26px', mb: 0.5 }}>
               配送結果

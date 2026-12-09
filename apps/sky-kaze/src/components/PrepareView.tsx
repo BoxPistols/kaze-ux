@@ -14,6 +14,7 @@ import {
   Stepper,
   Typography,
   alpha,
+  useMediaQuery,
   useTheme,
 } from '@mui/material'
 import { useState } from 'react'
@@ -100,7 +101,9 @@ const PriorityChip = ({ priority }: { priority: Shipment['priority'] }) => {
 }
 
 export const PrepareView = () => {
-  const mode = useTheme().palette.mode
+  const theme = useTheme()
+  const mode = theme.palette.mode
+  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'))
   const setViewMode = useSimulation((s) => s.setViewMode)
   const play = useSimulation((s) => s.play)
   const [checked, setChecked] = useState<Set<string>>(new Set())
@@ -184,11 +187,14 @@ export const PrepareView = () => {
   }
 
   return (
-    <Box sx={{ flex: 1, overflow: 'auto', bgcolor: 'background.default' }}>
+    <Box
+      component='main'
+      sx={{ flex: 1, overflow: 'auto', bgcolor: 'background.default' }}>
       <Box sx={{ maxWidth: 1040, mx: 'auto', px: { xs: 2, md: 4 }, py: 4 }}>
         {/* ページタイトル */}
         <Typography
           variant='xl'
+          component='h1'
           display='block'
           sx={{ fontWeight: 700, fontSize: '26px', mb: 0.5 }}>
           出荷準備
@@ -258,7 +264,11 @@ export const PrepareView = () => {
         </Typography>
 
         {/* ── ステッパー ── */}
-        <Stepper activeStep={activeStep} sx={{ mb: 4 }}>
+        {/* 狭い幅ではラベルを丸の下へ置く。横並びのままだと 2〜3 文字で折り返す */}
+        <Stepper
+          activeStep={activeStep}
+          alternativeLabel={isNarrow}
+          sx={{ mb: 4 }}>
           {STEP_LABELS.map((label, idx) => (
             <Step
               key={label}
@@ -290,9 +300,10 @@ export const PrepareView = () => {
             borderColor: (theme) =>
               alpha(LOGI_ORANGE, theme.palette.mode === 'dark' ? 0.3 : 0.2),
           }}>
+          {/* いまやることの指示。副次情報ではないので主の文字色で出す */}
           <Typography
             variant='body2'
-            sx={{ fontSize: '15px', color: 'text.secondary' }}>
+            sx={{ fontSize: '15px', color: 'text.primary' }}>
             {STEP_DESCRIPTIONS[activeStep]}
           </Typography>
         </Box>

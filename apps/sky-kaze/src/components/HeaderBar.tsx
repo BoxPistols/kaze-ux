@@ -49,7 +49,7 @@ export const HeaderBar = () => {
           display: 'flex',
           alignItems: 'center',
           gap: 1,
-          mr: 3,
+          mr: { xs: 1, md: 3 },
           flexShrink: 0,
         }}>
         <Box
@@ -95,22 +95,35 @@ export const HeaderBar = () => {
       <Box
         component='nav'
         aria-label='メインナビゲーション'
-        sx={{ display: 'flex', gap: 0.5, flex: 1 }}>
+        sx={{
+          display: 'flex',
+          gap: 0.5,
+          flex: 1,
+          minWidth: 0,
+          alignSelf: 'stretch',
+          // 幅が足りないときは折り返さず横に送る（ラベルが 2 行に割れるのを防ぐ）
+          overflowX: 'auto',
+        }}>
         {TABS.map((tab) => {
           const active = viewMode === tab.mode
           return (
             <Box
               key={tab.mode}
+              // 本物の button にする。div + role では Space でページが
+              // スクロールし、フォーカスリングも自前で持つ必要がある
+              component='button'
+              type='button'
               onClick={() => setViewMode(tab.mode)}
-              role='button'
-              tabIndex={0}
               aria-current={active ? 'page' : undefined}
-              onKeyDown={(e: React.KeyboardEvent) => {
-                if (e.key === 'Enter' || e.key === ' ') setViewMode(tab.mode)
-              }}
               sx={{
-                px: 2,
+                px: { xs: 1.25, md: 2 },
                 py: 0.75,
+                border: 0,
+                bgcolor: 'transparent',
+                font: 'inherit',
+                textAlign: 'left',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: 'pointer',
                 color: active ? 'text.primary' : 'text.secondary',
                 position: 'relative',
@@ -122,7 +135,7 @@ export const HeaderBar = () => {
                 '&::after': {
                   content: '""',
                   position: 'absolute',
-                  bottom: -1,
+                  bottom: 0,
                   left: 8,
                   right: 8,
                   height: 2,
@@ -142,7 +155,9 @@ export const HeaderBar = () => {
                 <Typography
                   sx={{
                     fontSize: '13px',
-                    opacity: active ? 0.85 : 0.6,
+                    // 不透明度で薄めない。text.secondary に重ねて薄めると
+                    // 面に対して 4.5:1 を割る
+                    color: 'text.secondary',
                     lineHeight: 1.2,
                   }}>
                   {tab.desc}

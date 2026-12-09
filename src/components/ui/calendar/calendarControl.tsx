@@ -51,9 +51,13 @@ export const CalendarControl = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          // 狭い幅では操作部を次の行へ送る。折り返さないと右へはみ出す
+          flexWrap: 'wrap',
+          gap: 1,
         }}>
         {/* ナビゲーション部分 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box
+          sx={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <IconButton
               onClick={onPrev}
@@ -76,13 +80,18 @@ export const CalendarControl = ({
               fontWeight: 700,
               color: 'text.primary',
               ml: 1,
+              // 通常は 1 行。領域に収まらない長い日付だけ折り返して全文を見せる
+              // （省略 + title だと、タッチやキーボードでは全文を読めない）
+              minWidth: 0,
+              wordBreak: 'keep-all',
+              overflowWrap: 'anywhere',
             }}>
             {dateHeaderText}
           </Typography>
         </Box>
 
         {/* コントロール部分 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
           {showViewModeToggle && (
             <ButtonGroup size='small'>
               <Button
@@ -109,7 +118,8 @@ export const CalendarControl = ({
             <Button
               variant='outlined'
               startIcon={<Today />}
-              onClick={onTodayClick}>
+              onClick={onTodayClick}
+              sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
               今日
             </Button>
           )}

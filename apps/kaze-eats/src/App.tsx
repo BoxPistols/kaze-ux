@@ -17,7 +17,7 @@ import {
 } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
-import { useState, useCallback, useMemo } from 'react'
+import { lazy, Suspense, useState, useCallback, useMemo } from 'react'
 import {
   HashRouter,
   Routes,
@@ -28,16 +28,12 @@ import {
 } from 'react-router-dom'
 
 import { AppSwitcher } from '@/components/ui/AppSwitcher'
+import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
 import { CustomToaster } from '@/components/ui/toast'
 
 import { useCartStore } from '~/data/cart'
-import { CartPage } from '~/pages/CartPage'
 import { HomePage } from '~/pages/HomePage'
-import { OrderHistoryPage } from '~/pages/OrderHistoryPage'
-import { OrderTrackingPage } from '~/pages/OrderTrackingPage'
-import { ProfilePage } from '~/pages/ProfilePage'
-import { RestaurantPage } from '~/pages/RestaurantPage'
 import {
   KE_GREEN,
   KE_GREEN_LIGHT,
@@ -52,6 +48,28 @@ type ThemeMode = 'light' | 'dark'
 // localStorage キーも他アプリと分離するため。
 // SaaS Dashboard は共通 ThemeProvider + CssVarsProvider を利用するが、
 // 本アプリはブランドカラー専用のため独立した ThemeProvider/useState で管理する。
+// 最初に開くホームだけを先に読み、残りは開いたときに取得する。
+// 1 本にまとめると、注文履歴でしか使わない DataGrid までホームで読む
+const CartPage = lazy(() =>
+  import('~/pages/CartPage').then((m) => ({ default: m.CartPage }))
+)
+const OrderHistoryPage = lazy(() =>
+  import('~/pages/OrderHistoryPage').then((m) => ({
+    default: m.OrderHistoryPage,
+  }))
+)
+const OrderTrackingPage = lazy(() =>
+  import('~/pages/OrderTrackingPage').then((m) => ({
+    default: m.OrderTrackingPage,
+  }))
+)
+const ProfilePage = lazy(() =>
+  import('~/pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+)
+const RestaurantPage = lazy(() =>
+  import('~/pages/RestaurantPage').then((m) => ({ default: m.RestaurantPage }))
+)
+
 const THEME_STORAGE_KEY = 'kaze-eats-theme'
 /** 改名前のキー。読むだけで書かない（次回保存で新キーに移る） */
 const LEGACY_THEME_STORAGE_KEY = 'ubereats-theme' // brand-check-allow: ubereats — 改名前キーの読み取り互換
@@ -270,15 +288,23 @@ const AppContent = ({
       </AppBar>
 
       <Box component='main' sx={{ flex: 1, pb: isMobile ? 8 : 0 }}>
-        <Routes>
-          <Route path='/' element={<HomePage />} />
-          <Route path='/restaurant/:id' element={<RestaurantPage />} />
-          <Route path='/cart' element={<CartPage />} />
-          <Route path='/orders' element={<OrderHistoryPage />} />
-          <Route path='/orders/:id' element={<OrderTrackingPage />} />
-          <Route path='/profile' element={<ProfilePage />} />
-          <Route path='*' element={<Navigate to='/' replace />} />
-        </Routes>
+        {/* 画面コードの取得に失敗しても、ヘッダーとナビは残して再試行できるようにする */}
+        <PageErrorBoundary resetKey={location.pathname}>
+          <Suspense
+            fallback={
+              <PageLoading sx={{ maxWidth: 1200, mx: 'auto', p: 3 }} />
+            }>
+            <Routes>
+              <Route path='/' element={<HomePage />} />
+              <Route path='/restaurant/:id' element={<RestaurantPage />} />
+              <Route path='/cart' element={<CartPage />} />
+              <Route path='/orders' element={<OrderHistoryPage />} />
+              <Route path='/orders/:id' element={<OrderTrackingPage />} />
+              <Route path='/profile' element={<ProfilePage />} />
+              <Route path='*' element={<Navigate to='/' replace />} />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
       </Box>
 
       {/* Mobile Bottom Navigation */}

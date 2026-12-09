@@ -8,6 +8,7 @@ import { Box, Typography, Grid, InputAdornment, Rating } from '@mui/material'
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -16,31 +17,72 @@ import { EmptyState } from '@/components/ui/feedback'
 import { elevation } from '@/themes/elevation'
 import { motionOf } from '@/themes/motion'
 
+import { RestaurantImage } from '~/components/RestaurantImage'
 import { restaurants, categories } from '~/data/restaurants'
 import { KE_GREEN, KE_GREEN_DARK, KE_ON_GREEN, KE_STAR } from '~/theme/colors'
 import { formatPrice } from '~/utils/format'
+import {
+  FAST_MAX_MINUTES,
+  LOW_FEE_MAX,
+  TOP_RATED_MIN,
+  hasActiveQuery,
+  queryRestaurants,
+  type QuickFilter,
+  type RestaurantSort,
+} from '~/utils/restaurantFilters'
+
+const SORT_OPTIONS: { value: RestaurantSort; label: string }[] = [
+  { value: 'recommended', label: 'Recommended' },
+  { value: 'rating', label: 'Highest rated' },
+  { value: 'fastest', label: 'Fastest delivery' },
+  { value: 'fee', label: 'Lowest delivery fee' },
+]
+
+// ラベルの数字は判定に使うしきい値から作る。別々に書くと、
+// しきい値だけ変えて表示が嘘になる
+const QUICK_FILTER_OPTIONS: { id: QuickFilter; label: string }[] = [
+  { id: 'topRated', label: `Rated ${TOP_RATED_MIN}+` },
+  { id: 'fast', label: `Under ${FAST_MAX_MINUTES} min` },
+  { id: 'lowFee', label: `Delivery ${formatPrice(LOW_FEE_MAX)} or less` },
+]
+
+const formatCount = (count: number) =>
+  `${count} ${count === 1 ? 'restaurant' : 'restaurants'}`
 
 export const HomePage = () => {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
 
-  const filteredRestaurants = useMemo(() => {
-    let filtered = restaurants
-    if (selectedCategory !== 'all') {
-      filtered = filtered.filter((r) => r.cuisine === selectedCategory)
-    }
-    if (search.trim()) {
-      const q = search.toLowerCase()
-      filtered = filtered.filter(
-        (r) =>
-          r.name.toLowerCase().includes(q) ||
-          r.tags.some((t) => t.toLowerCase().includes(q)) ||
-          r.cuisine.toLowerCase().includes(q)
-      )
-    }
-    return filtered
-  }, [search, selectedCategory])
+  const [sort, setSort] = useState<RestaurantSort>('recommended')
+  const [quickFilters, setQuickFilters] = useState<ReadonlySet<QuickFilter>>(
+    () => new Set()
+  )
+
+  const query = useMemo(
+    () => ({ search, category: selectedCategory, sort, quickFilters }),
+    [search, selectedCategory, sort, quickFilters]
+  )
+  const filteredRestaurants = useMemo(
+    () => queryRestaurants(restaurants, query),
+    [query]
+  )
+  const isFiltering = hasActiveQuery(query)
+
+  const toggleQuickFilter = (filter: QuickFilter) => {
+    setQuickFilters((prev) => {
+      const next = new Set(prev)
+      if (next.has(filter)) next.delete(filter)
+      else next.add(filter)
+      return next
+    })
+  }
+
+  const clearAll = () => {
+    setSearch('')
+    setSelectedCategory('all')
+    setQuickFilters(new Set())
+  }
 
   const featuredRestaurants = restaurants.filter((r) => r.featured)
 
@@ -60,6 +102,7 @@ export const HomePage = () => {
         <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
           <Typography
             variant='h3'
+            component='h1'
             sx={{
               fontWeight: 700,
               color: '#fff',
@@ -114,7 +157,7 @@ export const HomePage = () => {
           sx={{
             display: 'flex',
             gap: 1,
-            mb: 4,
+            mb: 1.5,
             overflowX: 'auto',
             pb: 1,
             '&::-webkit-scrollbar': { height: 4 },
@@ -140,8 +183,48 @@ export const HomePage = () => {
           ))}
         </Box>
 
+        {/* 絞り込みと並び順。
+            カテゴリが「何を食べるか」なのに対し、こちらは「どう選ぶか」。
+            配達料・到着時間・評価は注文を決める主な材料なので、
+            店を開く前に一覧の段階で比べられるようにする */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexWrap: 'wrap',
+            mb: 3,
+          }}>
+          {QUICK_FILTER_OPTIONS.map((option) => {
+            const active = quickFilters.has(option.id)
+            return (
+              <CustomChip
+                key={option.id}
+                label={option.label}
+                onClick={() => toggleQuickFilter(option.id)}
+                aria-pressed={active}
+                variant={active ? 'filled' : 'outlined'}
+                color={active ? 'success' : 'default'}
+                sx={{ fontWeight: active ? 700 : 400, cursor: 'pointer' }}
+              />
+            )
+          })}
+          <Box sx={{ ml: 'auto', minWidth: 190 }}>
+            <CustomSelect
+              label='Sort by'
+              size='small'
+              value={sort}
+              // 並び順は必ず 1 つ選ばれている。解除できると未定義の並び順になる
+              clearable={false}
+              onChange={(e) => setSort(e.target.value as RestaurantSort)}
+              options={SORT_OPTIONS}
+              fullWidth
+            />
+          </Box>
+        </Box>
+
         {/* Featured Restaurants */}
-        {selectedCategory === 'all' && !search && (
+        {!isFiltering && (
           <Box sx={{ mb: 5 }}>
             <Box
               sx={{
@@ -202,14 +285,8 @@ export const HomePage = () => {
                   }}
                   onClick={() => navigate(`/restaurant/${r.id}`)}>
                   <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-                    <Box
-                      sx={{
-                        height: 180,
-                        background: `url(${r.image}) center/cover`,
-                        transition: motionOf(['transform'], 'macro', 'enter'),
-                        '&:hover': { transform: 'scale(1.05)' },
-                      }}
-                    />
+                    {/* 注目店舗は最初の表示に入るので、遅延させず先に読む */}
+                    <RestaurantImage src={r.image} height={180} eager />
                     <Box
                       sx={{
                         position: 'absolute',
@@ -315,13 +392,36 @@ export const HomePage = () => {
 
         {/* All Restaurants */}
         <Box sx={{ mb: 4 }}>
-          <Typography
-            variant='h6'
-            sx={{ fontWeight: 700, mb: 3, letterSpacing: '-0.01em' }}>
-            {selectedCategory === 'all'
-              ? 'All Restaurants'
-              : `${categories.find((c) => c.id === selectedCategory)?.label} Restaurants`}
-          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: 1.5,
+              flexWrap: 'wrap',
+              mb: 3,
+            }}>
+            <Typography
+              variant='h6'
+              component='h2'
+              sx={{ fontWeight: 700, letterSpacing: '-0.01em' }}>
+              {selectedCategory === 'all'
+                ? 'All Restaurants'
+                : `${categories.find((c) => c.id === selectedCategory)?.label} Restaurants`}
+            </Typography>
+            {/* 件数は絞り込みの結果そのもの。読み上げにも変化を伝える */}
+            <Typography
+              variant='body2'
+              color='text.secondary'
+              role='status'
+              aria-live='polite'>
+              {formatCount(filteredRestaurants.length)}
+            </Typography>
+            {isFiltering && (
+              <Button variant='link' size='sm' onClick={clearAll}>
+                Clear all
+              </Button>
+            )}
+          </Box>
 
           <Grid container spacing={3}>
             {filteredRestaurants.map((r) => (
@@ -353,13 +453,7 @@ export const HomePage = () => {
                   }}
                   onClick={() => navigate(`/restaurant/${r.id}`)}>
                   <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-                    <Box
-                      sx={{
-                        height: 200,
-                        background: `url(${r.image}) center/cover`,
-                        transition: motionOf(['transform'], 'macro', 'enter'),
-                      }}
-                    />
+                    <RestaurantImage src={r.image} height={200} />
                     <Box
                       sx={{
                         position: 'absolute',
@@ -435,8 +529,11 @@ export const HomePage = () => {
                         sx={{ fontSize: 16 }}
                         aria-hidden='true'
                       />
+                      {/* 配達料と最低注文額は、店を開く前に見せる。
+                          会計で初めて知る費用が、注文をやめる最大の理由になる */}
                       <Typography variant='body2'>
-                        {formatPrice(r.deliveryFee)}
+                        {formatPrice(r.deliveryFee)} delivery · Min.{' '}
+                        {formatPrice(r.minOrder)}
                       </Typography>
                     </Box>
                     <Box
@@ -466,12 +563,7 @@ export const HomePage = () => {
                   title='No restaurants found'
                   description='Try a different search or category'
                   action={
-                    <Button
-                      variant='outline'
-                      onClick={() => {
-                        setSearch('')
-                        setSelectedCategory('all')
-                      }}>
+                    <Button variant='outline' onClick={clearAll}>
                       <ArrowForwardIcon
                         sx={{ fontSize: 18, mr: 0.5 }}
                         aria-hidden='true'

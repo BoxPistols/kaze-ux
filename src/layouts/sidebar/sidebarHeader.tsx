@@ -75,7 +75,8 @@ export const SidebarHeader = ({
             <Logo size={24} />
             <Typography
               variant='body1'
-              component='h1'
+              // h1 は各ページの見出しのもの。ここで h1 にすると 1 ページに 2 つになる
+              component='span'
               sx={{
                 color: titleColor,
                 fontWeight: 'bold',

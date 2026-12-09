@@ -78,6 +78,7 @@ export const OrderTrackingPage = () => {
         <Box>
           <Typography
             variant='h4'
+            component='h1'
             sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
             Order #{order.id.toUpperCase()}
           </Typography>
