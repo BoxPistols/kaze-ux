@@ -3,7 +3,7 @@
   "apps": [
     {
       "app": "saas-dashboard",
-      "dsUse": 204,
+      "dsUse": 151,
       "bypass": 0,
       "rate": 100
     },
@@ -27,10 +27,10 @@
     }
   ],
   "totals": {
-    "dsUse": 359,
+    "dsUse": 306,
     "bypass": 0,
     "rate": 100
   },
-  "dsOnly": 62,
+  "dsOnly": 78,
   "violations": []
 }
