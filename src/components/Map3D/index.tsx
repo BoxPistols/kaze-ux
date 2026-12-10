@@ -155,6 +155,12 @@ export const Map3D = ({
     })
   }, [latitude, longitude, zoom, pitch, bearing])
 
+  // 視点が動いている途中で「動きを減らす」が有効になったら、その場で止める
+  // （MapLibre は移動の開始時にしか設定を見ないため、進行中の移動は続いてしまう）
+  useEffect(() => {
+    if (reducedMotion) mapInstance.current?.stop()
+  }, [reducedMotion])
+
   return (
     <div style={{ position: 'relative' }}>
       <div ref={mapContainer} className='absolute inset-0' />

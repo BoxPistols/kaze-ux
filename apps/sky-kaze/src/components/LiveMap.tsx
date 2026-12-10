@@ -138,6 +138,12 @@ export const LiveMap = () => {
     // 地図を作り直したあと（別の画面から戻ったとき）も、選択中の車両へ寄り直す
   }, [selectedDriverId, mapEpoch])
 
+  // 視点が動いている途中で「動きを減らす」が有効になったら、その場で止める
+  // （MapLibre は移動の開始時にしか設定を見ないため、進行中の移動は続いてしまう）
+  useEffect(() => {
+    if (reducedMotion) mapRef.current?.stop()
+  }, [reducedMotion])
+
   // 立体表示の切替: 角度と向きをなめらかに変える
   useEffect(() => {
     const map = mapRef.current
