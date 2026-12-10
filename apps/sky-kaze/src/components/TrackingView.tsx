@@ -36,7 +36,6 @@ import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
-  RECEIVER_CHECK_DIGITS,
   RECEIVER_CHECK_MAX_ATTEMPTS,
   hasReceiverPhone,
   isReceiverVerified,
@@ -410,7 +409,9 @@ const ReceiverCheck = ({
       onVerified()
       return
     }
-    setAttempts((n) => Math.max(n + 1, recordReceiverMismatch(shipment.id)))
+    // 保存は副作用なので、state の更新関数の外で 1 回だけ行う
+    const recorded = recordReceiverMismatch(shipment.id)
+    setAttempts((n) => Math.max(n + 1, recorded))
     setMismatch(true)
   }
 
@@ -458,10 +459,10 @@ const ReceiverCheck = ({
               }}
               error={mismatch}
               helperText={mismatch ? RECEIVER_CHECK_MISMATCH : undefined}
+              // 文字数では縛らない（「78-90」のような区切り入りも受け付け、数字 4 桁かは照合側で見る）
               inputProps={{
                 inputMode: 'numeric',
                 autoComplete: 'off',
-                maxLength: RECEIVER_CHECK_DIGITS,
               }}
               sx={{ flex: 1, minWidth: 0, maxWidth: 240 }}
             />
