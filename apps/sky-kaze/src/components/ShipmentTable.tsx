@@ -23,6 +23,7 @@ import {
   formatDay,
   localDay,
   hubCity,
+  routeStage,
   shipmentStage,
   sortByUrgency,
   unassignedShipments,
@@ -241,7 +242,7 @@ export const ShipmentTable = () => {
                       <RouteLine
                         origin={hubCity(s.originHub)}
                         destination={hubCity(s.destinationHub)}
-                        stage={shipmentStage(s)}
+                        stage={routeStage(s)}
                       />
                       <Box
                         component='span'

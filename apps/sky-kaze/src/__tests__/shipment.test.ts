@@ -20,6 +20,7 @@ import {
   onTimeRate,
   routeLabel,
   shipmentMilestones,
+  routeStage,
   shipmentStage,
   sortByUrgency,
   unassignedShipments,
@@ -490,5 +491,18 @@ describe('deliveryRecord', () => {
         make({ deliveredAt: '2027-01-02', estimatedDelivery: '2026-12-30' })
       )
     ).toEqual({ deliveredDay: '2027-01-02', daysLate: 3 })
+  })
+})
+
+describe('routeStage', () => {
+  it('返送・取消は、配達完了と分けて返す', () => {
+    expect(routeStage({ status: 'returned' })).toBe('returned')
+    expect(routeStage({ status: 'cancelled' })).toBe('cancelled')
+  })
+
+  it('それ以外は段階と同じ', () => {
+    expect(routeStage({ status: 'delivered' })).toBe('closed')
+    expect(routeStage({ status: 'in_transit' })).toBe('moving')
+    expect(routeStage({ status: 'awaiting_pickup' })).toBe('pending')
   })
 })

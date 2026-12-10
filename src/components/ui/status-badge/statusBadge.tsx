@@ -1,6 +1,8 @@
 // src/components/ui/status-badge/statusBadge.tsx
 import { Box, type SxProps, type Theme } from '@mui/material'
 
+import { ICON_SIZE } from '../icon'
+
 /** 状態の意味。色そのものではなく意味で指定する */
 export type StatusTone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
 
@@ -66,8 +68,8 @@ export const StatusBadge = ({
         fontWeight: 700,
         lineHeight: 1.5,
         whiteSpace: 'nowrap',
-        // アイコンは文字と同じ色・文字より一回り大きい寸法に揃える
-        '& .MuiSvgIcon-root': { fontSize: 14, flexShrink: 0 },
+        // アイコンは文字と同じ色。寸法は「文字と並べる」役割の 16px
+        '& .MuiSvgIcon-root': { fontSize: ICON_SIZE.inline, flexShrink: 0 },
       },
       ...(Array.isArray(sx) ? sx : [sx]),
     ]}>

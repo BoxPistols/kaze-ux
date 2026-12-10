@@ -5,25 +5,38 @@
  * 行ごとに行き先と到着までの残りを出す
  */
 import CloseIcon from '@mui/icons-material/Close'
+import LocalShippingIcon from '@mui/icons-material/LocalShipping'
+import PhoneIcon from '@mui/icons-material/Phone'
+import ScaleIcon from '@mui/icons-material/Scale'
+import ScheduleIcon from '@mui/icons-material/Schedule'
+import SpeedIcon from '@mui/icons-material/Speed'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useMemo } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { motionOf } from '@/themes/motion'
 
 import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
+import { VehicleTile } from './VehicleTile'
 
-import { DRIVERS, findHub } from '~/data/logistics'
+import { DRIVERS, SHIPMENTS, findHub } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import {
   useSimulation,
   DRIVER_STATUS_COLOR,
   INCIDENT_LABELS,
 } from '~/data/simulation'
-import { formatEta, loadRate, sortForDispatch } from '~/utils/dispatch'
+import {
+  drivingHoursLevel,
+  formatEta,
+  loadRate,
+  sortForDispatch,
+} from '~/utils/dispatch'
 import { floatingPanelSx, floatingPanelEmphasizedSx } from '~/utils/panelStyles'
+import { driverLoad } from '~/utils/shipment'
 import { DRIVER_STATUS_META } from '~/utils/statusMeta'
 
 /** DRIVERS 配列をIDで引ける Map に変換（O(1)ルックアップ） */
@@ -42,22 +55,33 @@ const BUTTON_RESET_SX = {
 /** 詳細パネルの「ラベル: 値」1 行 */
 const DetailRow = ({
   label,
+  icon,
   children,
 }: {
   label: string
+  icon: React.ReactNode
   children: React.ReactNode
 }) => (
   <Box
     sx={{
       display: 'flex',
       justifyContent: 'space-between',
-      alignItems: 'baseline',
+      alignItems: 'center',
       gap: 3,
       py: 1.5,
     }}>
     <Typography
       component='dt'
-      sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0 }}>
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.5,
+        fontSize: 13,
+        color: 'text.secondary',
+        flexShrink: 0,
+        '& svg': { fontSize: ICON_SIZE.inline },
+      }}>
+      {icon}
       {label}
     </Typography>
     <Typography
@@ -72,6 +96,76 @@ const DetailRow = ({
     </Typography>
   </Box>
 )
+
+/** 割合を面で見せる細い帯。数字は隣に必ず添える */
+const Meter = ({
+  value,
+  label,
+  tone = 'neutral',
+  marker = false,
+}: {
+  value: number
+  label: string
+  tone?: 'neutral' | 'warning' | 'error'
+  /** 帯の先端に車両を置く（区間のどこを走っているか） */
+  marker?: boolean
+}) => {
+  const clamped = Math.min(100, Math.max(0, value))
+  return (
+    <Box
+      role='progressbar'
+      aria-label={label}
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      sx={{ position: 'relative', py: marker ? 1.5 : 0 }}>
+      <Box
+        sx={{
+          height: marker ? 6 : 4,
+          borderRadius: 3,
+          bgcolor: 'action.hover',
+          overflow: 'hidden',
+        }}>
+        <Box
+          sx={{
+            height: '100%',
+            width: `${clamped}%`,
+            borderRadius: 3,
+            bgcolor:
+              tone === 'error'
+                ? 'error.main'
+                : tone === 'warning'
+                  ? 'warning.main'
+                  : 'text.secondary',
+            transition: motionOf(['width'], 'scene', 'enter'),
+          }}
+        />
+      </Box>
+      {marker && (
+        <Box
+          aria-hidden='true'
+          sx={{
+            position: 'absolute',
+            top: '50%',
+            left: `${clamped}%`,
+            transform: 'translate(-50%, -50%)',
+            width: 20,
+            height: 20,
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: 'background.paper',
+            color: 'text.primary',
+            boxShadow: 1,
+            transition: motionOf(['left'], 'scene', 'enter'),
+          }}>
+          <LocalShippingIcon sx={{ fontSize: 14 }} />
+        </Box>
+      )}
+    </Box>
+  )
+}
 
 export const DriverPanel = () => {
   const openShipment = useShipments((s) => s.open)
@@ -190,6 +284,11 @@ export const DriverPanel = () => {
                       outlineOffset: -2,
                     },
                   }}>
+                  {/* 縁の色は地図のマーカーと同じ。行と車両を目で対応づける */}
+                  <VehicleTile
+                    vehicle={d?.vehicle ?? ''}
+                    accent={DRIVER_STATUS_COLOR[dp.status]}
+                  />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>
                       {d?.name ?? dp.driverId}
@@ -200,6 +299,14 @@ export const DriverPanel = () => {
                       {d?.vehicle}
                       {dest && ` → ${dest.city}`}
                     </Typography>
+                    {dp.status === 'moving' && (
+                      <Box sx={{ mt: 1.5 }}>
+                        <Meter
+                          value={Math.round(dp.routeProgress * 100)}
+                          label='区間の進捗'
+                        />
+                      </Box>
+                    )}
                   </Box>
                   <Box
                     sx={{
@@ -209,11 +316,7 @@ export const DriverPanel = () => {
                       gap: 1,
                       flexShrink: 0,
                     }}>
-                    <StatusBadge
-                      {...DRIVER_STATUS_META[dp.status]}
-                      // 点は地図のマーカーと同じ色。行と車両を目で対応づける
-                      dotColor={DRIVER_STATUS_COLOR[dp.status]}
-                    />
+                    <StatusBadge {...DRIVER_STATUS_META[dp.status]} />
                     {needsAttention ? (
                       <Typography
                         sx={{
@@ -253,6 +356,13 @@ export const DriverPanel = () => {
   )
   const progress = Math.round(selected.routeProgress * 100)
   const eta = formatEta(selected.eta)
+  const hoursLevel = drivingHoursLevel(driver.totalDrivingHours)
+  // 出荷準備の画面と同じ算出。届け終えた分は減る
+  const load = driverLoad(driver, shipments, SHIPMENTS)
+  const rate = loadRate({
+    currentLoadWeight: load,
+    maxLoadWeight: driver.maxLoadWeight,
+  })
 
   return (
     <Box
@@ -299,13 +409,20 @@ export const DriverPanel = () => {
           borderBottom: 1,
           borderColor: 'divider',
         }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography component='h2' sx={{ fontWeight: 700, fontSize: 15 }}>
-            {driver.name}
-          </Typography>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            {driver.vehicle}・{driver.licensePlate}
-          </Typography>
+        <Box
+          sx={{ display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+          <VehicleTile
+            vehicle={driver.vehicle}
+            accent={DRIVER_STATUS_COLOR[selected.status]}
+          />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography component='h2' sx={{ fontWeight: 700, fontSize: 15 }}>
+              {driver.name}
+            </Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              {driver.vehicle}・{driver.licensePlate}
+            </Typography>
+          </Box>
         </Box>
         <IconButton
           onClick={() => selectDriver(null)}
@@ -324,10 +441,7 @@ export const DriverPanel = () => {
             gap: 2,
             mb: 2,
           }}>
-          <StatusBadge
-            {...DRIVER_STATUS_META[selected.status]}
-            dotColor={DRIVER_STATUS_COLOR[selected.status]}
-          />
+          <StatusBadge {...DRIVER_STATUS_META[selected.status]} />
           {eta && selected.status === 'moving' && (
             <Typography
               sx={{
@@ -395,28 +509,7 @@ export const DriverPanel = () => {
                 {progress}%
               </Typography>
             </Box>
-            <Box
-              role='progressbar'
-              aria-label='区間の進捗'
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              sx={{
-                height: 6,
-                borderRadius: 3,
-                bgcolor: 'action.hover',
-                overflow: 'hidden',
-              }}>
-              <Box
-                sx={{
-                  height: '100%',
-                  width: `${progress}%`,
-                  borderRadius: 3,
-                  bgcolor: 'text.secondary',
-                  transition: motionOf(['width'], 'scene', 'enter'),
-                }}
-              />
-            </Box>
+            <Meter value={progress} label='区間の進捗' marker />
           </Box>
         )}
 
@@ -426,15 +519,35 @@ export const DriverPanel = () => {
             m: 0,
             '& > div + div': { borderTop: 1, borderColor: 'divider' },
           }}>
-          <DetailRow label='速度'>{Math.round(selected.speed)} km/h</DetailRow>
-          <DetailRow label='積載'>
-            {driver.currentLoadWeight.toLocaleString()} /{' '}
-            {driver.maxLoadWeight.toLocaleString()} kg（{loadRate(driver)}%）
+          <DetailRow label='速度' icon={<SpeedIcon />}>
+            {Math.round(selected.speed)} km/h
           </DetailRow>
-          <DetailRow label='本日の運転'>
+          <DetailRow label='積載' icon={<ScaleIcon />}>
+            {load.toLocaleString()} / {driver.maxLoadWeight.toLocaleString()}{' '}
+            kg（{rate}%）
+            <Box sx={{ mt: 1, width: 140, ml: 'auto' }}>
+              <Meter
+                value={rate}
+                label='積載率'
+                tone={rate > 100 ? 'error' : 'neutral'}
+              />
+            </Box>
+          </DetailRow>
+          <DetailRow label='本日の運転' icon={<ScheduleIcon />}>
             {driver.totalDrivingHours.toFixed(1)} 時間
+            {hoursLevel !== 'ok' && (
+              <Box component='span' sx={{ ml: 2 }}>
+                <StatusBadge
+                  plain
+                  label={hoursLevel === 'over' ? '上限超過' : '上限間近'}
+                  tone={hoursLevel === 'over' ? 'error' : 'warning'}
+                />
+              </Box>
+            )}
           </DetailRow>
-          <DetailRow label='連絡先'>{driver.phone}</DetailRow>
+          <DetailRow label='連絡先' icon={<PhoneIcon />}>
+            {driver.phone}
+          </DetailRow>
         </Box>
 
         {/* 積荷 */}

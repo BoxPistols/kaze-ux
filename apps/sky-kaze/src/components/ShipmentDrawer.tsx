@@ -39,7 +39,7 @@ import {
   isReassignable,
   localDay,
   shipmentMilestones,
-  shipmentStage,
+  routeStage,
   type DeliveryRisk,
   type ShipmentMilestone,
 } from '~/utils/shipment'
@@ -437,7 +437,7 @@ export const ShipmentDrawer = () => {
                 <RouteLine
                   origin={hubCity(shipment.originHub)}
                   destination={hubCity(shipment.destinationHub)}
-                  stage={shipmentStage(shipment)}
+                  stage={routeStage(shipment)}
                   trackWidth={96}
                 />
                 <Box component='span' sx={{ ml: 2 }}>

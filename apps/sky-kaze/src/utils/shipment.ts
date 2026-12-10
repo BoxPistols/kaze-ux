@@ -51,6 +51,17 @@ export const shipmentStage = (s: Pick<Shipment, 'status'>): ShipmentStage => {
     : 'moving'
 }
 
+/**
+ * 経路図に出す状況。段階に加えて、届かずに終わった荷物を分ける。
+ * 返送・取消は「完了」だが、着地には届いていない
+ */
+export type RouteStage = ShipmentStage | 'returned' | 'cancelled'
+
+export const routeStage = (s: Pick<Shipment, 'status'>): RouteStage =>
+  s.status === 'returned' || s.status === 'cancelled'
+    ? s.status
+    : shipmentStage(s)
+
 // ── 納期 ──────────────────────────────────────────
 
 export type DeliveryRisk = 'late' | 'due_today' | 'on_track' | 'done'

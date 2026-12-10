@@ -7,7 +7,13 @@ import { ICON_SIZE } from '@/components/ui/icon'
 
 import { vehicleIcon } from '~/utils/iconMeta'
 
-export const VehicleTile = ({ vehicle }: { vehicle: string }) => {
+interface VehicleTileProps {
+  vehicle: string
+  /** 地図のマーカーと同じ色の縁。一覧の行と地図上の車両を目で結ぶ */
+  accent?: string
+}
+
+export const VehicleTile = ({ vehicle, accent }: VehicleTileProps) => {
   const Icon = vehicleIcon(vehicle)
   return (
     <Box
@@ -23,6 +29,7 @@ export const VehicleTile = ({ vehicle }: { vehicle: string }) => {
         justifyContent: 'center',
         bgcolor: 'action.hover',
         color: 'text.secondary',
+        boxShadow: accent ? `inset 0 0 0 2px ${accent}` : undefined,
       }}>
       <Icon sx={{ fontSize: ICON_SIZE.control }} />
     </Box>

@@ -4,25 +4,33 @@
  * 「東京 → 大阪」と状態の文字を読み合わせなくても、箱が発地にあるか、
  * 車が途中にいるか、着地に届いたかで見分けられる
  */
+import BlockIcon from '@mui/icons-material/Block'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import Inventory2Icon from '@mui/icons-material/Inventory2'
 import LocalShippingIcon from '@mui/icons-material/LocalShipping'
+import UndoIcon from '@mui/icons-material/Undo'
 import { Box } from '@mui/material'
 
 import { ICON_SIZE } from '@/components/ui/icon'
 
-import type { ShipmentStage } from '~/utils/shipment'
+import type { RouteStage } from '~/utils/shipment'
 
 const STAGE = {
   pending: { at: 0, Icon: Inventory2Icon, label: '出荷待ち' },
   moving: { at: 50, Icon: LocalShippingIcon, label: '輸送中' },
-  closed: { at: 100, Icon: CheckCircleIcon, label: '完了' },
-} as const
+  closed: { at: 100, Icon: CheckCircleIcon, label: '配達完了' },
+  // 届かずに終わった荷物は発地側に置く。着地にチェックを出すと届いたように見える
+  returned: { at: 0, Icon: UndoIcon, label: '返送' },
+  cancelled: { at: 0, Icon: BlockIcon, label: '取消' },
+} as const satisfies Record<
+  RouteStage,
+  { at: number; Icon: typeof CheckCircleIcon; label: string }
+>
 
 export interface RouteLineProps {
   origin: string
   destination: string
-  stage: ShipmentStage
+  stage: RouteStage
   /** 線の長さ（px）。表のセルでは短く、詳細では長く取る */
   trackWidth?: number
 }
@@ -72,7 +80,12 @@ export const RouteLine = ({
           sx={{
             fontSize: ICON_SIZE.inline,
             flexShrink: 0,
-            color: stage === 'closed' ? 'success.textContrast' : 'text.primary',
+            color:
+              stage === 'closed'
+                ? 'success.textContrast'
+                : at === 0 && stage !== 'pending'
+                  ? 'text.secondary'
+                  : 'text.primary',
           }}
         />
         <Box
