@@ -25,6 +25,9 @@ import { startShipmentSync } from '~/data/shipmentSync'
 import { useSimulation, type LogEvent } from '~/data/simulation'
 import { parseTrackingHash } from '~/utils/tracking'
 
+/** トーストを出す位置。ヘッダーの高さ + 余白 */
+const TOAST_OFFSET = { top: 64 }
+
 const SimulationRunner = () => {
   const tick = useSimulation((s) => s.tick)
   const isPlaying = useSimulation((s) => s.isPlaying)
@@ -110,7 +113,13 @@ const App = () => {
     <ThemeProvider theme={skyTheme}>
       <CssBaseline />
       {/* 右上はドライバー一覧と重なるので、中央上に出す */}
-      <CustomToaster position='top-center' duration={3000} />
+      {/* ヘッダー（56px）の下に出す。上端に出すと、表示中はタブを覆って
+          画面を切り替えられない */}
+      <CustomToaster
+        position='top-center'
+        duration={3000}
+        offset={TOAST_OFFSET}
+      />
       <Box
         sx={{
           display: 'flex',

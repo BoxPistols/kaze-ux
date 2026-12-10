@@ -23,7 +23,19 @@ export interface CustomToasterProps {
    * （暗い画面に明るいトーストだけが浮かないように）
    */
   theme?: 'light' | 'dark' | 'system'
+  /**
+   * 画面の端からの距離（px）。固定のヘッダーや下部バーがある画面で、
+   * トーストがそれらを覆わないようにずらす。
+   * 覆ったままだと、表示中はその下のボタンが押せない
+   */
+  offset?: ToastOffset
+  /** 狭い画面（600px 以下）での距離。省略時は offset と同じ */
+  mobileOffset?: ToastOffset
 }
+
+/** 端ごとの距離。数値だけなら 4 辺とも同じ */
+export type ToastOffset =
+  number | { top?: number; right?: number; bottom?: number; left?: number }
 
 /**
  * トーストコンポーネント。
@@ -53,6 +65,8 @@ export const CustomToaster = ({
   position = 'bottom-right',
   duration = 4000,
   theme,
+  offset,
+  mobileOffset,
 }: CustomToasterProps) => {
   const [isMounted, setIsMounted] = useState(false)
   const mode = useTheme().palette.mode
@@ -74,6 +88,9 @@ export const CustomToaster = ({
       position={position}
       duration={duration}
       theme={theme ?? mode}
+      offset={offset}
+      // 狭い画面は別の既定値（16px）に切り替わる。指定が無ければ offset をそのまま使う
+      mobileOffset={mobileOffset ?? offset}
     />
   )
 }
