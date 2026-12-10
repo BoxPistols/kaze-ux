@@ -3,6 +3,9 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import EditNoteIcon from '@mui/icons-material/EditNote'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import HandshakeIcon from '@mui/icons-material/Handshake'
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
+import LinkIcon from '@mui/icons-material/Link'
+import LinkOffIcon from '@mui/icons-material/LinkOff'
 import PauseCircleIcon from '@mui/icons-material/PauseCircle'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import PersonOffIcon from '@mui/icons-material/PersonOff'
@@ -11,6 +14,7 @@ import PlayCircleIcon from '@mui/icons-material/PlayCircle'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import RateReviewIcon from '@mui/icons-material/RateReview'
 import ScheduleIcon from '@mui/icons-material/Schedule'
+import SyncProblemIcon from '@mui/icons-material/SyncProblem'
 import TrendingUpIcon from '@mui/icons-material/TrendingUp'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import { createElement, type ReactElement } from 'react'
@@ -19,6 +23,7 @@ import type { StatusTone } from '@/components/ui/status-badge'
 
 import type { SvgIconComponent } from '@mui/icons-material'
 import type { ContactStatus } from '~/data/contacts'
+import type { IntegrationStatus } from '~/data/integrations'
 import type { InvoiceStatus } from '~/data/invoices'
 import type { ProjectPriority, ProjectStatus, Task } from '~/data/projects'
 import type { ProjectHealth } from '~/utils/projectHealth'
@@ -117,4 +122,20 @@ export const TASK_STATUS_META: Record<Task['status'], StatusMeta> = {
   },
   review: { label: 'In review', tone: 'warning', icon: icon(RateReviewIcon) },
   done: { label: 'Done', tone: 'success', icon: icon(CheckCircleIcon) },
+}
+
+/** 外部サービスとの連携。鎖 = つながっている / 切れた鎖 = 未接続 */
+export const INTEGRATION_STATUS_META: Record<IntegrationStatus, StatusMeta> = {
+  connected: { label: 'Connected', tone: 'success', icon: icon(LinkIcon) },
+  disconnected: {
+    label: 'Not connected',
+    tone: 'neutral',
+    icon: icon(LinkOffIcon),
+  },
+  error: { label: 'Sync failed', tone: 'error', icon: icon(SyncProblemIcon) },
+  pending: {
+    label: 'Pending',
+    tone: 'warning',
+    icon: icon(HourglassEmptyIcon),
+  },
 }

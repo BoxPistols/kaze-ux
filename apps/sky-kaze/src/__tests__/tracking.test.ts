@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest'
+
+import { SHIPMENTS, type Shipment } from '~/data/logistics'
+import {
+  consigneeMilestones,
+  findByTrackingNo,
+  parseTrackingHash,
+  trackingHash,
+  trackingHeadline,
+  trackingProgress,
+} from '~/utils/tracking'
+
+const base = SHIPMENTS[0]
+const make = (over: Partial<Shipment>): Shipment => ({ ...base, ...over })
+const TODAY = '2026-12-10'
+
+describe('追跡ページの場所', () => {
+  it('番号を hash にして、また読み戻せる', () => {
+    const hash = trackingHash('KL-20260318-0001')
+    expect(hash).toBe('#/track/KL-20260318-0001')
+    expect(parseTrackingHash(hash)).toBe('KL-20260318-0001')
+  })
+
+  it('番号なしは検索だけの入口になる', () => {
+    expect(trackingHash()).toBe('#/track')
+    expect(parseTrackingHash('#/track')).toBe('')
+    expect(parseTrackingHash('#/track/')).toBe('')
+  })
+
+  it('追跡ページ以外の hash は null', () => {
+    expect(parseTrackingHash('')).toBeNull()
+    expect(parseTrackingHash('#/other')).toBeNull()
+    expect(parseTrackingHash('#/tracking')).toBeNull()
+  })
+
+  it('壊れた % 表記でも落ちずに入口を開く', () => {
+    expect(parseTrackingHash('#/track/%E0%A4%A')).toBe('')
+  })
+})
+
+describe('追跡番号で探す', () => {
+  it('伝票どおりの番号で見つける', () => {
+    expect(findByTrackingNo(SHIPMENTS, base.trackingNo)?.id).toBe(base.id)
+  })
+
+  it('空白・ハイフンなし・小文字・全角でも見つける', () => {
+    const plain = base.trackingNo.replace(/-/g, '')
+    expect(findByTrackingNo(SHIPMENTS, ` ${plain.toLowerCase()} `)?.id).toBe(
+      base.id
+    )
+    const fullWidth = base.trackingNo.replace(/[A-Z0-9]/g, (c) =>
+      String.fromCharCode(c.charCodeAt(0) + 0xfee0)
+    )
+    expect(findByTrackingNo(SHIPMENTS, fullWidth)?.id).toBe(base.id)
+  })
+
+  it('空の入力や無い番号は見つからない', () => {
+    expect(findByTrackingNo(SHIPMENTS, '')).toBeUndefined()
+    expect(findByTrackingNo(SHIPMENTS, '  -  ')).toBeUndefined()
+    expect(findByTrackingNo(SHIPMENTS, 'KL-00000000-9999')).toBeUndefined()
+  })
+})
+
+describe('道のり上の位置', () => {
+  it('進むほど届け先に近づく', () => {
+    const order: Shipment['status'][] = [
+      'awaiting_pickup',
+      'picked_up',
+      'sorting',
+      'in_transit',
+      'at_hub',
+      'out_for_delivery',
+      'delivered',
+    ]
+    const values = order.map((status) => trackingProgress({ status }))
+    expect(values[0]).toBe(0)
+    expect(values[values.length - 1]).toBe(1)
+    expect([...values].sort((a, b) => a - b)).toEqual(values)
+    expect(new Set(values).size).toBe(values.length)
+  })
+
+  it('届かずに終わった荷物は発地側に置く', () => {
+    expect(trackingProgress({ status: 'returned' })).toBe(0)
+    expect(trackingProgress({ status: 'cancelled' })).toBe(0)
+  })
+})
+
+describe('見出し', () => {
+  it('今日が納期なら「本日」と答える', () => {
+    const h = trackingHeadline(
+      make({ status: 'in_transit', estimatedDelivery: TODAY }),
+      TODAY
+    )
+    expect(h.title).toBe('本日お届けの予定です')
+    expect(h.tone).toBe('info')
+  })
+
+  it('配達に出ていれば言い切る', () => {
+    const h = trackingHeadline(
+      make({ status: 'out_for_delivery', estimatedDelivery: TODAY }),
+      TODAY
+    )
+    expect(h.title).toBe('本日お届けします')
+    expect(h.detail).toBe('お届け先へ向かっています')
+  })
+
+  it('先の納期は日付で答える', () => {
+    const h = trackingHeadline(
+      make({ status: 'picked_up', estimatedDelivery: '2026-12-12' }),
+      TODAY
+    )
+    expect(h.title).toBe('12/12 にお届けの予定です')
+  })
+
+  it('遅れは隠さず、理由があれば添える', () => {
+    const late = make({
+      status: 'in_transit',
+      estimatedDelivery: '2026-12-08',
+      delayReason: undefined,
+    })
+    expect(trackingHeadline(late, TODAY).title).toBe('お届けが遅れています')
+    expect(trackingHeadline(late, TODAY).tone).toBe('warning')
+    expect(
+      trackingHeadline({ ...late, delayReason: 'weather' }, TODAY).detail
+    ).toContain('天候のため遅れています')
+  })
+
+  it('届いた荷物は配達の日時を出す', () => {
+    const h = trackingHeadline(
+      make({ status: 'delivered', deliveredAt: '2026-12-09T05:30:00.000Z' }),
+      TODAY
+    )
+    expect(h.title).toBe('お届けしました')
+    expect(h.tone).toBe('success')
+    expect(h.detail).toMatch(/に配達$/)
+  })
+
+  it('返送と取消は届いたように見せない', () => {
+    expect(trackingHeadline(make({ status: 'returned' }), TODAY).tone).toBe(
+      'neutral'
+    )
+    expect(trackingHeadline(make({ status: 'cancelled' }), TODAY).title).toBe(
+      'このお荷物は取り消されました'
+    )
+  })
+})
+
+describe('節目', () => {
+  it('済んだことは過去形、いまは進行形、これからは名詞で書く', () => {
+    const steps = consigneeMilestones(make({ status: 'in_transit' }))
+    expect(steps.map((s) => s.label)).toEqual([
+      'ご依頼を受け付けました',
+      'お荷物をお預かりしました',
+      '輸送しています',
+      '配達',
+      'お届け',
+    ])
+    expect(steps[2].state).toBe('current')
+  })
+
+  it('まだ預かっていない荷物に「お預かりしました」と出さない', () => {
+    const steps = consigneeMilestones(make({ status: 'awaiting_pickup' }))
+    expect(steps[1].label).toBe('お預かりの準備をしています')
+    expect(steps.map((s) => s.label)).not.toContain('お荷物をお預かりしました')
+  })
+
+  it('届いた荷物はすべて過去形で終わる', () => {
+    const steps = consigneeMilestones(make({ status: 'delivered' }))
+    expect(steps.map((s) => s.label)).toEqual([
+      'ご依頼を受け付けました',
+      'お荷物をお預かりしました',
+      '輸送しました',
+      '配達に出ました',
+      'お届けしました',
+    ])
+  })
+
+  it('取消は、預かっていなければ受付と終わり方だけを出す', () => {
+    const steps = consigneeMilestones(
+      make({ status: 'cancelled', actualPickup: null })
+    )
+    expect(steps.map((s) => s.label)).toEqual([
+      'ご依頼を受け付けました',
+      '取り消されました',
+    ])
+  })
+
+  it('返送は、預かった実績があればそれも出す', () => {
+    const steps = consigneeMilestones(
+      make({ status: 'returned', actualPickup: '2026-12-08T00:15:00.000Z' })
+    )
+    expect(steps.map((s) => s.label)).toEqual([
+      'ご依頼を受け付けました',
+      'お荷物をお預かりしました',
+      '発送元へお返ししました',
+    ])
+  })
+
+  it('届かずに終わった荷物に、お届けの予定日を出さない', () => {
+    const last = consigneeMilestones(
+      make({ status: 'returned', estimatedDelivery: '2026-12-11' })
+    ).at(-1)
+    expect(last?.at).toBeNull()
+    expect(last?.planned).toBe(false)
+  })
+})

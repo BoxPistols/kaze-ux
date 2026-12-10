@@ -20,19 +20,12 @@ import { ActionMenu } from '@/components/ui/menu'
 import { PageHeader } from '@/components/ui/text'
 import { toast } from '@/components/ui/toast'
 
-import type { StatusMeta } from '~/components/statusMeta'
 import type { Integration, IntegrationStatus } from '~/data/integrations'
 
 import { StatusBadge } from '~/components/StatusBadge'
+import { INTEGRATION_STATUS_META } from '~/components/statusMeta'
 import { integrations as initialIntegrations } from '~/data/integrations'
 import { formatRelativeTime } from '~/utils/format'
-
-const INTEGRATION_STATUS_META: Record<IntegrationStatus, StatusMeta> = {
-  connected: { label: 'Connected', tone: 'success' },
-  disconnected: { label: 'Not connected', tone: 'neutral' },
-  error: { label: 'Sync failed', tone: 'error' },
-  pending: { label: 'Pending', tone: 'warning' },
-}
 
 const iconMap: Record<string, ReactNode> = {
   slack: <ChatIcon sx={{ fontSize: 22 }} aria-hidden='true' />,
