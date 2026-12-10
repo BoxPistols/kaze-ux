@@ -155,7 +155,9 @@ const RouteDemo = () => {
         {/* 対象: 影を落として、線より手前に置く */}
         <g
           transform={`translate(${point.x}, ${point.y})`}
-          style={{ filter: `drop-shadow(0 3px 4px ${alpha('#000', 0.3)})` }}>
+          style={{
+            filter: `drop-shadow(0 3px 4px ${alpha(theme.palette.common.black, 0.3)})`,
+          }}>
           <circle
             r={14}
             fill={theme.palette.background.paper}

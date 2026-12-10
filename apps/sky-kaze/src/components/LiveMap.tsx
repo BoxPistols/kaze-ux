@@ -21,10 +21,16 @@ import {
   DRIVER_STATUS_COLOR,
   type DriverPosition,
 } from '~/data/simulation'
-import { HUB_COLORS, LOGI_NAVY } from '~/theme/colors'
+import {
+  HUB_COLORS,
+  LOGI_NAVY,
+  MARKER_DIVIDER,
+  MARKER_EDGE,
+  MARKER_SHADOW,
+} from '~/theme/colors'
 import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
 import { selectionChanged } from '~/utils/markerSelection'
-import { floatingPanelSx } from '~/utils/panelStyles'
+import { MONITOR_LAYER, floatingPanelSx } from '~/utils/panelStyles'
 import { splitRoute } from '~/utils/route'
 import { isClosed } from '~/utils/shipment'
 
@@ -108,6 +114,8 @@ export const LiveMap = () => {
 
   // 立体表示（見下ろす角度を付ける）。既定は真上から
   const [tilted, setTilted] = useState(false)
+  const tiltedRef = useRef(tilted)
+  tiltedRef.current = tilted
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   // 選んだ車両をカメラが追うか。手で地図を動かしたら追うのをやめる
   const followRef = useRef(false)
@@ -143,7 +151,8 @@ export const LiveMap = () => {
       zoom: 8,
       duration: 800,
     })
-  }, [selectedDriverId])
+    // 地図を作り直したあと（別の画面から戻ったとき）も、選択中の車両へ寄り直す
+  }, [selectedDriverId, mapEpoch])
 
   // 立体表示の切替: 角度と向きをなめらかに変える
   useEffect(() => {
@@ -361,6 +370,10 @@ export const LiveMap = () => {
     map.on('dragstart', () => {
       followRef.current = false
     })
+    // 矢印キーでの移動も同じ。拡大縮小（ホイール）では追うのをやめない
+    map.on('movestart', (e) => {
+      if (e.originalEvent instanceof KeyboardEvent) followRef.current = false
+    })
 
     // 拠点マーカー（固定 + クリックでpopup）
     HUBS.forEach((hub) => {
@@ -371,7 +384,7 @@ export const LiveMap = () => {
         display:flex;align-items:center;gap:5px;cursor:pointer;
         padding:2px 8px 2px 5px;border-radius:9999px;
         background:${LOGI_NAVY};color:#fff;
-        border:1px solid rgba(255,255,255,0.24);
+        border:1px solid ${MARKER_EDGE};
         font-size:12px;font-weight:700;line-height:18px;white-space:nowrap;
       `
       const dot = document.createElement('span')
@@ -381,7 +394,7 @@ export const LiveMap = () => {
       const count = document.createElement('span')
       count.style.cssText = `
         display:none;font-family:'JetBrains Mono',monospace;font-weight:400;
-        padding-left:5px;border-left:1px solid rgba(255,255,255,0.32);
+        padding-left:5px;border-left:1px solid ${MARKER_DIVIDER};
       `
       hubCountElsRef.current.set(hub.code, count)
       el.append(dot, hub.city, count)
@@ -460,7 +473,7 @@ export const LiveMap = () => {
     // 進む向きは縁の外の矢じりだけを回して示す
     el.innerHTML += `
       <svg viewBox="0 0 44 44" width="44" height="44" class="driver-svg"
-        style="filter:drop-shadow(0 3px 4px rgba(15,23,42,0.35));">
+        style="filter:drop-shadow(0 3px 4px ${MARKER_SHADOW});">
         <!-- インシデント時のパルスリング -->
         <circle class="pulse-ring" cx="22" cy="22" r="16"
           fill="none" stroke="#EF4444" stroke-width="2"
@@ -637,6 +650,10 @@ export const LiveMap = () => {
     ) {
       map.easeTo({
         center: [followed.position.lng, followed.position.lat],
+        // 角度も一緒に指定する。省くと、立体表示へ切り替える途中の動きを
+        // この更新が打ち切り、角度が中途半端なまま残る
+        pitch: tiltedRef.current ? TILT.pitch : 0,
+        bearing: tiltedRef.current ? TILT.bearing : 0,
         duration: 400,
         easing: (t) => t,
       })
@@ -695,7 +712,7 @@ export const LiveMap = () => {
       <Box
         sx={{
           position: 'absolute',
-          zIndex: 14,
+          zIndex: MONITOR_LAYER.mapControl,
           top: { xs: 'auto', md: 108 },
           bottom: { xs: 136, md: 'auto' },
           right: { xs: 12, md: 344 },

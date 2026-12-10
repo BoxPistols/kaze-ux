@@ -10,6 +10,7 @@ import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing } from '@/themes/motion'
 
 import { useSimulation } from '~/data/simulation'
+import { MONITOR_LAYER } from '~/utils/panelStyles'
 
 export const WelcomeOverlay = () => {
   const isPlaying = useSimulation((s) => s.isPlaying)
@@ -27,7 +28,7 @@ export const WelcomeOverlay = () => {
       sx={{
         position: 'absolute',
         inset: 0,
-        zIndex: 25,
+        zIndex: MONITOR_LAYER.welcome,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

@@ -4,11 +4,13 @@
  * 配車担当が電話を受けながら読む画面なので、上から
  * 「いまどこか・間に合うか」→「誰が運ぶか」→「誰に連絡するか」の順に置く
  */
+import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
 import { Box, Drawer, Typography } from '@mui/material'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/Button'
+import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 
 import { IDENTIFIER_SX } from './dataTableSx'
@@ -501,6 +503,13 @@ export const ShipmentDrawer = () => {
                                   picked ? null : reason
                                 )
                               }>
+                              {/* 選んだ理由は、色だけでなく印でも分かるようにする */}
+                              {picked && (
+                                <CheckIcon
+                                  aria-hidden='true'
+                                  sx={{ fontSize: ICON_SIZE.inline, mr: 1 }}
+                                />
+                              )}
                               {DELAY_REASON_LABELS[reason]}
                             </Button>
                           )

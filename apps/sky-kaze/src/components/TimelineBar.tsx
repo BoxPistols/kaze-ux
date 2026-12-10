@@ -14,7 +14,7 @@ import { motionOf } from '@/themes/motion'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, DRIVER_STATUS_COLOR } from '~/data/simulation'
 import { formatElapsedTime } from '~/utils/format'
-import { floatingPanelSx } from '~/utils/panelStyles'
+import { floatingPanelSx, MONITOR_LAYER } from '~/utils/panelStyles'
 import { localDay, sortByUrgency, unassignedShipments } from '~/utils/shipment'
 
 const SPEEDS = [1, 2, 5, 10]
@@ -107,7 +107,7 @@ export const TimelineBar = () => {
       sx={{
         position: 'absolute',
         bottom: 16,
-        zIndex: 20,
+        zIndex: MONITOR_LAYER.timeline,
         display: 'flex',
         alignItems: 'center',
         gap: isMobile ? 2 : 3,

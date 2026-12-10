@@ -24,7 +24,7 @@ import {
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
-import { floatingPanelSx } from '~/utils/panelStyles'
+import { floatingPanelSx, MONITOR_LAYER } from '~/utils/panelStyles'
 import { INCIDENT_IMPACT, SEVERITY_META } from '~/utils/statusMeta'
 
 const DIALOG_TITLE_ID = 'incident-dialog-title'
@@ -116,7 +116,7 @@ export const IncidentPanel = () => {
           sx={{
             position: 'absolute',
             inset: 0,
-            zIndex: 29,
+            zIndex: MONITOR_LAYER.incidentBackdrop,
             bgcolor: 'rgba(0, 0, 0, 0.4)',
             cursor: 'pointer',
           }}
@@ -131,7 +131,7 @@ export const IncidentPanel = () => {
             top: '50%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
-            zIndex: 30,
+            zIndex: MONITOR_LAYER.incident,
             width: isMobile ? 'calc(100% - 24px)' : 420,
             maxHeight: 'calc(100% - 24px)',
             overflowY: 'auto',
@@ -276,7 +276,7 @@ export const IncidentPanel = () => {
         position: 'absolute',
         top: 12,
         left: 12,
-        zIndex: 15,
+        zIndex: MONITOR_LAYER.panel,
         width: isMobile ? 'calc(100% - 24px)' : 320,
         maxHeight: isMobile ? '40%' : 'calc(100% - 100px)',
         display: 'flex',

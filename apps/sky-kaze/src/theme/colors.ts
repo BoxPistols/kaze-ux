@@ -30,6 +30,13 @@ export const LOGI_TEAL = '#0D9488'
 export const LOGI_AMBER = '#F59E0B'
 export const LOGI_ROSE = '#FB7185'
 
+// 地図のマーカー（テーマの外で組む DOM 用）
+/** 紺地の名札の縁・区切り */
+export const MARKER_EDGE = 'rgba(255, 255, 255, 0.24)'
+export const MARKER_DIVIDER = 'rgba(255, 255, 255, 0.32)'
+/** 車両が地図に落とす影 */
+export const MARKER_SHADOW = 'rgba(15, 23, 42, 0.35)'
+
 // 拠点タイプごとのカラーマップ
 import type { Hub } from '~/data/logistics'
 
