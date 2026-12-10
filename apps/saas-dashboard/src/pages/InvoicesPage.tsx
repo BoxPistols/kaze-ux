@@ -1,6 +1,7 @@
 import AddIcon from '@mui/icons-material/Add'
 import SendIcon from '@mui/icons-material/Send'
 import { Box, Grid } from '@mui/material'
+import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
@@ -32,6 +33,7 @@ import {
   getInvoiceStatus,
   summarizeReceivables,
 } from '~/utils/receivables'
+import { useToday } from '~/utils/useToday'
 
 const statusFilters: { value: InvoiceStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -71,19 +73,23 @@ export const InvoicesPage = () => {
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null)
   const [form, setForm] = useState(emptyForm)
 
+  // 画面を開いたまま日付をまたいでも、延滞の判定と集計が翌日の基準に切り替わる
+  const today = useToday()
+  const now = useMemo(() => dayjs(today), [today])
+
   // 絞り込みも集計も、期日から導いた状態で行う。保存値の pending の
   // ままでも、期日を過ぎた請求は「延滞」として数える
   const filteredInvoices = useMemo(
     () =>
       statusFilter === 'all'
         ? invoiceList
-        : invoiceList.filter((i) => getInvoiceStatus(i) === statusFilter),
-    [statusFilter, invoiceList]
+        : invoiceList.filter((i) => getInvoiceStatus(i, now) === statusFilter),
+    [statusFilter, invoiceList, now]
   )
 
   const receivables = useMemo(
-    () => summarizeReceivables(invoiceList),
-    [invoiceList]
+    () => summarizeReceivables(invoiceList, now),
+    [invoiceList, now]
   )
 
   const handleRemind = () => {
@@ -224,9 +230,11 @@ export const InvoicesPage = () => {
       field: 'status',
       headerName: 'Status',
       width: 160,
-      valueGetter: (_value, row) => getInvoiceStatus(row),
+      valueGetter: (_value, row) => getInvoiceStatus(row, now),
       renderCell: (params) => (
-        <StatusBadge {...INVOICE_STATUS_META[getInvoiceStatus(params.row)]} />
+        <StatusBadge
+          {...INVOICE_STATUS_META[getInvoiceStatus(params.row, now)]}
+        />
       ),
     },
     {
@@ -234,8 +242,8 @@ export const InvoicesPage = () => {
       headerName: 'Due',
       width: 160,
       renderCell: (params) => {
-        const status = getInvoiceStatus(params.row)
-        const days = getDaysOverdue(params.row)
+        const status = getInvoiceStatus(params.row, now)
+        const days = getDaysOverdue(params.row, now)
         return (
           <Box sx={{ lineHeight: 1.35 }}>
             <Box>{formatDate(params.row.dueDate)}</Box>
@@ -373,7 +381,7 @@ export const InvoicesPage = () => {
               filter.value === 'all'
                 ? invoiceList.length
                 : invoiceList.filter(
-                    (i) => getInvoiceStatus(i) === filter.value
+                    (i) => getInvoiceStatus(i, now) === filter.value
                   ).length
             }`}
             aria-pressed={statusFilter === filter.value}
