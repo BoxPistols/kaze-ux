@@ -466,7 +466,12 @@ export interface Shipment {
 }
 
 const today = new Date()
-const fmt = (d: Date) => d.toISOString().split('T')[0]
+// 端末の現地日付で YYYY-MM-DD を作る（toISOString は UTC のため、JST の朝は前日になる）
+const fmt = (d: Date) => {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
 const fmtTime = (d: Date, h: number, m: number) => {
   const t = new Date(d)
   t.setHours(h, m, 0, 0)

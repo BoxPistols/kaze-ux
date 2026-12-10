@@ -84,6 +84,7 @@ export const buildShipment = (
     dimensions: '',
     contents: input.contents.trim(),
     priority: input.priority,
+    // cost は請求総額と同じ値で持つ（内訳は ...fee 側）
     cost: fee.totalFee,
     createdAt: day,
     estimatedDelivery: localDay(due),
