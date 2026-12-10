@@ -242,3 +242,33 @@ export const consigneeMilestones = (s: Shipment): ShipmentMilestone[] => {
       (_, i) => i === 0 || i === last || (i === 1 && s.actualPickup !== null)
     )
 }
+
+// ── 受け取り方法 ──────────────────────────────────
+/** 受け取る人に見せる選択肢。運行管理の呼び名より、する事が分かる言い方にする */
+export const HANDOVER_CHOICES: {
+  method: HandoverMethod
+  label: string
+  detail: string
+}[] = [
+  {
+    method: 'in_person',
+    label: '対面で受け取る',
+    detail: 'ドライバーが直接お渡しします',
+  },
+  {
+    method: 'locker',
+    label: '宅配ボックスに入れてもらう',
+    detail: '不在でも受け取れます',
+  },
+  {
+    method: 'doorstep',
+    label: '玄関前に置いてもらう',
+    detail: '不在でも受け取れます。盗難・雨の補償はありません',
+  },
+]
+
+/** まだ届けていない荷物だけ、受け取り方法を選べる */
+export const canChooseHandover = (s: Pick<Shipment, 'status'>): boolean =>
+  s.status !== 'delivered' &&
+  s.status !== 'returned' &&
+  s.status !== 'cancelled'

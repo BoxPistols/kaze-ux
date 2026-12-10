@@ -484,6 +484,8 @@ export interface Shipment {
   createdAt: string
   estimatedDelivery: string
   deliveredAt: string | null
+  /** 受け取る人が選んだ受け取り方法。選んでいなければ無い（対面で渡す） */
+  handoverRequest?: HandoverMethod
   /** 受け取りの記録。届け終えた荷物にだけ付く */
   proof?: DeliveryProof
   /** 納期に遅れた理由。遅れていない、または未記入なら無い */

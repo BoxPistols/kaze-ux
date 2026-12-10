@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { SHIPMENTS, type Shipment } from '~/data/logistics'
 import {
+  HANDOVER_CHOICES,
+  canChooseHandover,
   consigneeMilestones,
   findByTrackingNo,
   parseTrackingHash,
@@ -237,5 +239,23 @@ describe('節目', () => {
     ).at(-1)
     expect(last?.at).toBeNull()
     expect(last?.planned).toBe(false)
+  })
+})
+
+describe('受け取り方法の選択', () => {
+  it('届ける前の荷物だけ選べる', () => {
+    expect(canChooseHandover({ status: 'awaiting_pickup' })).toBe(true)
+    expect(canChooseHandover({ status: 'out_for_delivery' })).toBe(true)
+    expect(canChooseHandover({ status: 'delivered' })).toBe(false)
+    expect(canChooseHandover({ status: 'returned' })).toBe(false)
+    expect(canChooseHandover({ status: 'cancelled' })).toBe(false)
+  })
+
+  it('選択肢は方法ごとに 1 つずつ、対面が先頭', () => {
+    expect(HANDOVER_CHOICES.map((c) => c.method)).toEqual([
+      'in_person',
+      'locker',
+      'doorstep',
+    ])
   })
 })

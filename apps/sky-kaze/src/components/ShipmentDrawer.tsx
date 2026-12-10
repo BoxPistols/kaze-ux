@@ -28,6 +28,7 @@ import {
   type Customer,
   type DelayReason,
   type DeliveryProof,
+  type HandoverMethod,
   type Driver,
   type Shipment,
 } from '~/data/logistics'
@@ -151,19 +152,25 @@ const Row = ({
 )
 
 /** どう渡したか。絵と言葉で示し、渡した時刻を添える */
+const HandoverMethodLabel = ({ method }: { method: HandoverMethod }) => {
+  const Icon = HANDOVER_ICON[method]
+  return (
+    <Box
+      component='span'
+      sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+      <Icon
+        aria-hidden='true'
+        sx={{ fontSize: ICON_SIZE.inline, color: 'text.secondary' }}
+      />
+      {HANDOVER_LABELS[method]}
+    </Box>
+  )
+}
+
 const Handover = ({ proof }: { proof: DeliveryProof }) => {
-  const Icon = HANDOVER_ICON[proof.method]
   return (
     <>
-      <Box
-        component='span'
-        sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-        <Icon
-          aria-hidden='true'
-          sx={{ fontSize: ICON_SIZE.inline, color: 'text.secondary' }}
-        />
-        {HANDOVER_LABELS[proof.method]}
-      </Box>
+      <HandoverMethodLabel method={proof.method} />
       <Box component='span' sx={{ ml: 2, color: 'text.secondary' }}>
         {formatDayTime(proof.at)}
       </Box>
@@ -691,6 +698,12 @@ export const ShipmentDrawer = () => {
                     <Box component='span' sx={{ fontWeight: 700 }}>
                       {shipment.specialInstructions}
                     </Box>
+                  </Row>
+                )}
+                {/* 受け取る人が追跡ページで選んだ方法。届ける前にだけ意味がある */}
+                {shipment.handoverRequest && !shipment.proof && (
+                  <Row label='受け取りの希望'>
+                    <HandoverMethodLabel method={shipment.handoverRequest} />
                   </Row>
                 )}
                 {shipment.insuranceValue > 0 && (

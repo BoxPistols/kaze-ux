@@ -628,3 +628,54 @@ describe('deliver の受け取りの記録', () => {
     useShipments.getState().reset()
   })
 })
+
+describe('受け取り方法の希望', () => {
+  const inTransit = () => {
+    const target = SHIPMENTS.find((s) => s.status === 'in_transit')
+    if (!target) throw new Error('輸送中の荷物が種データに無い')
+    return target
+  }
+  const find = (id: string) =>
+    useShipments.getState().shipments.find((s) => s.id === id)
+
+  it('選んだ方法が台帳に入る', () => {
+    useShipments.getState().reset()
+    const target = inTransit()
+    useShipments.getState().requestHandover(target.id, 'locker')
+    expect(find(target.id)?.handoverRequest).toBe('locker')
+    useShipments.getState().reset()
+  })
+
+  it('同じ方法を選び直しても台帳を作り直さない', () => {
+    useShipments.getState().reset()
+    const target = inTransit()
+    useShipments.getState().requestHandover(target.id, 'doorstep')
+    const before = useShipments.getState().shipments
+    useShipments.getState().requestHandover(target.id, 'doorstep')
+    expect(useShipments.getState().shipments).toBe(before)
+    useShipments.getState().reset()
+  })
+
+  it('届け終えた荷物には効かない', () => {
+    useShipments.getState().reset()
+    const done = SHIPMENTS.find((s) => s.status === 'delivered')
+    if (!done) throw new Error('配達済みの荷物が種データに無い')
+    const before = useShipments.getState().shipments
+    useShipments.getState().requestHandover(done.id, 'doorstep')
+    expect(useShipments.getState().shipments).toBe(before)
+  })
+
+  it('選んだ方法で渡した記録になり、対面でなければ受取人は付かない', () => {
+    useShipments.getState().reset()
+    const target = inTransit()
+    useShipments.getState().requestHandover(target.id, 'doorstep')
+    const now = new Date(2026, 11, 10, 15, 4)
+    useShipments.getState().deliver(target.id, now)
+    expect(find(target.id)?.proof).toEqual({
+      method: 'doorstep',
+      receivedBy: null,
+      at: now.toISOString(),
+    })
+    useShipments.getState().reset()
+  })
+})
