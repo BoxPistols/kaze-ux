@@ -29,6 +29,21 @@ const meta = {
       },
     },
   },
+  argTypes: {
+    value: {
+      control: 'number',
+      description: '表示する数値。変わると前の値から新しい値へ数字を送る',
+    },
+    duration: {
+      control: 'select',
+      options: ['instant', 'micro', 'short', 'macro', 'long', 'scene'],
+      description: '数字を送る時間。既定は macro（240ms）',
+    },
+    format: {
+      control: false,
+      description: '表示の整形。既定は四捨五入した整数',
+    },
+  },
   args: { value: 128 },
 } satisfies Meta<typeof AnimatedNumber>
 
