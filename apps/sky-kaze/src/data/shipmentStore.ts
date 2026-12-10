@@ -159,6 +159,12 @@ export const useShipments = create<ShipmentState>((set, get) => ({
               status: 'delivered',
               currentHub: sh.destinationHub,
               deliveredAt: localDay(now),
+              // 模擬の配達は対面で渡したものとして記録する
+              proof: {
+                method: 'in_person',
+                receivedBy: sh.receiver.name,
+                at: now.toISOString(),
+              },
             }
           : sh
       ),

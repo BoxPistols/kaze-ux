@@ -446,6 +446,25 @@ export const DELAY_REASON_LABELS: Record<DelayReason, string> = {
   shipper: '荷主・届け先の都合',
 }
 
+// ── 受け取りの記録 ────────────────────────────────
+/** どう渡したか。対面 / 宅配ボックス / 置き配 */
+export type HandoverMethod = 'in_person' | 'locker' | 'doorstep'
+
+export const HANDOVER_LABELS: Record<HandoverMethod, string> = {
+  in_person: '対面で受け渡し',
+  locker: '宅配ボックス',
+  doorstep: '置き配',
+}
+
+/** 届けた証拠。「届いていない」と言われたときに確かめる記録 */
+export interface DeliveryProof {
+  method: HandoverMethod
+  /** 受け取った人。対面で渡したときだけ入る */
+  receivedBy: string | null
+  /** 渡した日時（ISO） */
+  at: string
+}
+
 // ── 配送データ ────────────────────────────────────
 export interface Shipment {
   id: string
@@ -465,6 +484,8 @@ export interface Shipment {
   createdAt: string
   estimatedDelivery: string
   deliveredAt: string | null
+  /** 受け取りの記録。届け終えた荷物にだけ付く */
+  proof?: DeliveryProof
   /** 納期に遅れた理由。遅れていない、または未記入なら無い */
   delayReason?: DelayReason
   scheduledPickup: string // 集荷予定日時
@@ -586,6 +607,11 @@ const RAW_SHIPMENTS: Shipment[] = [
     createdAt: daysAgo(5),
     estimatedDelivery: daysAgo(2),
     deliveredAt: daysAgo(2),
+    proof: {
+      method: 'in_person',
+      receivedBy: CUSTOMERS[0].name,
+      at: fmtTime(new Date(daysAgo(2) + 'T00:00:00'), 14, 32),
+    },
     scheduledPickup: daysAgoAt(5, 8, 0),
     actualPickup: daysAgoAt(5, 8, 30),
     specialInstructions: '常温輸送可。直射日光回避。荷受先は地下搬入口から。',
@@ -707,6 +733,11 @@ const RAW_SHIPMENTS: Shipment[] = [
     createdAt: daysAgo(4),
     estimatedDelivery: daysAgo(1),
     deliveredAt: daysAgo(1),
+    proof: {
+      method: 'locker',
+      receivedBy: null,
+      at: fmtTime(new Date(daysAgo(1) + 'T00:00:00'), 10, 5),
+    },
     scheduledPickup: daysAgoAt(4, 10, 0),
     actualPickup: daysAgoAt(4, 10, 10),
     specialInstructions:
@@ -769,6 +800,11 @@ const RAW_SHIPMENTS: Shipment[] = [
     // 1 日遅れで届いた荷物。理由は未記入のまま残してある
     estimatedDelivery: daysAgo(5),
     deliveredAt: daysAgo(4),
+    proof: {
+      method: 'doorstep',
+      receivedBy: null,
+      at: fmtTime(new Date(daysAgo(4) + 'T00:00:00'), 16, 48),
+    },
     scheduledPickup: daysAgoAt(7, 13, 0),
     actualPickup: daysAgoAt(7, 13, 10),
     specialInstructions: '常温輸送可。賞味期限管理品のため先入れ先出し徹底。',

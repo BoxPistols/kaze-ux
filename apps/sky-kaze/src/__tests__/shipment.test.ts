@@ -6,6 +6,7 @@ import {
   EMPTY_SHIPMENT_FILTER,
   checkAssign,
   deliveredInRun,
+  delayBreakdown,
   deliveredOnTime,
   deliveryRecord,
   deliveryRisk,
@@ -537,5 +538,54 @@ describe('setDelayReason', () => {
     useShipments.getState().setDelayReason(id, null)
     expect(find()?.delayReason).toBeUndefined()
     useShipments.getState().reset()
+  })
+})
+
+describe('delayBreakdown', () => {
+  const late = (over: Partial<Shipment>) =>
+    make({
+      status: 'delivered',
+      estimatedDelivery: '2026-12-08',
+      deliveredAt: '2026-12-10',
+      delayReason: undefined,
+      ...over,
+    })
+
+  it('遅れた荷物を理由ごとに数え、多い順に並べる', () => {
+    const rows = delayBreakdown([
+      late({ id: 'a', delayReason: 'weather' }),
+      late({ id: 'b', delayReason: 'traffic' }),
+      late({ id: 'c', delayReason: 'traffic' }),
+    ])
+    expect(rows).toEqual([
+      { reason: 'traffic', count: 2 },
+      { reason: 'weather', count: 1 },
+    ])
+  })
+
+  it('未記入は件数が多くても最後に置く', () => {
+    const rows = delayBreakdown([
+      late({ id: 'a' }),
+      late({ id: 'b' }),
+      late({ id: 'c', delayReason: 'vehicle' }),
+    ])
+    expect(rows).toEqual([
+      { reason: 'vehicle', count: 1 },
+      { reason: null, count: 2 },
+    ])
+  })
+
+  it('納期内に届いた荷物と未配達は数えない', () => {
+    const rows = delayBreakdown([
+      make({
+        id: 'a',
+        status: 'delivered',
+        estimatedDelivery: '2026-12-10',
+        deliveredAt: '2026-12-10',
+        delayReason: 'traffic',
+      }),
+      make({ id: 'b', status: 'in_transit', deliveredAt: null }),
+    ])
+    expect(rows).toEqual([])
   })
 })

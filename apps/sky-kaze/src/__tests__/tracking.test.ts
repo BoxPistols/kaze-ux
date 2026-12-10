@@ -127,12 +127,34 @@ describe('見出し', () => {
 
   it('届いた荷物は配達の日時を出す', () => {
     const h = trackingHeadline(
-      make({ status: 'delivered', deliveredAt: '2026-12-09T05:30:00.000Z' }),
+      make({
+        status: 'delivered',
+        deliveredAt: '2026-12-09T05:30:00.000Z',
+        proof: undefined,
+      }),
       TODAY
     )
     expect(h.title).toBe('お届けしました')
     expect(h.tone).toBe('success')
     expect(h.detail).toMatch(/に配達$/)
+  })
+
+  it('受け取りの記録があれば、いつ・どう渡したかまで答える', () => {
+    const at = new Date(2026, 11, 9, 14, 32).toISOString()
+    const detail = (method: 'in_person' | 'locker' | 'doorstep') =>
+      trackingHeadline(
+        make({
+          status: 'delivered',
+          deliveredAt: '2026-12-09',
+          proof: { method, receivedBy: '山本', at },
+        }),
+        TODAY
+      ).detail
+    expect(detail('in_person')).toBe('12/9 14:32 に対面でお渡ししました')
+    expect(detail('locker')).toBe('12/9 14:32 に宅配ボックスにお届けしました')
+    expect(detail('doorstep')).toContain('置き配')
+    // 受け取った人の名前は、誰でも開けるページには出さない
+    expect(detail('in_person')).not.toContain('山本')
   })
 
   it('返送と取消は届いたように見せない', () => {
@@ -173,6 +195,19 @@ describe('節目', () => {
       '配達に出ました',
       'お届けしました',
     ])
+  })
+
+  it('受け取りの記録があれば、お届けの節目に渡した時刻を出す', () => {
+    const at = new Date(2026, 11, 9, 14, 32).toISOString()
+    const last = consigneeMilestones(
+      make({
+        status: 'delivered',
+        deliveredAt: '2026-12-09',
+        proof: { method: 'locker', receivedBy: null, at },
+      })
+    ).at(-1)
+    expect(last?.at).toBe(at)
+    expect(last?.planned).toBe(false)
   })
 
   it('取消は、預かっていなければ受付と終わり方だけを出す', () => {
