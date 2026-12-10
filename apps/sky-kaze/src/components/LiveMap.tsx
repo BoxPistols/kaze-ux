@@ -3,7 +3,7 @@
  *
  * 修正: クロージャ問題(ref化)、flyTo、拠点popup、全6ドライバー表示
  */
-import { Box } from '@mui/material'
+import { Box, useTheme } from '@mui/material'
 import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useCallback, useState } from 'react'
 
@@ -27,8 +27,24 @@ import { isClosed } from '~/utils/shipment'
 const TRUCK_PATH =
   'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z'
 
-/** タイルの下に敷く地の色（CARTO Voyager の陸地に近い淡色） */
-const MAP_GROUND = '#EEF1F4'
+type MapMode = 'light' | 'dark'
+
+/** タイルの下に敷く地の色（それぞれのタイルの陸地に近い色） */
+const MAP_GROUND: Record<MapMode, string> = {
+  light: '#EEF1F4',
+  dark: '#1A1F2B',
+}
+
+const rasterSource = (path: string) => ({
+  type: 'raster' as const,
+  tiles: ['a', 'b', 'c'].map(
+    (sub) => `https://${sub}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}@2x.png`
+  ),
+  tileSize: 256,
+  attribution:
+    '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+  maxzoom: 20,
+})
 
 export const LiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null)
@@ -42,6 +58,10 @@ export const LiveMap = () => {
   // 前回の選択。selectedRef は描画時に最新へ同期するので「前回」にはならない
   const prevSelectedIdRef = useRef<string | null>(null)
   const selectDriverRef = useRef(useSimulation.getState().selectDriver)
+  // 画面の明暗に地図を合わせる。暗い画面に明るい地図は眩しい
+  const mode: MapMode = useTheme().palette.mode
+  const modeRef = useRef<MapMode>(mode)
+  modeRef.current = mode
   // 地図を作り直した回数。マーカーは地図に属するので、作り直したら描き直す
   const [mapEpoch, setMapEpoch] = useState(0)
 
@@ -68,6 +88,25 @@ export const LiveMap = () => {
     })
   }, [selectedDriverId])
 
+  // 明暗の切替: 地の色とタイルの層を入れ替える
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const apply = () => {
+      map.setPaintProperty('ground', 'background-color', MAP_GROUND[mode])
+      for (const m of ['light', 'dark'] as const) {
+        map.setLayoutProperty(
+          `tiles-${m}`,
+          'visibility',
+          m === mode ? 'visible' : 'none'
+        )
+      }
+    }
+    // isStyleLoaded はタイルの読み込み中も false を返すので、層の有無で見る
+    if (map.getLayer('ground')) apply()
+    else map.once('style.load', apply)
+  }, [mode, mapEpoch])
+
   // マップ初期化
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return
@@ -77,27 +116,28 @@ export const LiveMap = () => {
       style: {
         version: 8,
         sources: {
-          cartodb: {
-            type: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-            ],
-            tileSize: 256,
-            attribution:
-              '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-            maxzoom: 20,
-          },
+          light: rasterSource('rastertiles/voyager'),
+          dark: rasterSource('dark_all'),
         },
         layers: [
           // タイルが届かないときも、白一色ではなく地の色の上に路線と車両を出す
           {
             id: 'ground',
             type: 'background',
-            paint: { 'background-color': MAP_GROUND },
+            paint: { 'background-color': MAP_GROUND[modeRef.current] },
           },
-          { id: 'cartodb', type: 'raster', source: 'cartodb' },
+          // 使わない側は隠しておく（隠した層のタイルは取りに行かない）
+          ...(['light', 'dark'] as const).map((mode) => ({
+            id: `tiles-${mode}`,
+            type: 'raster' as const,
+            source: mode,
+            layout: {
+              visibility:
+                mode === modeRef.current
+                  ? ('visible' as const)
+                  : ('none' as const),
+            },
+          })),
         ],
       },
       center: [136.9, 35.5],
@@ -143,6 +183,7 @@ export const LiveMap = () => {
         display:flex;align-items:center;gap:5px;cursor:pointer;
         padding:2px 8px 2px 5px;border-radius:9999px;
         background:${LOGI_NAVY};color:#fff;
+        border:1px solid rgba(255,255,255,0.24);
         font-size:12px;font-weight:700;line-height:18px;white-space:nowrap;
       `
       const dot = document.createElement('span')
@@ -374,6 +415,18 @@ export const LiveMap = () => {
           margin: 0,
         },
         '& .maplibregl-ctrl-top-right .maplibregl-ctrl': { margin: 0 },
+        // 地図の部品も画面の明暗に合わせる（既定は白地に黒の絵）
+        '& .maplibregl-ctrl-group, & .maplibregl-ctrl.maplibregl-ctrl-attrib': {
+          bgcolor: 'background.paper',
+          color: 'text.secondary',
+        },
+        '& .maplibregl-ctrl-attrib a': { color: 'inherit' },
+        '& .maplibregl-ctrl-group button + button': {
+          borderTopColor: 'divider',
+        },
+        '& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button': {
+          filter: mode === 'dark' ? 'invert(1)' : 'none',
+        },
         '& .maplibregl-popup-content': {
           borderRadius: '8px',
           padding: '10px 12px',
