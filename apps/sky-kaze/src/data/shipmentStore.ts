@@ -10,10 +10,12 @@ import {
   SHIPMENTS,
   type Customer,
   type DelayReason,
+  type HandoverMethod,
   type Shipment,
 } from './logistics'
 
 import { estimateFee, localDay } from '~/utils/shipment'
+import { canChooseHandover } from '~/utils/tracking'
 
 export interface NewShipmentInput {
   contents: string
@@ -114,6 +116,8 @@ interface ShipmentState {
   assign: (shipmentId: string, driverId: string | null) => void
   /** 車両が荷物を載せて出発した */
   depart: (shipmentId: string, now: Date) => void
+  /** 受け取る人が受け取り方法を選んだ。届け終えた荷物には効かない */
+  requestHandover: (shipmentId: string, method: HandoverMethod) => void
   /** 届け先で荷下ろしが終わった */
   deliver: (shipmentId: string, now: Date) => void
   /** 遅れの理由を記録する。null で取り消す */
@@ -150,25 +154,44 @@ export const useShipments = create<ShipmentState>((set, get) => ({
           : sh
       ),
     })),
+  requestHandover: (shipmentId, method) =>
+    set((s) => {
+      const target = s.shipments.find((sh) => sh.id === shipmentId)
+      // 変わらないときは台帳を作り直さない（ほかのタブへの知らせも出さない）
+      if (
+        !target ||
+        !canChooseHandover(target) ||
+        target.handoverRequest === method
+      ) {
+        return s
+      }
+      return {
+        shipments: s.shipments.map((sh) =>
+          sh.id === shipmentId ? { ...sh, handoverRequest: method } : sh
+        ),
+      }
+    }),
   deliver: (shipmentId, now) =>
     set((s) => ({
-      shipments: s.shipments.map((sh) =>
-        sh.id === shipmentId
-          ? {
-              ...sh,
-              status: 'delivered',
-              currentHub: sh.destinationHub,
-              deliveredAt: localDay(now),
-              // 模擬の配達は対面で渡したものとして記録する
-              proof: {
-                method: 'in_person',
-                // 画面から追加した荷物は担当者名が空。空文字でなく「無い」として持つ
-                receivedBy: sh.receiver.name || null,
-                at: now.toISOString(),
-              },
-            }
-          : sh
-      ),
+      shipments: s.shipments.map((sh) => {
+        if (sh.id !== shipmentId) return sh
+        // 受け取る人が選んだ方法で渡す。選んでいなければ対面
+        const method = sh.handoverRequest ?? 'in_person'
+        return {
+          ...sh,
+          status: 'delivered',
+          currentHub: sh.destinationHub,
+          deliveredAt: localDay(now),
+          proof: {
+            method,
+            // 受取人が居るのは対面のときだけ。画面から追加した荷物は
+            // 担当者名が空なので、空文字でなく「無い」として持つ
+            receivedBy:
+              method === 'in_person' ? sh.receiver.name || null : null,
+            at: now.toISOString(),
+          },
+        }
+      }),
     })),
   setDelayReason: (shipmentId, reason) =>
     set((s) => ({
