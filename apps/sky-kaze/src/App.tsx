@@ -8,7 +8,7 @@
  */
 import { Box } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
 import { ThemeProvider } from '@/components/ThemeProvider'
@@ -21,6 +21,7 @@ import { HeaderBar } from '~/components/HeaderBar'
 import { PrepareView } from '~/components/PrepareView'
 import { ShipmentDrawer } from '~/components/ShipmentDrawer'
 import { useSimulation, type LogEvent } from '~/data/simulation'
+import { parseTrackingHash } from '~/utils/tracking'
 
 const SimulationRunner = () => {
   const tick = useSimulation((s) => s.tick)
@@ -63,8 +64,39 @@ const CompleteView = lazy(() =>
   import('~/components/CompleteView').then((m) => ({ default: m.CompleteView }))
 )
 
+// 受け取る人向けの追跡ページ。運行管理の画面とは別の入口なので、
+// 開かれたときだけ取得する
+const TrackingView = lazy(() =>
+  import('~/components/TrackingView').then((m) => ({ default: m.TrackingView }))
+)
+
+const subscribeHash = (onChange: () => void) => {
+  window.addEventListener('hashchange', onChange)
+  return () => window.removeEventListener('hashchange', onChange)
+}
+
+/** いま開いている追跡番号。追跡ページでなければ null */
+const useTrackingRoute = (): string | null =>
+  useSyncExternalStore(subscribeHash, () =>
+    parseTrackingHash(window.location.hash)
+  )
+
 const App = () => {
   const viewMode = useSimulation((s) => s.viewMode)
+  const trackingNo = useTrackingRoute()
+
+  // 追跡ページは運行管理の枠（ヘッダー・再生・詳細）を持たない
+  if (trackingNo !== null)
+    return (
+      <ThemeProvider theme={skyTheme}>
+        <CssBaseline />
+        <PageErrorBoundary resetKey={trackingNo}>
+          <Suspense fallback={<PageLoading variant='fill' />}>
+            <TrackingView trackingNo={trackingNo} />
+          </Suspense>
+        </PageErrorBoundary>
+      </ThemeProvider>
+    )
 
   return (
     <ThemeProvider theme={skyTheme}>

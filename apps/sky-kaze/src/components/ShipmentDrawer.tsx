@@ -6,6 +6,7 @@
  */
 import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
+import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import { Box, Drawer, Typography } from '@mui/material'
 import { toast } from 'sonner'
 
@@ -53,6 +54,7 @@ import {
   SHIPMENT_STATUS_META,
   type Tone,
 } from '~/utils/statusMeta'
+import { trackingHash } from '~/utils/tracking'
 
 const TITLE_ID = 'shipment-drawer-title'
 const DRAWER_WIDTH = 480
@@ -451,6 +453,30 @@ export const ShipmentDrawer = () => {
                   納期 {formatDay(shipment.estimatedDelivery)}
                 </Box>
               </Typography>
+              {/* 受け取る人に見えている内容を、同じ画面で確かめられるようにする */}
+              <Box
+                component='a'
+                href={trackingHash(shipment.trackingNo)}
+                target='_blank'
+                rel='noopener'
+                aria-label='お客様向けの追跡ページ（新しいタブで開きます）'
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  mt: 2,
+                  fontSize: 13,
+                  color: 'primary.main',
+                  textDecoration: 'underline',
+                  textUnderlineOffset: 3,
+                  borderRadius: 1,
+                }}>
+                お客様向けの追跡ページ
+                <OpenInNewIcon
+                  aria-hidden='true'
+                  sx={{ fontSize: ICON_SIZE.inline }}
+                />
+              </Box>
             </Box>
             <IconButton aria-label='詳細を閉じる' onClick={close}>
               <CloseIcon />
