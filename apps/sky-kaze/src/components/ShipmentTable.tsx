@@ -12,6 +12,7 @@ import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 
 import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
+import { RouteLine } from './RouteLine'
 import { StatusBadge } from './StatusBadge'
 
 import { DRIVERS, type Shipment } from '~/data/logistics'
@@ -21,7 +22,7 @@ import {
   filterShipments,
   formatDay,
   localDay,
-  routeLabel,
+  hubCity,
   shipmentStage,
   sortByUrgency,
   unassignedShipments,
@@ -225,7 +226,10 @@ export const ShipmentTable = () => {
                       </Box>
                     </td>
                     <td>
-                      <StatusBadge {...PRIORITY_META[s.priority]} plain />
+                      <StatusBadge
+                        {...PRIORITY_META[s.priority]}
+                        plain={!PRIORITY_META[s.priority].icon}
+                      />
                     </td>
                     <td>
                       {s.contents}
@@ -234,7 +238,11 @@ export const ShipmentTable = () => {
                       </span>
                     </td>
                     <td className='nowrap'>
-                      {routeLabel(s)}
+                      <RouteLine
+                        origin={hubCity(s.originHub)}
+                        destination={hubCity(s.destinationHub)}
+                        stage={shipmentStage(s)}
+                      />
                       <Box
                         component='span'
                         className='sub'

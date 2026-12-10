@@ -1,9 +1,13 @@
 /**
  * 配送結果フェーズ — 未解決の例外 → 実績 → ドライバー → 荷物の順に読む
  */
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import DescriptionIcon from '@mui/icons-material/Description'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
 import FileDownloadIcon from '@mui/icons-material/FileDownload'
 import NoteAddIcon from '@mui/icons-material/NoteAdd'
+import PaymentsIcon from '@mui/icons-material/Payments'
 import ReplayIcon from '@mui/icons-material/Replay'
 import StarIcon from '@mui/icons-material/Star'
 import { Box, Grid, Typography } from '@mui/material'
@@ -13,6 +17,7 @@ import { toast } from 'sonner'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
+import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
@@ -21,6 +26,7 @@ import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
 import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
+import { VehicleTile } from './VehicleTile'
 
 import { DRIVERS, SHIPMENTS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
@@ -48,6 +54,9 @@ interface ShipmentNote {
 }
 
 const DRIVER_NAME = new Map(DRIVERS.map((d) => [d.id, d.name]))
+
+/** 数値カードの右上に置く絵 */
+const STAT_ICON_SX = { fontSize: ICON_SIZE.feature, color: 'text.secondary' }
 
 export const CompleteView = () => {
   const deliveryCount = useSimulation((s) => s.deliveryCount)
@@ -158,6 +167,7 @@ export const CompleteView = () => {
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
               label='配達完了'
+              icon={<CheckCircleIcon sx={STAT_ICON_SX} />}
               value={`${deliveryCount}件`}
               caption={
                 deliveryCount > 0
@@ -169,6 +179,7 @@ export const CompleteView = () => {
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
               label='要対応'
+              icon={<ErrorOutlineIcon sx={STAT_ICON_SX} />}
               value={`${incidentSummary.open}件`}
               caption={
                 incidentSummary.resolutionRate === null
@@ -183,6 +194,7 @@ export const CompleteView = () => {
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
               label='納期遵守率'
+              icon={<EventAvailableIcon sx={STAT_ICON_SX} />}
               value={onTime === null ? '—' : `${onTime}%`}
               caption={
                 onTime === null
@@ -194,6 +206,7 @@ export const CompleteView = () => {
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
               label='取扱金額'
+              icon={<PaymentsIcon sx={STAT_ICON_SX} />}
               value={formatCurrency(totalRevenue)}
               caption={`${shipments.length}件・${totalWeight.toLocaleString()} kg`}
             />
@@ -295,7 +308,17 @@ export const CompleteView = () => {
                           </Box>
                           <span className='sub'>{d.licensePlate}</span>
                         </td>
-                        <td className='nowrap'>{d.vehicle}</td>
+                        <td className='nowrap'>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 2.5,
+                            }}>
+                            <VehicleTile vehicle={d.vehicle} />
+                            {d.vehicle}
+                          </Box>
+                        </td>
                         <td className='num'>
                           {d.deliveriesToday + inRun}件
                           {inRun > 0 && (

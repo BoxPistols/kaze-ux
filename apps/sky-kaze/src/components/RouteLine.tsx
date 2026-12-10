@@ -1,0 +1,90 @@
+/**
+ * 経路の図。発地と着地を線でつなぎ、荷物がいまどこにあるかを位置で示す。
+ *
+ * 「東京 → 大阪」と状態の文字を読み合わせなくても、箱が発地にあるか、
+ * 車が途中にいるか、着地に届いたかで見分けられる
+ */
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import Inventory2Icon from '@mui/icons-material/Inventory2'
+import LocalShippingIcon from '@mui/icons-material/LocalShipping'
+import { Box } from '@mui/material'
+
+import { ICON_SIZE } from '@/components/ui/icon'
+
+import type { ShipmentStage } from '~/utils/shipment'
+
+const STAGE = {
+  pending: { at: 0, Icon: Inventory2Icon, label: '出荷待ち' },
+  moving: { at: 50, Icon: LocalShippingIcon, label: '輸送中' },
+  closed: { at: 100, Icon: CheckCircleIcon, label: '完了' },
+} as const
+
+export interface RouteLineProps {
+  origin: string
+  destination: string
+  stage: ShipmentStage
+  /** 線の長さ（px）。表のセルでは短く、詳細では長く取る */
+  trackWidth?: number
+}
+
+export const RouteLine = ({
+  origin,
+  destination,
+  stage,
+  trackWidth = 56,
+}: RouteLineProps) => {
+  const { at, Icon, label } = STAGE[stage]
+  return (
+    <Box
+      component='span'
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 2,
+        whiteSpace: 'nowrap',
+      }}>
+      <span>{origin}</span>
+      <Box
+        component='span'
+        role='img'
+        aria-label={`から（${label}）`}
+        sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 0.5,
+          width: trackWidth,
+          flexShrink: 0,
+        }}>
+        {/* 線を絵の前後に分けて置く。進んだ側だけ濃くする */}
+        <Box
+          component='span'
+          sx={{
+            flexGrow: at,
+            flexBasis: 0,
+            height: 2,
+            borderRadius: 1,
+            bgcolor: 'text.secondary',
+          }}
+        />
+        <Icon
+          sx={{
+            fontSize: ICON_SIZE.inline,
+            flexShrink: 0,
+            color: stage === 'closed' ? 'success.textContrast' : 'text.primary',
+          }}
+        />
+        <Box
+          component='span'
+          sx={{
+            flexGrow: 100 - at,
+            flexBasis: 0,
+            height: 2,
+            borderRadius: 1,
+            bgcolor: 'divider',
+          }}
+        />
+      </Box>
+      <span>{destination}</span>
+    </Box>
+  )
+}

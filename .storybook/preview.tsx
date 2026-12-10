@@ -238,6 +238,7 @@ const preview: Preview = {
             'Shadows & Elevation',
             'Breakpoints',
             'Motion',
+            'Iconography',
             'Dark Mode',
             'Accessibility',
             '*',

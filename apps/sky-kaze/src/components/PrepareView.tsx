@@ -4,6 +4,10 @@
  * 「次に何をすれば出発できるか」を画面下の固定バーが常に答える
  */
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
+import Inventory2Icon from '@mui/icons-material/Inventory2'
+import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import {
@@ -23,6 +27,7 @@ import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { FormDialog } from '@/components/ui/dialog'
+import { ICON_SIZE } from '@/components/ui/icon'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
 import { motionOf } from '@/themes/motion'
@@ -31,6 +36,7 @@ import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
 import { ShipmentTable } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
+import { VehicleTile } from './VehicleTile'
 
 import { SHIPMENTS, DRIVERS, HUBS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
@@ -51,6 +57,7 @@ import {
   loadRate,
   urgentPendingShipments,
 } from '~/utils/dispatch'
+import { CAUTION_ICON, DEPARTURE_CHECK_ICON } from '~/utils/iconMeta'
 import {
   driverLoad,
   hubCity,
@@ -59,6 +66,9 @@ import {
   unassignedShipments,
 } from '~/utils/shipment'
 import { DUTY_STATUS_META } from '~/utils/statusMeta'
+
+/** 数値カードの右上に置く絵。対象を表す寸法で、文字より沈めた色 */
+const STAT_ICON_SX = { fontSize: ICON_SIZE.feature, color: 'text.secondary' }
 
 const STEP_LABELS = ['荷物と配車', 'ドライバー確認', '出発前点検']
 
@@ -217,6 +227,7 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='出荷待ち'
+                icon={<Inventory2Icon sx={STAT_ICON_SX} />}
                 value={`${pendingShipments.length}件`}
                 caption={
                   urgent.length > 0
@@ -228,6 +239,7 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='輸送中'
+                icon={<LocalShippingIcon sx={STAT_ICON_SX} />}
                 value={`${activeShipments.length}件`}
                 caption={`全 ${shipments.length}件中`}
               />
@@ -235,6 +247,7 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='空き車両'
+                icon={<EventAvailableIcon sx={STAT_ICON_SX} />}
                 value={`${freeDrivers.length}台`}
                 caption={`出発する車両 ${departing.length}台`}
               />
@@ -242,6 +255,7 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='出発前点検'
+                icon={<FactCheckIcon sx={STAT_ICON_SX} />}
                 value={`${clearedCount}/${departing.length}台`}
                 caption={
                   departing.length === 0
@@ -368,8 +382,18 @@ export const PrepareView = () => {
                             <span className='sub'>{d.phone}</span>
                           </td>
                           <td>
-                            {d.vehicle}
-                            <span className='sub'>{d.licensePlate}</span>
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 2.5,
+                              }}>
+                              <VehicleTile vehicle={d.vehicle} />
+                              <Box>
+                                {d.vehicle}
+                                <span className='sub'>{d.licensePlate}</span>
+                              </Box>
+                            </Box>
                           </td>
                           <td>
                             {cargo.length > 0 ? (
@@ -509,6 +533,7 @@ export const PrepareView = () => {
                         pt: 4,
                         pb: 2,
                       }}>
+                      <VehicleTile vehicle={driver.vehicle} />
                       <Box sx={{ minWidth: 0, flex: '1 1 240px' }}>
                         <Typography
                           component='h3'
@@ -528,9 +553,34 @@ export const PrepareView = () => {
                         <Typography
                           sx={{ fontSize: 13, color: 'text.secondary' }}>
                           {`荷物 ${cargo.length}件・${weight.toLocaleString()} kg・まず ${hubCity(cargo[0].destinationHub)} へ`}
-                          {cautions.length > 0 &&
-                            `・注意: ${cautions.join('、')}`}
                         </Typography>
+                        {cautions.length > 0 && (
+                          <Box
+                            component='ul'
+                            aria-label='積荷の注意'
+                            sx={{
+                              listStyle: 'none',
+                              m: 0,
+                              mt: 1.5,
+                              p: 0,
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 1.5,
+                            }}>
+                            {cautions.map((c) => {
+                              const CautionIcon = CAUTION_ICON[c]
+                              return (
+                                <li key={c}>
+                                  <StatusBadge
+                                    label={c}
+                                    tone='warning'
+                                    icon={<CautionIcon />}
+                                  />
+                                </li>
+                              )
+                            })}
+                          </Box>
+                        )}
                       </Box>
                       <StatusBadge
                         label={
@@ -556,6 +606,7 @@ export const PrepareView = () => {
                       const checkedItem = checked.has(
                         checkKey(driver.id, item.id)
                       )
+                      const ItemIcon = DEPARTURE_CHECK_ICON[item.id]
                       return (
                         <Box
                           key={item.id}
@@ -601,6 +652,14 @@ export const PrepareView = () => {
                               sx={{ fontSize: 22, color: 'text.secondary' }}
                             />
                           )}
+                          <ItemIcon
+                            aria-hidden='true'
+                            sx={{
+                              fontSize: ICON_SIZE.control,
+                              color: 'text.secondary',
+                              flexShrink: 0,
+                            }}
+                          />
                           <Box sx={{ minWidth: 0 }}>
                             <Typography
                               sx={{

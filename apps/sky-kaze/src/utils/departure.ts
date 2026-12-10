@@ -72,10 +72,12 @@ export const pendingDepartures = (
   checked: Set<string>
 ): Departure[] => list.filter((d) => !isCleared(d.driver.id, checked))
 
+export type CargoCaution = '温度管理' | '割れ物' | '精密機器' | '火気厳禁'
+
 /** 積荷の扱いで気を付けること。特記事項から拾う */
-export const cargoCautions = (shipments: Shipment[]): string[] => {
+export const cargoCautions = (shipments: Shipment[]): CargoCaution[] => {
   const text = shipments.map((s) => s.specialInstructions).join(' ')
-  const cautions: string[] = []
+  const cautions: CargoCaution[] = []
   if (/冷凍|冷蔵|℃/.test(text)) cautions.push('温度管理')
   if (/割れ物|天地無用/.test(text)) cautions.push('割れ物')
   if (/精密|衝撃/.test(text)) cautions.push('精密機器')

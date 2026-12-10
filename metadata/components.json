@@ -1053,6 +1053,26 @@
         }
       }
     },
+    "statusBadge": {
+      "name": "StatusBadge",
+      "category": "UI",
+      "story": "Components/UI/StatusBadge",
+      "storyFile": "src/stories/04-Components/UI/StatusBadge/StatusBadge.stories.tsx",
+      "import": "@/components/ui/status-badge",
+      "description": "状態を示す小片。淡い面 + 文字色に抑え、絵（アイコン）と表示名の両方で状態を伝える。\n\n一覧の全行に強い塗りを並べると、本当に見るべき行が埋もれる。\n塗りの強い StatusTag は申請の段階のように「行の主題」になる場面に、\nこちらは表や一覧の中で状態を添える場面に使う。\n\nKazeLogistics で組んだものを DS に取り込んだ。",
+      "props": {
+        "label": {
+          "control": "text"
+        },
+        "tone": {
+          "control": "select",
+          "options": ["success", "warning", "error", "info", "neutral"]
+        },
+        "plain": {
+          "control": "boolean"
+        }
+      }
+    },
     "statusTag": {
       "name": "StatusTag",
       "category": "UI/Tag",

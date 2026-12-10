@@ -15,3 +15,17 @@ export type CustomIconProps = SvgIconProps & {
    */
   variant?: 'filled' | 'outlined'
 }
+
+/**
+ * アイコンの寸法（px）。置き場所の役割で決める
+ * - inline: 文字と並べる（バッジ・表のセル・補足）
+ * - control: 操作部品の中（ボタン・入力欄）
+ * - feature: 見出しやカードで対象そのものを表す
+ */
+export const ICON_SIZE = {
+  inline: 16,
+  control: 20,
+  feature: 24,
+} as const
+
+export type IconSizeRole = keyof typeof ICON_SIZE

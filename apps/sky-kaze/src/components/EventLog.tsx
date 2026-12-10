@@ -102,11 +102,10 @@ export const EventLog = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 12,
-                    fontWeight: 700,
                     flexShrink: 0,
+                    '& .MuiSvgIcon-root': { fontSize: 14 },
                   }}>
-                  {meta.symbol}
+                  {meta.icon}
                 </Box>
                 <Typography sx={{ fontSize: 13, lineHeight: '20px' }}>
                   {log.message}
