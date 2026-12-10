@@ -27,11 +27,13 @@ import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
 import { motionOf } from '@/themes/motion'
 
-import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
+import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
+import { ShipmentTable } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 
 import { SHIPMENTS, DRIVERS, HUBS } from '~/data/logistics'
+import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import {
   drivingHoursLevel,
@@ -39,10 +41,11 @@ import {
   urgentPendingShipments,
 } from '~/utils/dispatch'
 import {
-  PRIORITY_META,
-  ROSTER_STATUS_META,
-  SHIPMENT_STATUS_META,
-} from '~/utils/statusMeta'
+  driverLoad,
+  shipmentStage,
+  unassignedShipments,
+} from '~/utils/shipment'
+import { ROSTER_STATUS_META } from '~/utils/statusMeta'
 
 interface CheckItem {
   id: string
@@ -65,7 +68,7 @@ const STEP_LABELS = ['荷物確認', '出発前点検', 'ドライバー確認']
 
 /** 各ステップで担当が確かめること。区画見出しの横に置く */
 const STEP_INSTRUCTIONS = [
-  '内容・ルート・優先度に誤りがないか確認します',
+  '納期の近い順に並びます。追跡番号から詳細を開き、担当を割り当てます',
   `全${CHECKLIST.length}項目を確認すると配送を開始できます`,
   '出発できるドライバーと積載の余裕を確認します',
 ]
@@ -82,6 +85,17 @@ const PRIORITY_OPTIONS = [
   { value: 'same_day', label: '当日' },
 ]
 
+const EMPTY_NEW_SHIPMENT = {
+  contents: '',
+  senderCompany: '',
+  receiverCompany: '',
+  originHub: '',
+  destinationHub: '',
+  weight: '',
+  priority: 'standard' as 'standard' | 'express' | 'same_day',
+  specialInstructions: '',
+}
+
 const DRIVING_HOURS_NOTE = {
   ok: null,
   warning: '上限が近い',
@@ -93,19 +107,13 @@ export const PrepareView = () => {
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'))
   const setViewMode = useSimulation((s) => s.setViewMode)
   const play = useSimulation((s) => s.play)
+  const shipments = useShipments((s) => s.shipments)
+  const addShipment = useShipments((s) => s.add)
+  const openShipment = useShipments((s) => s.open)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [activeStep, setActiveStep] = useState(0)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
-  const [newShipment, setNewShipment] = useState({
-    contents: '',
-    senderCompany: '',
-    receiverCompany: '',
-    originHub: '',
-    destinationHub: '',
-    weight: '',
-    priority: 'standard' as 'standard' | 'express' | 'same_day',
-    specialInstructions: '',
-  })
+  const [newShipment, setNewShipment] = useState(EMPTY_NEW_SHIPMENT)
 
   const toggleCheck = (id: string) => {
     setChecked((prev) => {
@@ -123,43 +131,46 @@ export const PrepareView = () => {
     setChecked(allChecked ? new Set() : new Set(CHECKLIST.map((c) => c.id)))
   }
 
+  const weightValue = Number(newShipment.weight)
+  const sameHub =
+    newShipment.originHub !== '' &&
+    newShipment.originHub === newShipment.destinationHub
+  const canSubmitShipment =
+    newShipment.contents.trim() !== '' &&
+    newShipment.originHub !== '' &&
+    newShipment.destinationHub !== '' &&
+    !sameHub &&
+    Number.isFinite(weightValue) &&
+    weightValue > 0
+
   const handleAddShipment = () => {
-    if (
-      !newShipment.contents ||
-      !newShipment.originHub ||
-      !newShipment.destinationHub
-    ) {
-      toast.error('必須項目を入力してください')
+    if (!canSubmitShipment) {
+      toast.error('内容物・拠点・重量を入力してください')
       return
     }
-    toast.success(`新規配送を追加しました: ${newShipment.contents}`)
+    const added = addShipment({ ...newShipment, weight: weightValue })
     setAddDialogOpen(false)
-    setNewShipment({
-      contents: '',
-      senderCompany: '',
-      receiverCompany: '',
-      originHub: '',
-      destinationHub: '',
-      weight: '',
-      priority: 'standard',
-      specialInstructions: '',
-    })
+    setNewShipment(EMPTY_NEW_SHIPMENT)
+    // 追加した荷物をそのまま開く。続けて担当を割り当てられる
+    openShipment(added.id)
+    toast.success(
+      `${added.trackingNo} を追加しました。担当を割り当ててください`
+    )
   }
 
-  const pendingShipments = SHIPMENTS.filter((s) =>
-    ['awaiting_pickup', 'picked_up', 'sorting'].includes(s.status)
+  const pendingShipments = shipments.filter(
+    (s) => shipmentStage(s) === 'pending'
   )
-  const activeShipments = SHIPMENTS.filter((s) =>
-    ['in_transit', 'out_for_delivery', 'at_hub'].includes(s.status)
-  )
+  const activeShipments = shipments.filter((s) => shipmentStage(s) === 'moving')
+  const unassigned = unassignedShipments(shipments)
   const availableDrivers = DRIVERS.filter((d) => d.status === 'available')
   const categories = [...new Set(CHECKLIST.map((c) => c.category))]
-  const allShipments = [...pendingShipments, ...activeShipments]
-  const urgent = urgentPendingShipments(allShipments)
+  const openCount = pendingShipments.length + activeShipments.length
+  const urgent = urgentPendingShipments(shipments)
 
   const isLastStep = activeStep === STEP_LABELS.length - 1
   // 荷物が 1 件も無ければ先へ進めない。点検は最後にまとめて止める
-  const canGoNext = activeStep !== 0 || allShipments.length > 0
+  const canGoNext = activeStep !== 0 || openCount > 0
 
   const handleStart = () => {
     if (!allChecked) return
@@ -209,7 +220,7 @@ export const PrepareView = () => {
               <StatCard
                 label='輸送中'
                 value={`${activeShipments.length}件`}
-                caption={`全 ${SHIPMENTS.length}件中`}
+                caption={`全 ${shipments.length}件中`}
               />
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
@@ -231,8 +242,8 @@ export const PrepareView = () => {
             </Grid>
           </Grid>
 
-          {/* ── 例外: 当日便がまだ集荷できていない ── */}
-          {urgent.length > 0 && (
+          {/* ── 例外: 出発までに片付けること ── */}
+          {(urgent.length > 0 || unassigned.length > 0) && (
             <Box
               role='status'
               sx={{
@@ -250,13 +261,25 @@ export const PrepareView = () => {
                 aria-hidden='true'
                 sx={{ fontSize: 20, mt: 0.5, flexShrink: 0 }}
               />
-              <Typography sx={{ fontSize: 14, color: 'text.primary' }}>
-                <Box component='span' sx={{ fontWeight: 700 }}>
-                  当日便 {urgent.length}件がまだ集荷待ちです。
-                </Box>{' '}
-                {urgent.map((s) => s.trackingNo).join('、')}{' '}
-                を先に手配してください。
-              </Typography>
+              <Box sx={{ fontSize: 14, color: 'text.primary', minWidth: 0 }}>
+                {urgent.length > 0 && (
+                  <Typography sx={{ fontSize: 14 }}>
+                    <Box component='span' sx={{ fontWeight: 700 }}>
+                      当日便 {urgent.length}件がまだ集荷待ちです。
+                    </Box>{' '}
+                    {urgent.map((s) => s.trackingNo).join('、')}{' '}
+                    を先に手配してください。
+                  </Typography>
+                )}
+                {unassigned.length > 0 && (
+                  <Typography sx={{ fontSize: 14 }}>
+                    <Box component='span' sx={{ fontWeight: 700 }}>
+                      担当が決まっていない荷物が {unassigned.length}件あります。
+                    </Box>{' '}
+                    一覧の「割り当てる」からドライバーを選んでください。
+                  </Typography>
+                )}
+              </Box>
             </Box>
           )}
 
@@ -281,59 +304,10 @@ export const PrepareView = () => {
           {activeStep === 0 && (
             <Panel
               title='出荷予定の荷物'
-              meta={`${allShipments.length}件`}
+              meta={`全 ${shipments.length}件`}
               description={STEP_INSTRUCTIONS[0]}
               flush>
-              {/* 列を潰さず、狭い画面では表ごと横に送る */}
-              <Box sx={{ overflowX: 'auto' }}>
-                <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 820 }}>
-                  <thead>
-                    <tr>
-                      <th scope='col'>追跡番号</th>
-                      <th scope='col'>優先度</th>
-                      <th scope='col'>内容・荷主</th>
-                      <th scope='col'>ルート</th>
-                      <th scope='col' className='num'>
-                        重量
-                      </th>
-                      <th scope='col'>状態</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {allShipments.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <Box component='span' sx={IDENTIFIER_SX}>
-                            {s.trackingNo}
-                          </Box>
-                        </td>
-                        <td>
-                          <StatusBadge {...PRIORITY_META[s.priority]} plain />
-                        </td>
-                        <td>
-                          {s.contents}
-                          <span className='sub'>
-                            {s.sender.company} → {s.receiver.company}
-                          </span>
-                        </td>
-                        <td className='nowrap'>
-                          <Box
-                            component='span'
-                            sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                            {s.originHub} → {s.destinationHub}
-                          </Box>
-                        </td>
-                        <td className='num nowrap'>
-                          {s.weight.toLocaleString()} kg
-                        </td>
-                        <td>
-                          <StatusBadge {...SHIPMENT_STATUS_META[s.status]} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Box>
-              </Box>
+              <ShipmentTable />
             </Panel>
           )}
 
@@ -463,7 +437,11 @@ export const PrepareView = () => {
                   </thead>
                   <tbody>
                     {DRIVERS.map((d) => {
-                      const rate = loadRate(d)
+                      const load = driverLoad(d, shipments, SHIPMENTS)
+                      const rate = loadRate({
+                        currentLoadWeight: load,
+                        maxLoadWeight: d.maxLoadWeight,
+                      })
                       const hoursNote =
                         DRIVING_HOURS_NOTE[
                           drivingHoursLevel(d.totalDrivingHours)
@@ -520,7 +498,7 @@ export const PrepareView = () => {
                               </Box>
                             </Box>
                             <span className='sub'>
-                              {d.currentLoadWeight.toLocaleString()} /{' '}
+                              {load.toLocaleString()} /{' '}
                               {d.maxLoadWeight.toLocaleString()} kg
                             </span>
                           </td>
@@ -623,11 +601,7 @@ export const PrepareView = () => {
         onCancel={() => setAddDialogOpen(false)}
         submitText='追加する'
         maxWidth='sm'
-        submitDisabled={
-          !newShipment.contents ||
-          !newShipment.originHub ||
-          !newShipment.destinationHub
-        }>
+        submitDisabled={!canSubmitShipment}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
           <CustomTextField
             label='内容物'
@@ -673,6 +647,10 @@ export const PrepareView = () => {
             <CustomSelect
               label='到着拠点'
               required
+              error={sameHub}
+              helperText={
+                sameHub ? '出発拠点と別の拠点を選んでください' : undefined
+              }
               value={newShipment.destinationHub}
               options={HUB_OPTIONS}
               onChange={(_, value) =>
@@ -683,6 +661,7 @@ export const PrepareView = () => {
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
             <CustomTextField
               label='重量 (kg)'
+              required
               type='number'
               placeholder='例: 500'
               value={newShipment.weight}

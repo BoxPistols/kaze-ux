@@ -1,0 +1,380 @@
+import { describe, expect, it } from 'vitest'
+
+import { DRIVERS, SHIPMENTS, type Shipment } from '~/data/logistics'
+import { buildShipment, useShipments } from '~/data/shipmentStore'
+import {
+  EMPTY_SHIPMENT_FILTER,
+  checkAssign,
+  deliveredOnTime,
+  deliveryRisk,
+  driverLoad,
+  estimateFee,
+  filterShipments,
+  hubCity,
+  hubDistanceKm,
+  isReassignable,
+  localDay,
+  onTimeRate,
+  routeLabel,
+  shipmentMilestones,
+  shipmentStage,
+  sortByUrgency,
+  unassignedShipments,
+} from '~/utils/shipment'
+
+const base = SHIPMENTS[0]
+const make = (over: Partial<Shipment>): Shipment => ({ ...base, ...over })
+
+describe('地名の表示', () => {
+  it('拠点コードを地名にする', () => {
+    expect(hubCity('TKY-C')).toBe('東京')
+    expect(routeLabel({ originHub: 'TKY-C', destinationHub: 'NGY-C' })).toBe(
+      '東京 → 名古屋'
+    )
+  })
+
+  it('未登録のコードはそのまま返す', () => {
+    expect(hubCity('XXX-9')).toBe('XXX-9')
+  })
+})
+
+describe('deliveryRisk', () => {
+  const today = '2026-12-10'
+
+  it('納期を過ぎた未配達は遅延', () => {
+    expect(
+      deliveryRisk(
+        make({ status: 'in_transit', estimatedDelivery: '2026-12-09' }),
+        today
+      )
+    ).toBe('late')
+  })
+
+  it('当日が納期なら本日納期', () => {
+    expect(
+      deliveryRisk(
+        make({ status: 'in_transit', estimatedDelivery: '2026-12-10' }),
+        today
+      )
+    ).toBe('due_today')
+  })
+
+  it('配達済み・返送は納期の判定から外す', () => {
+    expect(
+      deliveryRisk(
+        make({ status: 'delivered', estimatedDelivery: '2026-12-01' }),
+        today
+      )
+    ).toBe('done')
+    expect(
+      deliveryRisk(
+        make({ status: 'returned', estimatedDelivery: '2026-12-01' }),
+        today
+      )
+    ).toBe('done')
+  })
+})
+
+describe('納期遵守', () => {
+  it('納期当日までの配達は遵守', () => {
+    expect(
+      deliveredOnTime({
+        deliveredAt: '2026-12-10',
+        estimatedDelivery: '2026-12-10',
+      })
+    ).toBe(true)
+    expect(
+      deliveredOnTime({
+        deliveredAt: '2026-12-11',
+        estimatedDelivery: '2026-12-10',
+      })
+    ).toBe(false)
+  })
+
+  it('配達済みが無ければ率は null（0% と区別する）', () => {
+    expect(onTimeRate([make({ deliveredAt: null })])).toBeNull()
+  })
+
+  it('配達済みだけで率を出す', () => {
+    expect(
+      onTimeRate([
+        make({ deliveredAt: '2026-12-10', estimatedDelivery: '2026-12-10' }),
+        make({ deliveredAt: '2026-12-12', estimatedDelivery: '2026-12-10' }),
+        make({ deliveredAt: null }),
+      ])
+    ).toBe(50)
+  })
+})
+
+describe('shipmentMilestones', () => {
+  it('集荷待ちは「集荷」が現在地で、時刻は予定', () => {
+    const steps = shipmentMilestones(
+      make({ status: 'awaiting_pickup', actualPickup: null })
+    )
+    expect(steps.map((s) => s.state)).toEqual([
+      'done',
+      'current',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ])
+    expect(steps[1].planned).toBe(true)
+  })
+
+  it('配達完了は最後の節目まで済み', () => {
+    const steps = shipmentMilestones(
+      make({ status: 'delivered', deliveredAt: '2026-12-10' })
+    )
+    expect(steps[4].planned).toBe(false)
+    expect(steps.every((s) => s.state === 'done')).toBe(true)
+  })
+
+  it('返送は最後の節目の名前を変える', () => {
+    expect(shipmentMilestones(make({ status: 'returned' }))[4].label).toBe(
+      '返送'
+    )
+  })
+})
+
+describe('配車の判定', () => {
+  const driver = { ...DRIVERS[0], maxLoadWeight: 1000, currentLoadWeight: 400 }
+  const target = make({ id: 'T1', driver: null, weight: 500 })
+
+  it('台帳の積載量を起点に、付け替えた分だけ増やす', () => {
+    const added = make({ id: 'T2', driver: driver.id, status: 'sorting' })
+    expect(driverLoad(driver, [], [])).toBe(400)
+    expect(driverLoad(driver, [{ ...added, weight: 300 }], [])).toBe(700)
+  })
+
+  it('最初から担当していた荷物を外すと、その分だけ減る', () => {
+    const held = make({
+      id: 'T3',
+      driver: driver.id,
+      status: 'sorting',
+      weight: 150,
+    })
+    expect(driverLoad(driver, [{ ...held, driver: null }], [held])).toBe(250)
+  })
+
+  it('余裕があれば積める', () => {
+    const check = checkAssign(driver, target, [target], [target])
+    expect(check).toEqual({ ok: true, block: null, remaining: 100 })
+  })
+
+  it('積載を超えるなら積めない', () => {
+    const heavy = { ...target, weight: 700 }
+    const check = checkAssign(driver, heavy, [heavy], [heavy])
+    expect(check.ok).toBe(false)
+    expect(check.block).toBe('overweight')
+    expect(check.remaining).toBe(-100)
+  })
+
+  it('本人が担当中の荷物は二重に数えない', () => {
+    const mine = { ...target, driver: driver.id, status: 'sorting' as const }
+    // 台帳の 400kg には含まれていない新規の割当
+    const check = checkAssign(driver, mine, [mine], [])
+    expect(check.remaining).toBe(100)
+  })
+
+  it('勤務外・運転時間の上限は重さより先に止める', () => {
+    expect(
+      checkAssign({ ...driver, status: 'off_duty' }, target, [], []).block
+    ).toBe('off_duty')
+    expect(
+      checkAssign({ ...driver, totalDrivingHours: 9 }, target, [], []).block
+    ).toBe('hours')
+  })
+
+  it('走り出した荷物は付け替えられない', () => {
+    expect(isReassignable({ status: 'awaiting_pickup' })).toBe(true)
+    expect(isReassignable({ status: 'in_transit' })).toBe(false)
+    expect(isReassignable({ status: 'delivered' })).toBe(false)
+  })
+
+  it('未割当は、これから運ぶ荷物だけ数える', () => {
+    const list = [
+      make({ id: 'a', driver: null, status: 'awaiting_pickup' }),
+      make({ id: 'b', driver: null, status: 'delivered' }),
+      make({ id: 'c', driver: 'D001', status: 'awaiting_pickup' }),
+    ]
+    expect(unassignedShipments(list).map((s) => s.id)).toEqual(['a'])
+  })
+})
+
+describe('filterShipments', () => {
+  const list = [
+    make({
+      id: 'a',
+      trackingNo: 'KL-1',
+      contents: '冷凍食品',
+      status: 'awaiting_pickup',
+      priority: 'same_day',
+      driver: null,
+      originHub: 'TKY-C',
+      destinationHub: 'OSK-C',
+    }),
+    make({
+      id: 'b',
+      trackingNo: 'KL-2',
+      contents: '電子部品',
+      status: 'in_transit',
+      priority: 'standard',
+      driver: 'D001',
+      originHub: 'NGY-C',
+      destinationHub: 'FUK-D',
+    }),
+    make({ id: 'c', trackingNo: 'KL-3', status: 'delivered', driver: 'D001' }),
+  ]
+  const ids = (f: Partial<typeof EMPTY_SHIPMENT_FILTER>) =>
+    filterShipments(list, { ...EMPTY_SHIPMENT_FILTER, ...f }).map((s) => s.id)
+
+  it('条件が無ければ全件', () => {
+    expect(ids({})).toEqual(['a', 'b', 'c'])
+  })
+
+  it('追跡番号・内容・地名で探せる（大文字小文字を区別しない）', () => {
+    expect(ids({ query: 'kl-2' })).toEqual(['b'])
+    expect(ids({ query: '冷凍' })).toEqual(['a'])
+    expect(ids({ query: '大阪' })).toEqual(['a'])
+    expect(ids({ query: ' 福岡 ' })).toEqual(['b'])
+  })
+
+  it('区分・未割当を組み合わせられる', () => {
+    expect(ids({ stage: 'pending' })).toEqual(['a'])
+    expect(ids({ stage: 'closed' })).toEqual(['c'])
+    expect(ids({ stage: 'open' })).toEqual(['a', 'b'])
+    expect(ids({ query: '部品', stage: 'moving' })).toEqual(['b'])
+    expect(ids({ unassignedOnly: true })).toEqual(['a'])
+  })
+
+  it('納期超過 → 本日納期 → 優先度 → 納期の近い順に並べる', () => {
+    const today = '2026-12-10'
+    const sorted = sortByUrgency(
+      [
+        make({
+          id: 'std',
+          status: 'sorting',
+          priority: 'standard',
+          estimatedDelivery: '2026-12-12',
+        }),
+        make({
+          id: 'done',
+          status: 'delivered',
+          priority: 'same_day',
+          estimatedDelivery: '2026-12-01',
+        }),
+        make({
+          id: 'exp-far',
+          status: 'sorting',
+          priority: 'express',
+          estimatedDelivery: '2026-12-14',
+        }),
+        make({
+          id: 'exp-near',
+          status: 'sorting',
+          priority: 'express',
+          estimatedDelivery: '2026-12-11',
+        }),
+        make({
+          id: 'today',
+          status: 'sorting',
+          priority: 'standard',
+          estimatedDelivery: '2026-12-10',
+        }),
+        make({
+          id: 'late',
+          status: 'in_transit',
+          priority: 'standard',
+          estimatedDelivery: '2026-12-08',
+        }),
+      ],
+      today
+    )
+    expect(sorted.map((s) => s.id)).toEqual([
+      'late',
+      'today',
+      'exp-near',
+      'exp-far',
+      'std',
+      'done',
+    ])
+  })
+
+  it('区分は状態から決まる', () => {
+    expect(shipmentStage({ status: 'sorting' })).toBe('pending')
+    expect(shipmentStage({ status: 'out_for_delivery' })).toBe('moving')
+    expect(shipmentStage({ status: 'cancelled' })).toBe('closed')
+  })
+})
+
+describe('料金の見積り', () => {
+  it('東京〜大阪の直線距離はおよそ 400km', () => {
+    const km = hubDistanceKm('TKY-C', 'OSK-C')
+    expect(km).toBeGreaterThan(350)
+    expect(km).toBeLessThan(450)
+  })
+
+  it('未登録の拠点は距離 0', () => {
+    expect(hubDistanceKm('TKY-C', 'XXX')).toBe(0)
+  })
+
+  it('内訳の合計が総額に一致する', () => {
+    const fee = estimateFee({
+      originHub: 'TKY-C',
+      destinationHub: 'OSK-C',
+      weight: 100,
+      priority: 'express',
+    })
+    expect(fee.totalFee).toBe(
+      fee.baseFee + fee.distanceFee + fee.weightFee + fee.surcharge
+    )
+    expect(fee.surcharge).toBeGreaterThan(0)
+  })
+})
+
+describe('荷物の追加', () => {
+  const input = {
+    contents: ' 医薬品 ',
+    senderCompany: 'A社',
+    receiverCompany: '',
+    originHub: 'TKY-C',
+    destinationHub: 'OSK-C',
+    weight: 40,
+    priority: 'same_day' as const,
+    specialInstructions: '',
+  }
+
+  it('現地日付の追跡番号と、重ならない連番を振る', () => {
+    const now = new Date(2026, 11, 10, 8, 0)
+    const s = buildShipment(input, SHIPMENTS, now)
+    expect(s.id).toBe('S011')
+    expect(s.trackingNo).toBe('KL-20261210-0011')
+    expect(localDay(now)).toBe('2026-12-10')
+  })
+
+  it('当日便は当日が納期、担当は未定、集荷待ちで始まる', () => {
+    const s = buildShipment(input, SHIPMENTS, new Date(2026, 11, 10, 8, 0))
+    expect(s.estimatedDelivery).toBe('2026-12-10')
+    expect(s.driver).toBeNull()
+    expect(s.status).toBe('awaiting_pickup')
+    expect(s.contents).toBe('医薬品')
+    expect(s.receiver.company).toBe('未登録')
+  })
+
+  it('集荷時刻を過ぎていたら集荷予定は翌日', () => {
+    const s = buildShipment(input, SHIPMENTS, new Date(2026, 11, 10, 15, 0))
+    expect(new Date(s.scheduledPickup).getDate()).toBe(11)
+  })
+
+  it('台帳に追加され、担当を付け替えられる', () => {
+    useShipments.getState().reset()
+    const added = useShipments.getState().add(input)
+    expect(useShipments.getState().shipments[0].id).toBe(added.id)
+    useShipments.getState().assign(added.id, 'D003')
+    expect(useShipments.getState().shipments[0].driver).toBe('D003')
+    useShipments.getState().assign(added.id, null)
+    expect(useShipments.getState().shipments[0].driver).toBeNull()
+    useShipments.getState().reset()
+    expect(useShipments.getState().shipments).toHaveLength(SHIPMENTS.length)
+  })
+})

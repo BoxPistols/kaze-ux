@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/icon-button'
 import { motionOf } from '@/themes/motion'
 
+import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 
 import { SHIPMENTS, DRIVERS, findHub } from '~/data/logistics'
+import { useShipments } from '~/data/shipmentStore'
 import {
   useSimulation,
   DRIVER_STATUS_COLOR,
@@ -73,6 +75,7 @@ const DetailRow = ({
 )
 
 export const DriverPanel = () => {
+  const openShipment = useShipments((s) => s.open)
   const positions = useSimulation((s) => s.positions)
   const incidents = useSimulation((s) => s.incidents)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
@@ -440,15 +443,14 @@ export const DriverPanel = () => {
               borderColor: 'divider',
             }}>
             {/* 荷物の状態は出さない。車両の状態（上のバッジ）と食い違って見える */}
-            <Typography
-              sx={{
-                fontWeight: 700,
-                fontSize: 13,
-                fontVariantNumeric: 'tabular-nums',
-                mb: 1,
-              }}>
+            <Box
+              component='button'
+              type='button'
+              aria-label={`${shipment.trackingNo} の詳細を開く`}
+              onClick={() => openShipment(shipment.id)}
+              sx={{ ...LINK_BUTTON_SX, fontSize: 13, mb: 1 }}>
               {shipment.trackingNo}
-            </Typography>
+            </Box>
             <Typography sx={{ fontSize: 14 }}>{shipment.contents}</Typography>
             <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
               {shipment.weight.toLocaleString()} kg・

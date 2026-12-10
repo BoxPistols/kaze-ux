@@ -17,11 +17,13 @@ import { IconButton } from '@/components/ui/icon-button'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
 
-import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
+import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
+import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 
-import { SHIPMENTS, DRIVERS } from '~/data/logistics'
+import { DRIVERS } from '~/data/logistics'
+import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, INCIDENT_LABELS } from '~/data/simulation'
 import { downloadCsv, toCsv } from '~/utils/csv'
 import { formatDuration, summarizeIncidents } from '~/utils/dispatch'
@@ -31,6 +33,7 @@ import {
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
+import { deliveredOnTime, onTimeRate } from '~/utils/shipment'
 import {
   DRIVER_STATUS_META,
   INCIDENT_STATE_META,
@@ -48,6 +51,9 @@ const DRIVER_NAME = new Map(DRIVERS.map((d) => [d.id, d.name]))
 
 export const CompleteView = () => {
   const deliveryCount = useSimulation((s) => s.deliveryCount)
+  const shipments = useShipments((s) => s.shipments)
+  const openShipment = useShipments((s) => s.open)
+  const resetShipments = useShipments((s) => s.reset)
   const incidents = useSimulation((s) => s.incidents)
   const elapsedSeconds = useSimulation((s) => s.elapsedSeconds)
   const positions = useSimulation((s) => s.positions)
@@ -65,9 +71,13 @@ export const CompleteView = () => {
   const incidentSummary = summarizeIncidents(incidents)
   const openIncidents = rankIncidents(incidents)
   const resolvedIncidents = incidents.filter((i) => i.resolved)
-  const totalRevenue = SHIPMENTS.reduce((sum, s) => sum + s.cost, 0)
-  const totalWeight = SHIPMENTS.reduce((sum, s) => sum + s.weight, 0)
-  const movingCount = positions.filter((p) => p.status === 'moving').length
+  const totalRevenue = shipments.reduce((sum, s) => sum + s.cost, 0)
+  const totalWeight = shipments.reduce((sum, s) => sum + s.weight, 0)
+  const onTime = onTimeRate(shipments)
+  const deliveredCount = shipments.filter((s) => s.deliveredAt).length
+  const onTimeCount = shipments.filter(
+    (s) => deliveredOnTime(s) === true
+  ).length
   const elapsed = formatDuration(elapsedSeconds)
   const hasRun = elapsedSeconds > 0
 
@@ -91,7 +101,7 @@ export const CompleteView = () => {
   const handleExportCSV = () => {
     const csv = toCsv(
       ['追跡番号', '内容', '荷主', '届け先', '重量(kg)', '金額(円)', '状態'],
-      SHIPMENTS.map((s) => [
+      shipments.map((s) => [
         s.trackingNo,
         s.contents,
         s.sender.company,
@@ -102,7 +112,7 @@ export const CompleteView = () => {
       ])
     )
     downloadCsv('kaze-logistics-shipments.csv', csv)
-    toast.success(`${SHIPMENTS.length}件を CSV に出力しました`)
+    toast.success(`${shipments.length}件を CSV に出力しました`)
   }
 
   /** 監視画面へ移り、そのインシデントの対応パネルを開く */
@@ -172,16 +182,20 @@ export const CompleteView = () => {
           </Grid>
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
-              label='稼働車両'
-              value={`${positions.length}台`}
-              caption={`うち走行中 ${movingCount}台`}
+              label='納期遵守率'
+              value={onTime === null ? '—' : `${onTime}%`}
+              caption={
+                onTime === null
+                  ? '配達済みの荷物はまだありません'
+                  : `配達済み ${deliveredCount}件中 ${onTimeCount}件が納期内`
+              }
             />
           </Grid>
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
               label='取扱金額'
               value={formatCurrency(totalRevenue)}
-              caption={`${SHIPMENTS.length}件・${totalWeight.toLocaleString()} kg`}
+              caption={`${shipments.length}件・${totalWeight.toLocaleString()} kg`}
             />
           </Grid>
         </Grid>
@@ -368,7 +382,7 @@ export const CompleteView = () => {
           )}
 
           {/* ── 荷物別の実績 ── */}
-          <Panel title='荷物別の実績' meta={`${SHIPMENTS.length}件`} flush>
+          <Panel title='荷物別の実績' meta={`${shipments.length}件`} flush>
             <Box sx={{ overflowX: 'auto' }}>
               <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 760 }}>
                 <thead>
@@ -383,13 +397,18 @@ export const CompleteView = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {SHIPMENTS.map((s) => {
+                  {shipments.map((s) => {
                     const note = notes.find((n) => n.shipmentId === s.id)
                     const isInvoiced = invoiced.has(s.id)
                     return (
                       <tr key={s.id}>
                         <td>
-                          <Box component='span' sx={IDENTIFIER_SX}>
+                          <Box
+                            component='button'
+                            type='button'
+                            aria-label={`${s.trackingNo} の詳細を開く`}
+                            onClick={() => openShipment(s.id)}
+                            sx={LINK_BUTTON_SX}>
                             {s.trackingNo}
                           </Box>
                         </td>
@@ -456,7 +475,7 @@ export const CompleteView = () => {
       <FormDialog
         open={noteDialogOpen}
         title='配送メモを追加'
-        description={`${noteTarget ? (SHIPMENTS.find((s) => s.id === noteTarget)?.trackingNo ?? '') : ''} にメモを追加します`}
+        description={`${noteTarget ? (shipments.find((s) => s.id === noteTarget)?.trackingNo ?? '') : ''} にメモを追加します`}
         onSubmit={handleAddNote}
         onCancel={() => {
           setNoteDialogOpen(false)
@@ -485,6 +504,7 @@ export const CompleteView = () => {
         onCancel={() => setResetDialogOpen(false)}
         onConfirm={() => {
           reset()
+          resetShipments()
           setResetDialogOpen(false)
         }}
         title='最初からやり直しますか？'

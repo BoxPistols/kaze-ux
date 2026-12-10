@@ -19,6 +19,7 @@ import { skyTheme } from './theme/skyTheme'
 
 import { HeaderBar } from '~/components/HeaderBar'
 import { PrepareView } from '~/components/PrepareView'
+import { ShipmentDrawer } from '~/components/ShipmentDrawer'
 import { useSimulation, type LogEvent } from '~/data/simulation'
 
 const SimulationRunner = () => {
@@ -90,6 +91,9 @@ const App = () => {
             {viewMode === 'complete' && <CompleteView />}
           </Suspense>
         </PageErrorBoundary>
+
+        {/* 荷物の詳細。どのビューの一覧からでも開く */}
+        <ShipmentDrawer />
       </Box>
     </ThemeProvider>
   )
