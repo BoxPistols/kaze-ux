@@ -7,6 +7,7 @@ import {
   checkAssign,
   deliveredInRun,
   deliveredOnTime,
+  deliveryRecord,
   deliveryRisk,
   driverLoad,
   estimateFee,
@@ -466,5 +467,28 @@ describe('台帳の進行（depart / deliver）', () => {
     expect(done?.deliveredAt).toBe('2026-12-10')
     expect(done?.currentHub).toBe(done?.destinationHub)
     useShipments.getState().reset()
+  })
+})
+
+describe('deliveryRecord', () => {
+  it('届け終えていなければ null', () => {
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: null, estimatedDelivery: '2026-12-10' })
+      )
+    ).toBeNull()
+  })
+
+  it('納期内なら遅れ 0 日、過ぎていれば日数を返す', () => {
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: '2026-12-09', estimatedDelivery: '2026-12-10' })
+      )
+    ).toEqual({ deliveredDay: '2026-12-09', daysLate: 0 })
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: '2027-01-02', estimatedDelivery: '2026-12-30' })
+      )
+    ).toEqual({ deliveredDay: '2027-01-02', daysLate: 3 })
   })
 })

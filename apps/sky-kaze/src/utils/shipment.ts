@@ -84,6 +84,22 @@ export const deliveredOnTime = (
   return toDay(s.deliveredAt) <= toDay(s.estimatedDelivery)
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 配達の記録。届け終えていなければ null */
+export const deliveryRecord = (
+  s: Pick<Shipment, 'deliveredAt' | 'estimatedDelivery'>
+): { deliveredDay: string; daysLate: number } | null => {
+  if (!s.deliveredAt) return null
+  const deliveredDay = toDay(s.deliveredAt)
+  // 日付どうしの差。UTC の 0 時で揃え、夏時間や時刻の影響を受けない
+  const diff =
+    (Date.parse(`${deliveredDay}T00:00:00Z`) -
+      Date.parse(`${toDay(s.estimatedDelivery)}T00:00:00Z`)) /
+    DAY_MS
+  return { deliveredDay, daysLate: Math.max(0, Math.round(diff)) }
+}
+
 /** 納期遵守率（%）。配達済みが無ければ null（0% と区別する） */
 export const onTimeRate = (shipments: Shipment[]): number | null => {
   const results = shipments

@@ -27,6 +27,7 @@ import { formatCurrency } from '~/utils/format'
 import {
   ASSIGN_BLOCK_LABEL,
   checkAssign,
+  deliveryRecord,
   deliveryRisk,
   formatDay,
   formatDayTime,
@@ -335,6 +336,7 @@ export const ShipmentDrawer = () => {
 
   const shipment = shipments.find((s) => s.id === selectedId)
   const risk = shipment ? deliveryRisk(shipment, localDay(new Date())) : 'done'
+  const record = shipment ? deliveryRecord(shipment) : null
   const driver = shipment?.driver
     ? DRIVER_BY_ID.get(shipment.driver)
     : undefined
@@ -417,6 +419,35 @@ export const ShipmentDrawer = () => {
             <Section title='進み具合'>
               <Milestones steps={shipmentMilestones(shipment)} />
             </Section>
+
+            {record && (
+              <Section title='配達の記録'>
+                <Box component='dl' sx={{ m: 0 }}>
+                  <Row label='配達日'>{formatDay(record.deliveredDay)}</Row>
+                  <Row label='納期'>
+                    {formatDay(shipment.estimatedDelivery)}
+                    <Box
+                      component='span'
+                      sx={{
+                        ml: 2,
+                        fontWeight: 700,
+                        color:
+                          record.daysLate > 0
+                            ? 'error.textContrast'
+                            : 'success.textContrast',
+                      }}>
+                      {record.daysLate > 0
+                        ? `${record.daysLate}日遅れ`
+                        : '納期内'}
+                    </Box>
+                  </Row>
+                  <Row label='受領'>
+                    {shipment.receiver.company}
+                    {shipment.receiver.name && `（${shipment.receiver.name}）`}
+                  </Row>
+                </Box>
+              </Section>
+            )}
 
             <Section title='担当ドライバー'>
               {driver ? (
