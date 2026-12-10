@@ -36,6 +36,10 @@ export const Map3D = ({
   const { mode } = hookUseTheme()
   const theme = useTheme()
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // 動きの設定は ref で読む。effect の依存に入れると、設定を変えただけで
+  // 視点を動かし直してしまう（手で動かした視点や、止めた追従が戻る）
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
 
   useEffect(() => {
     if (mapContainer.current && !mapInstance.current) {
@@ -147,9 +151,9 @@ export const Map3D = ({
       zoom,
       pitch,
       bearing,
-      duration: mapDuration('tilt', reducedMotion),
+      duration: mapDuration('tilt', reducedMotionRef.current),
     })
-  }, [latitude, longitude, zoom, pitch, bearing, reducedMotion])
+  }, [latitude, longitude, zoom, pitch, bearing])
 
   return (
     <div style={{ position: 'relative' }}>

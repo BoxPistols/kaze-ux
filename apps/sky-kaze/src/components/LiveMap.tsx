@@ -91,6 +91,10 @@ export const LiveMap = () => {
   const tiltedRef = useRef(tilted)
   tiltedRef.current = tilted
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // 動きの設定は ref で読む。effect の依存に入れると、設定を変えただけで
+  // 視点を動かし直してしまう（手で動かした視点や、止めた追従が戻る）
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
   // 選んだ車両をカメラが追うか。手で地図を動かしたら追うのをやめる
   const followRef = useRef(false)
   const selectedAtRef = useRef(0)
@@ -124,10 +128,10 @@ export const LiveMap = () => {
       center: [dp.position.lng, dp.position.lat],
       zoom: mapZoom.focus,
       // 動きを減らす設定では、寄る動きを省いて結果の視点へ切り替える
-      duration: mapDuration('focus', reducedMotion),
+      duration: mapDuration('focus', reducedMotionRef.current),
     })
     // 地図を作り直したあと（別の画面から戻ったとき）も、選択中の車両へ寄り直す
-  }, [selectedDriverId, mapEpoch, reducedMotion])
+  }, [selectedDriverId, mapEpoch])
 
   // 立体表示の切替: 角度と向きをなめらかに変える
   useEffect(() => {
