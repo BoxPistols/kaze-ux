@@ -40,6 +40,19 @@ const meta: Meta = {
 
 export default meta
 
+/** 共通の層の使い方（見本として表示する） */
+const LAYER_USAGE = `import { addColumnLayer, addRouteLayers, startRouteFlow } from '@/components/map'
+
+map.on('style.load', () => {
+  addColumnLayer(map, 'hub-columns') // 量を示す柱（properties: color, height）
+  const ids = addRouteLayers(map)    // 経路（properties: color）
+  map.getSource(ids.traveledSource).setData(traveled)   // 進んだ区間
+  map.getSource(ids.remainingSource).setData(remaining) // これから進む区間
+})
+
+// 進んでいる間だけ流す。戻り値を呼ぶと止まる
+const stop = startRouteFlow(map)`
+
 const VIEW_OPTIONS: { value: MapCameraName; label: string }[] = [
   { value: 'flat', label: '真上（既定）' },
   { value: 'tilted', label: '立体' },
@@ -343,6 +356,26 @@ const MapAnd3DPage = () => (
           ],
         ]}
       />
+    </Section>
+
+    <Section
+      title='共通の層'
+      subtitle='経路と柱は @/components/map の関数で足す。太さ・濃さ・破線の流れはトークンに従うので、アプリは色と形（GeoJSON）だけを渡す。'>
+      <Box
+        component='pre'
+        sx={{
+          m: 0,
+          p: 3,
+          borderRadius: 2,
+          border: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.default',
+          fontSize: 13,
+          lineHeight: 1.7,
+          overflowX: 'auto',
+        }}>
+        {LAYER_USAGE}
+      </Box>
     </Section>
   </Box>
 )

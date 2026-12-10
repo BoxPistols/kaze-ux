@@ -109,6 +109,8 @@
 
 地図と立体表示の値（視点の角度・拡大率・動きの時間・経路の線・柱・マーカー）は
 `src/themes/mapTokens.ts` を単一ソースにする。アプリの中に独自の値を持たない。
+経路と柱の層は `@/components/map`（`addRouteLayers` / `addColumnLayer` /
+`startRouteFlow`）で足す。アプリは色と形だけを渡す。
 見本: Storybook の「Design Tokens / Map and 3D」
 
 ---
