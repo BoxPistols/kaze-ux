@@ -21,6 +21,8 @@ import { teamMembers as initialMembers } from '~/data/team'
 
 type MemberStatus = TeamMember['status']
 
+// 在席は絵を付けず点のままにする。色の点が在席の表し方として広く
+// 通じていて、名前の横で小さく読ませたい
 const PRESENCE_META: Record<MemberStatus, StatusMeta> = {
   online: { label: 'Online', tone: 'success' },
   busy: { label: 'Busy', tone: 'error' },
