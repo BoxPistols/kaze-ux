@@ -17,7 +17,7 @@ import { CustomToaster } from '@/components/ui/toast'
 
 import { skyTheme } from './theme/skyTheme'
 
-import { HeaderBar } from '~/components/HeaderBar'
+import { HEADER_HEIGHT, HeaderBar } from '~/components/HeaderBar'
 import { PrepareView } from '~/components/PrepareView'
 import { ShipmentDrawer } from '~/components/ShipmentDrawer'
 import { startLiveProgressSync } from '~/data/liveProgress'
@@ -26,7 +26,7 @@ import { useSimulation, type LogEvent } from '~/data/simulation'
 import { parseTrackingHash } from '~/utils/tracking'
 
 /** トーストを出す位置。ヘッダーの高さ + 余白 */
-const TOAST_OFFSET = { top: 64 }
+const TOAST_OFFSET = { top: HEADER_HEIGHT + 8 }
 
 const SimulationRunner = () => {
   const tick = useSimulation((s) => s.tick)
