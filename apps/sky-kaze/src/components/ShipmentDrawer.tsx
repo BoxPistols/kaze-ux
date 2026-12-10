@@ -458,7 +458,7 @@ export const ShipmentDrawer = () => {
                 component='a'
                 href={trackingHash(shipment.trackingNo)}
                 target='_blank'
-                rel='noopener'
+                rel='noopener noreferrer'
                 aria-label='お客様向けの追跡ページ（新しいタブで開きます）'
                 sx={{
                   display: 'inline-flex',
