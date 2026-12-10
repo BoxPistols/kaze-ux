@@ -466,7 +466,12 @@ export interface Shipment {
 }
 
 const today = new Date()
-const fmt = (d: Date) => d.toISOString().split('T')[0]
+// 端末の現地日付で YYYY-MM-DD を作る（toISOString は UTC のため、JST の朝は前日になる）
+const fmt = (d: Date) => {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
 const fmtTime = (d: Date, h: number, m: number) => {
   const t = new Date(d)
   t.setHours(h, m, 0, 0)
@@ -489,7 +494,7 @@ const daysAgoAt = (n: number, h: number, m: number) => {
 }
 const todayAt = (h: number, m: number) => fmtTime(today, h, m)
 
-export const SHIPMENTS: Shipment[] = [
+const RAW_SHIPMENTS: Shipment[] = [
   {
     id: 'S001',
     trackingNo: 'KL-20260318-0001',
@@ -791,3 +796,12 @@ export const SHIPMENTS: Shipment[] = [
     totalFee: 33200,
   },
 ]
+
+/**
+ * 追跡番号は受付日から作る。日付を固定で書くと、受付日（今日からの
+ * 相対日）と番号の日付が食い違う
+ */
+export const SHIPMENTS: Shipment[] = RAW_SHIPMENTS.map((s, i) => ({
+  ...s,
+  trackingNo: `KL-${s.createdAt.replace(/-/g, '')}-${String(i + 1).padStart(4, '0')}`,
+}))

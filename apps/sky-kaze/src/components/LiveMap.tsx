@@ -12,7 +12,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { elevation } from '@/themes/elevation'
 import { motionOf } from '@/themes/motion'
 
-import { HUBS, HUB_TYPE_LABELS, SHIPMENTS } from '~/data/logistics'
+import { HUBS, HUB_TYPE_LABELS } from '~/data/logistics'
+import { useShipments } from '~/data/shipmentStore'
 import {
   useSimulation,
   DRIVER_STATUS_COLOR,
@@ -20,6 +21,7 @@ import {
 } from '~/data/simulation'
 import { HUB_COLORS, LOGI_NAVY } from '~/theme/colors'
 import { selectionChanged } from '~/utils/markerSelection'
+import { isClosed } from '~/utils/shipment'
 
 export const LiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null)
@@ -129,9 +131,12 @@ export const LiveMap = () => {
       el.textContent = hub.code.split('-')[0]
 
       // 拠点popup: 名前・タイプ・荷物数
-      const shipmentsHere = SHIPMENTS.filter(
-        (s) => s.currentHub === hub.code
-      ).length
+      // 地図を開いた時点の台帳で数える（追加した荷物も含む）
+      const shipmentsHere = useShipments
+        .getState()
+        .shipments.filter(
+          (s) => s.currentHub === hub.code && !isClosed(s)
+        ).length
       const popup = new maplibregl.Popup({
         offset: 16,
         closeButton: false,
