@@ -272,3 +272,15 @@ export const canChooseHandover = (s: Pick<Shipment, 'status'>): boolean =>
   s.status !== 'delivered' &&
   s.status !== 'returned' &&
   s.status !== 'cancelled'
+
+/**
+ * 運行管理の一覧で知らせる受け取りの希望。
+ * 対面は既定なので知らせない（全行に付くと、変えた荷物が埋もれる）。
+ * 届け終えた荷物も知らせない（記録のほうを見る）
+ */
+export const notableHandoverRequest = (
+  s: Pick<Shipment, 'status' | 'handoverRequest'>
+): HandoverMethod | null =>
+  s.handoverRequest && s.handoverRequest !== 'in_person' && canChooseHandover(s)
+    ? s.handoverRequest
+    : null

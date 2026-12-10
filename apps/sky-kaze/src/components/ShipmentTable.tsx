@@ -10,13 +10,15 @@ import { useMemo, useState } from 'react'
 
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
+import { ICON_SIZE } from '@/components/ui/icon'
 
 import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
 import { RouteLine } from './RouteLine'
 import { StatusBadge } from './StatusBadge'
 
-import { DRIVERS, type Shipment } from '~/data/logistics'
+import { DRIVERS, HANDOVER_LABELS, type Shipment } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
+import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
   deliveryRisk,
   filterShipments,
@@ -30,6 +32,7 @@ import {
   type ShipmentFilter,
 } from '~/utils/shipment'
 import { PRIORITY_META, SHIPMENT_STATUS_META } from '~/utils/statusMeta'
+import { notableHandoverRequest } from '~/utils/tracking'
 
 const DRIVER_NAME = new Map(DRIVERS.map((d) => [d.id, d.name]))
 const SEARCH_WIDTH = 280
@@ -79,6 +82,22 @@ const countByStage = (shipments: Shipment[], stage: Stage): number =>
   stage === 'open'
     ? shipments.filter((s) => shipmentStage(s) !== 'closed').length
     : shipments.filter((s) => shipmentStage(s) === stage).length
+
+/** 受け取る人が選んだ受け取り方法。詳細を開かなくても一覧で気づけるようにする */
+const HandoverNote = ({ shipment }: { shipment: Shipment }) => {
+  const method = notableHandoverRequest(shipment)
+  if (!method) return null
+  const Icon = HANDOVER_ICON[method]
+  return (
+    <Box
+      component='span'
+      className='sub'
+      sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Icon aria-hidden='true' sx={{ fontSize: ICON_SIZE.inline }} />
+      受け取りの希望: {HANDOVER_LABELS[method]}
+    </Box>
+  )
+}
 
 export const ShipmentTable = () => {
   const shipments = useShipments((s) => s.shipments)
@@ -237,6 +256,7 @@ export const ShipmentTable = () => {
                       <span className='sub'>
                         {s.sender.company} → {s.receiver.company}
                       </span>
+                      <HandoverNote shipment={s} />
                     </td>
                     <td className='nowrap'>
                       <RouteLine
