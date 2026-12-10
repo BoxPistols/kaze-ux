@@ -30,8 +30,11 @@ export const WelcomeOverlay = () => {
         inset: 0,
         zIndex: MONITOR_LAYER.welcome,
         display: 'flex',
-        alignItems: 'center',
+        // 画面の中央ではなく、再生バーのすぐ上に置く。中央に置くと、
+        // 選んだ車両（地図の中央に来る）を案内が覆ってしまう
+        alignItems: 'flex-end',
         justifyContent: 'center',
+        pb: { xs: '188px', md: '100px' },
         pointerEvents: 'none',
       }}>
       <Box
