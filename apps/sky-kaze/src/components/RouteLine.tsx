@@ -37,17 +37,19 @@ export const RouteLine = ({
   return (
     <Box
       component='span'
+      role='img'
+      aria-label={`${origin}から${destination}（${label}）`}
       sx={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 2,
         whiteSpace: 'nowrap',
       }}>
-      <span>{origin}</span>
+      {/* 読み上げは上の 1 文にまとめ、中身は重ねて読ませない */}
+      <span aria-hidden='true'>{origin}</span>
       <Box
         component='span'
-        role='img'
-        aria-label={`から（${label}）`}
+        aria-hidden='true'
         sx={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -84,7 +86,7 @@ export const RouteLine = ({
           }}
         />
       </Box>
-      <span>{destination}</span>
+      <span aria-hidden='true'>{destination}</span>
     </Box>
   )
 }
