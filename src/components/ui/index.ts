@@ -114,6 +114,8 @@ export { AnimatedNumber } from './animated-number'
 export type { AnimatedNumberProps } from './animated-number'
 export { StatusBadge, STATUS_TONE_SX } from './status-badge'
 export type { StatusBadgeProps, StatusTone } from './status-badge'
+export { ChoiceCardGroup } from './choice-card'
+export type { ChoiceCardGroupProps, ChoiceCardOption } from './choice-card'
 
 // Icon components
 export { ICON_SIZE } from './icon'

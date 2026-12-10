@@ -309,6 +309,26 @@
         }
       }
     },
+    "choiceCardGroup": {
+      "name": "ChoiceCardGroup",
+      "category": "UI",
+      "story": "Components/UI/ChoiceCardGroup",
+      "storyFile": "src/stories/04-Components/UI/ChoiceCardGroup/ChoiceCardGroup.stories.tsx",
+      "import": "@/components/ui/choice-card",
+      "description": "カードの形をしたラジオボタンの組。2〜4 個の選択肢から 1 つを選び、選択肢ごとに説明を添えたい場面で使う。\n\n見た目はカードだが、中身は本物のラジオボタン（`fieldset` + `legend`）。\n矢印キーで選べて、読み上げでも「n 個のうち 1 つを選ぶ」と伝わる。\n選んだ印は枠の色だけに頼らず、内側の線とラジオの絵でも示す。\n\n選択肢が 5 個以上、または説明が要らないときは CustomSelect や ToggleButtonGroup を使う。\n\nKazeLogistics の追跡ページ（受け取り方法の選択）で組んだものを DS に取り込んだ。",
+      "props": {
+        "legend": {
+          "control": "text"
+        },
+        "columns": {
+          "control": "radio",
+          "options": ["1", "2", "3"]
+        },
+        "status": {
+          "control": "text"
+        }
+      }
+    },
     "connectionStatusChip": {
       "name": "ConnectionStatusChip",
       "category": "UI/Chip",
