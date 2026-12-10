@@ -20,6 +20,7 @@ import { skyTheme } from './theme/skyTheme'
 import { HeaderBar } from '~/components/HeaderBar'
 import { PrepareView } from '~/components/PrepareView'
 import { ShipmentDrawer } from '~/components/ShipmentDrawer'
+import { startShipmentSync } from '~/data/shipmentSync'
 import { useSimulation, type LogEvent } from '~/data/simulation'
 import { parseTrackingHash } from '~/utils/tracking'
 
@@ -84,6 +85,10 @@ const useTrackingRoute = (): string | null =>
 const App = () => {
   const viewMode = useSimulation((s) => s.viewMode)
   const trackingNo = useTrackingRoute()
+
+  // 追跡ページは別のタブで開く。運行管理のタブでの追加・出発・配達が
+  // そちらにも伝わるよう、台帳をタブの間でそろえる
+  useEffect(() => startShipmentSync(), [])
 
   // 追跡ページは運行管理の枠（ヘッダー・再生・詳細）を持たない
   if (trackingNo !== null)
