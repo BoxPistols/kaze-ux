@@ -6,6 +6,7 @@ import {
   canChooseHandover,
   consigneeMilestones,
   findByTrackingNo,
+  notableHandoverRequest,
   parseTrackingHash,
   trackingHash,
   trackingHeadline,
@@ -257,5 +258,29 @@ describe('受け取り方法の選択', () => {
       'locker',
       'doorstep',
     ])
+  })
+})
+
+describe('一覧で知らせる受け取りの希望', () => {
+  it('対面以外を選んだ、届ける前の荷物だけ知らせる', () => {
+    expect(
+      notableHandoverRequest({
+        status: 'in_transit',
+        handoverRequest: 'locker',
+      })
+    ).toBe('locker')
+    expect(
+      notableHandoverRequest({
+        status: 'in_transit',
+        handoverRequest: 'in_person',
+      })
+    ).toBeNull()
+    expect(notableHandoverRequest({ status: 'in_transit' })).toBeNull()
+    expect(
+      notableHandoverRequest({
+        status: 'delivered',
+        handoverRequest: 'doorstep',
+      })
+    ).toBeNull()
   })
 })
