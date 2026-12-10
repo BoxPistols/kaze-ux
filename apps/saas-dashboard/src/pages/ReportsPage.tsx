@@ -18,13 +18,60 @@ import { SIMPLE_TABLE_SX } from '~/components/simpleTableSx'
 import { StatusBadge } from '~/components/StatusBadge'
 import { invoices } from '~/data/invoices'
 import { projects } from '~/data/projects'
-import { revenueSeries } from '~/data/revenue'
+import { revenueSeries, type RevenuePoint } from '~/data/revenue'
 import { downloadCsv, toCsv } from '~/utils/csv'
 import { formatCurrency, formatCurrencyCompact } from '~/utils/format'
 import { summarizeReceivables } from '~/utils/receivables'
 
 const RevenueChart = lazy(() =>
   import('~/components/RevenueChart').then((m) => ({ default: m.RevenueChart }))
+)
+
+/** 月次の実績表。画面の「Table」表示と、印刷用の明細の両方で使う */
+const MonthlyTable = ({ points }: { points: RevenuePoint[] }) => (
+  <Box sx={{ overflowX: 'auto' }}>
+    <Box component='table' sx={SIMPLE_TABLE_SX}>
+      <thead>
+        <tr>
+          <th scope='col'>Month</th>
+          <th scope='col' className='num'>
+            Revenue
+          </th>
+          <th scope='col' className='num'>
+            Target
+          </th>
+          <th scope='col' className='num'>
+            Variance
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {points.map((p) => {
+          const variance = p.revenue - p.target
+          return (
+            <tr key={p.month}>
+              <td>{dayjs(p.month).format('MMM YYYY')}</td>
+              <td className='num'>{formatCurrency(p.revenue)}</td>
+              <td className='num'>{formatCurrency(p.target)}</td>
+              <Box
+                component='td'
+                className='num'
+                sx={{
+                  color:
+                    variance < 0
+                      ? 'error.textContrast'
+                      : 'success.textContrast',
+                }}>
+                {/* 符号を必ず付ける。色だけで過不足を伝えない */}
+                {variance < 0 ? '−' : '+'}
+                {formatCurrency(Math.abs(variance))}
+              </Box>
+            </tr>
+          )
+        })}
+      </tbody>
+    </Box>
+  </Box>
 )
 
 const CHART_HEIGHT = 300
@@ -194,60 +241,26 @@ export const ReportsPage = () => {
           }
           flush={view === 'table'}>
           {view === 'chart' ? (
-            <Suspense
-              fallback={
-                <Skeleton
-                  variant='rounded'
-                  height={CHART_HEIGHT + 20}
-                  aria-label='Loading chart'
-                />
-              }>
-              <RevenueChart points={points} height={CHART_HEIGHT} />
-            </Suspense>
-          ) : (
-            <Box sx={{ overflowX: 'auto' }}>
-              <Box component='table' sx={SIMPLE_TABLE_SX}>
-                <thead>
-                  <tr>
-                    <th scope='col'>Month</th>
-                    <th scope='col' className='num'>
-                      Revenue
-                    </th>
-                    <th scope='col' className='num'>
-                      Target
-                    </th>
-                    <th scope='col' className='num'>
-                      Variance
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {points.map((p) => {
-                    const variance = p.revenue - p.target
-                    return (
-                      <tr key={p.month}>
-                        <td>{dayjs(p.month).format('MMM YYYY')}</td>
-                        <td className='num'>{formatCurrency(p.revenue)}</td>
-                        <td className='num'>{formatCurrency(p.target)}</td>
-                        <Box
-                          component='td'
-                          className='num'
-                          sx={{
-                            color:
-                              variance < 0
-                                ? 'error.textContrast'
-                                : 'success.textContrast',
-                          }}>
-                          {/* 符号を必ず付ける。色だけで過不足を伝えない */}
-                          {variance < 0 ? '−' : '+'}
-                          {formatCurrency(Math.abs(variance))}
-                        </Box>
-                      </tr>
-                    )
-                  })}
-                </tbody>
+            <>
+              <Suspense
+                fallback={
+                  <Skeleton
+                    variant='rounded'
+                    height={CHART_HEIGHT + 20}
+                    aria-label='Loading chart'
+                    sx={{ displayPrint: 'none' }}
+                  />
+                }>
+                <RevenueChart points={points} height={CHART_HEIGHT} />
+              </Suspense>
+              {/* 印刷では必ず明細の表を付ける。チャートの読み込み中に
+                  印刷しても、月次の数字が抜けない */}
+              <Box sx={{ display: 'none', displayPrint: 'block', mt: 4 }}>
+                <MonthlyTable points={points} />
               </Box>
-            </Box>
+            </>
+          ) : (
+            <MonthlyTable points={points} />
           )}
         </Panel>
 
