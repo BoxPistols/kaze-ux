@@ -209,14 +209,14 @@ export const CompleteView = () => {
         <Grid container spacing={4} sx={{ mb: 6 }}>
           <Grid size={{ xs: 6, md: 3 }}>
             <StatCard
-              label='配達完了'
+              label='この運行の配達'
               icon={<CheckCircleIcon sx={STAT_ICON_SX} />}
               value={deliveryCount}
               unit='件'
               caption={
                 deliveryCount > 0
                   ? `1件あたり平均 ${formatDuration(elapsedSeconds / deliveryCount)}`
-                  : '完了した配達はまだありません'
+                  : 'この運行で完了した配達はまだありません'
               }
             />
           </Grid>
@@ -245,7 +245,7 @@ export const CompleteView = () => {
               caption={
                 onTime === null
                   ? '配達済みの荷物はまだありません'
-                  : `配達済み ${deliveredCount}件中 ${onTimeCount}件が納期内`
+                  : `累計の配達済み ${deliveredCount}件中 ${onTimeCount}件が納期内`
               }
             />
           </Grid>
@@ -461,7 +461,7 @@ export const CompleteView = () => {
                     const open = incidents.filter(
                       (i) => i.driverId === d.id && !i.resolved
                     ).length
-                    // 運行前の実績に、この運行で届けた分を足す（上の「配達完了」と揃う）
+                    // 運行前の実績に、この運行で届けた分を足す（上の「この運行の配達」と揃う）
                     const inRun = deliveredInRun(d.id, shipments, SHIPMENTS)
                     return (
                       <tr key={d.id}>

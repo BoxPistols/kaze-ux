@@ -1,6 +1,5 @@
 // src/components/ui/dialog/formDialog.tsx
 // 汎用フォームダイアログコンポーネント
-import { LoadingButton } from '@mui/lab'
 import {
   Dialog,
   DialogTitle,
@@ -83,13 +82,13 @@ export const FormDialog = ({
         <Button variant='outlined' onClick={handleClose} disabled={loading}>
           {cancelText}
         </Button>
-        <LoadingButton
+        <Button
           variant='contained'
           onClick={onSubmit}
           loading={loading}
           disabled={submitDisabled}>
           {submitText}
-        </LoadingButton>
+        </Button>
       </DialogActions>
     </Dialog>
   )

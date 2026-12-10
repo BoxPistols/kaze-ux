@@ -1,10 +1,13 @@
 // src/components/ui/button/loadingButton.tsx
 // カスタムLoadingButtonコンポーネント
+// MUI 本体の Button が loading を持つようになったので @mui/lab 版は使わない
+// （lab 版は非推奨の警告を出す）
 import {
-  LoadingButton as MuiLoadingButton,
-  type LoadingButtonProps as MuiLoadingButtonProps,
-} from '@mui/lab'
-import { type SxProps, type Theme } from '@mui/material'
+  Button as MuiButton,
+  type ButtonProps as MuiButtonProps,
+  type SxProps,
+  type Theme,
+} from '@mui/material'
 import { forwardRef, type ReactNode } from 'react'
 
 import {
@@ -19,7 +22,7 @@ import {
 } from './constants'
 
 export interface LoadingButtonProps extends Omit<
-  MuiLoadingButtonProps,
+  MuiButtonProps,
   'loadingIndicator'
 > {
   /** ローディング中に表示するテキスト */
@@ -98,7 +101,7 @@ export const LoadingButton = forwardRef<HTMLButtonElement, LoadingButtonProps>(
     const displayText = success && successText ? successText : children
 
     return (
-      <MuiLoadingButton
+      <MuiButton
         ref={ref}
         loading={loading}
         loadingIndicator={
@@ -124,7 +127,7 @@ export const LoadingButton = forwardRef<HTMLButtonElement, LoadingButtonProps>(
             width: `${LOADING_INDICATOR_SIZE[size]}px !important`,
             height: `${LOADING_INDICATOR_SIZE[size]}px !important`,
           },
-          '&.MuiLoadingButton-loading': {
+          '&.MuiButton-loading': {
             opacity: 0.8,
           },
           // success の塗りと文字色はここに書かない。**到達しない。**
@@ -147,7 +150,7 @@ export const LoadingButton = forwardRef<HTMLButtonElement, LoadingButtonProps>(
         }}
         {...props}>
         {displayText}
-      </MuiLoadingButton>
+      </MuiButton>
     )
   }
 )

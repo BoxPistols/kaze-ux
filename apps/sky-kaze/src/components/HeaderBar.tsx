@@ -16,6 +16,9 @@ import { useSimulation } from '~/data/simulation'
 import { LOGI_ORANGE } from '~/theme/colors'
 
 type ViewMode = 'prepare' | 'monitor' | 'complete'
+/** ヘッダーの高さ。トーストの位置など、ヘッダーを避ける側もこれを見る */
+export const HEADER_HEIGHT = 56
+
 const TABS: { mode: ViewMode; label: string; desc: string }[] = [
   { mode: 'prepare', label: '出荷準備', desc: '荷物・伝票・車両' },
   { mode: 'monitor', label: 'ライブ監視', desc: 'マップ・追跡' },
@@ -34,7 +37,7 @@ export const HeaderBar = () => {
   return (
     <Box
       sx={{
-        height: 56,
+        height: HEADER_HEIGHT,
         display: 'flex',
         alignItems: 'center',
         px: 2,

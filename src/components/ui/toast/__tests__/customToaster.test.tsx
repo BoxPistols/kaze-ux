@@ -33,4 +33,23 @@ describe('CustomToaster', () => {
     })
     await waitFor(() => expect(toasterTheme()).toBe('light'))
   })
+
+  it('offset を渡すと、モバイルでも同じ位置から出す（固定ヘッダーを避ける）', async () => {
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <CustomToaster position='top-center' offset={{ top: 64 }} />
+      </ThemeProvider>
+    )
+    act(() => {
+      toast.success('保存しました')
+    })
+    await waitFor(() =>
+      expect(document.querySelector('[data-sonner-toaster]')).not.toBeNull()
+    )
+    const style = (
+      document.querySelector('[data-sonner-toaster]') as HTMLElement
+    ).style
+    expect(style.getPropertyValue('--offset-top')).toBe('64px')
+    expect(style.getPropertyValue('--mobile-offset-top')).toBe('64px')
+  })
 })

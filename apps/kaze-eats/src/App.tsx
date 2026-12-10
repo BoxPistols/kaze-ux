@@ -69,6 +69,12 @@ const RestaurantPage = lazy(() =>
   import('~/pages/RestaurantPage').then((m) => ({ default: m.RestaurantPage }))
 )
 
+/** React Router v7 の挙動を先取りする（未指定だと開発時に警告が出続ける） */
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true }
+
+/** トーストをヘッダーの下に出すための余白 */
+const TOAST_OFFSET = { top: HEADER_HEIGHT + 8 }
+
 const THEME_STORAGE_KEY = 'kaze-eats-theme'
 /** 改名前のキー。読むだけで書かない（次回保存で新キーに移る） */
 const LEGACY_THEME_STORAGE_KEY = 'ubereats-theme' // brand-check-allow: ubereats — 改名前キーの読み取り互換
@@ -390,8 +396,9 @@ const AppContent = ({
       {/* 選んでいる最中の画面でだけ出す。カート画面自身や注文の追跡では出さない */}
       {isMobile && showsCartBar(location.pathname) && <CartBar />}
 
-      {/* 下に出すとモバイルの下部ナビとカートバーに重なるので上に出す */}
-      <CustomToaster position='top-center' />
+      {/* 下に出すとモバイルの下部ナビとカートバーに重なるので上に出す。
+          ヘッダーの操作（戻る・カート）を塞がないよう、その分だけ下げる */}
+      <CustomToaster position='top-center' offset={TOAST_OFFSET} />
     </Box>
   )
 }
@@ -413,7 +420,7 @@ const App = () => {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <HashRouter>
+      <HashRouter future={ROUTER_FUTURE}>
         <AppContent mode={mode} onToggleMode={toggleMode} />
       </HashRouter>
     </ThemeProvider>

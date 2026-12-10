@@ -38,6 +38,9 @@ import {
 import { CalendarSettingsProvider } from '@/providers/CalendarSettingsProvider'
 import { APP_LINKS } from '@/utils/appLinks'
 
+/** React Router v7 の挙動を先取りする（未指定だと開発時に警告が出続ける） */
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true }
+
 // 画面ごとにコードを分割する。1 本にまとめると、ダッシュボードを開く
 // だけで DataGrid・日付ピッカー・地図まで全部を取得することになる
 const CalendarPage = lazy(() =>
@@ -280,7 +283,7 @@ const App = () => {
   return (
     <ThemeProvider>
       <CalendarSettingsProvider>
-        <Router>
+        <Router future={ROUTER_FUTURE}>
           <AppContent />
         </Router>
       </CalendarSettingsProvider>

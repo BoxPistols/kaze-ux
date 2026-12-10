@@ -1,4 +1,3 @@
-import { LoadingButton } from '@mui/lab'
 import {
   Button,
   Dialog,
@@ -118,14 +117,14 @@ export const ConfirmDialog = ({
         <Button variant='outlined' onClick={handleClose} disabled={loading}>
           {cancelText}
         </Button>
-        <LoadingButton
+        <Button
           variant={confirmVariant}
           color={confirmColor}
           onClick={onConfirm}
           loading={loading}
           disabled={confirmDisabled}>
           {confirmText}
-        </LoadingButton>
+        </Button>
       </DialogActions>
     </Dialog>
   )

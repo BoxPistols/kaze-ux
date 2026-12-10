@@ -137,7 +137,6 @@
     "@mapbox/mapbox-gl-draw": "^1.5.2",
     "@mapbox/togeojson": "^0.16.2",
     "@mui/icons-material": "^7.3.11",
-    "@mui/lab": "7.0.1-beta.25",
     "@mui/system": "^7.3.11",
     "@mui/x-charts": "^8.29.3",
     "@mui/x-data-grid": "^8.29.3",
