@@ -3,22 +3,25 @@ import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import { hookUseTheme } from '@/hooks/useTheme'
+import { mapCamera } from '@/themes/mapTokens'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 interface Map3DProps {
-  latitude: number
-  longitude: number
-  zoom: number
-  pitch: number
-  bearing: number
+  latitude?: number
+  longitude?: number
+  zoom?: number
+  /** 見下ろす角度。既定は地図トークンの立体表示（mapCamera.tilted） */
+  pitch?: number
+  /** 向き。既定は地図トークンの立体表示（mapCamera.tilted） */
+  bearing?: number
 }
 
 export const Map3D = ({
   latitude = 35.6809591,
   longitude = 139.7673068,
   zoom = 9,
-  pitch = 60,
-  bearing = -20,
+  pitch = mapCamera.tilted.pitch,
+  bearing = mapCamera.tilted.bearing,
 }: Map3DProps) => {
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapInstance = useRef<maplibregl.Map | null>(null)
@@ -26,8 +29,8 @@ export const Map3D = ({
     lng: longitude,
     lat: latitude,
     zoom: zoom,
-    pitch: 60,
-    bearing: -20,
+    pitch,
+    bearing,
   })
   const { mode } = hookUseTheme()
   const theme = useTheme()
@@ -78,8 +81,8 @@ export const Map3D = ({
         },
         center: [longitude, latitude],
         zoom: zoom,
-        pitch: 60,
-        bearing: -20,
+        pitch,
+        bearing,
         antialias: true,
       })
 

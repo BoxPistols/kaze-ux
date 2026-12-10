@@ -12,6 +12,19 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { elevation } from '@/themes/elevation'
+import {
+  mapCamera,
+  mapCameraOf,
+  mapColumn,
+  mapDuration,
+  mapGround,
+  mapMarker,
+  mapMotion,
+  mapRoute,
+  mapRouteDashFrames,
+  mapZoom,
+  type MapMode,
+} from '@/themes/mapTokens'
 import { motionOf } from '@/themes/motion'
 
 import { HUBS, HUB_TYPE_LABELS } from '~/data/logistics'
@@ -38,49 +51,10 @@ import { isClosed } from '~/utils/shipment'
 const TRUCK_PATH =
   'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z'
 
-/** 立体表示のときの見下ろす角度と向き。真上からより、手前と奥の差が出る */
-const TILT = { pitch: 55, bearing: -12 } as const
-
-/** 拠点の柱が立ち上がる（沈む）のにかける時間 */
-const COLUMN_RISE_MS = 700
-
-/** 同じ拠点に止まっている車両どうしの間隔（px）。マーカーの幅 44px より少し狭い */
-const PARKED_GAP = 40
-
 /** 選んだ車両へ寄る動きが終わるまで、追従を始めない */
-const FOLLOW_DELAY_MS = 900
-
-/**
- * 残りの経路の破線を、進む向きへ流すための並び。
- * 1 コマずつ破線の始まりをずらす（MapLibre は破線の位相を直接は動かせない）
- */
-const DASH_FRAMES: number[][] = [
-  [0, 4, 3],
-  [0.5, 4, 2.5],
-  [1, 4, 2],
-  [1.5, 4, 1.5],
-  [2, 4, 1],
-  [2.5, 4, 0.5],
-  [3, 4, 0],
-  [0, 0.5, 3, 3.5],
-  [0, 1, 3, 3],
-  [0, 1.5, 3, 2.5],
-  [0, 2, 3, 2],
-  [0, 2.5, 3, 1.5],
-  [0, 3, 3, 1],
-  [0, 3.5, 3, 0.5],
-]
-const DASH_FRAME_MS = 60
+const FOLLOW_DELAY_MS = mapMotion.focus + 100
 
 const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] }
-
-type MapMode = 'light' | 'dark'
-
-/** タイルの下に敷く地の色（それぞれのタイルの陸地に近い色） */
-const MAP_GROUND: Record<MapMode, string> = {
-  light: '#EEF1F4',
-  dark: '#1A1F2B',
-}
 
 const rasterSource = (path: string) => ({
   type: 'raster' as const,
@@ -148,20 +122,20 @@ export const LiveMap = () => {
     selectedAtRef.current = Date.now()
     map.flyTo({
       center: [dp.position.lng, dp.position.lat],
-      zoom: 8,
-      duration: 800,
+      zoom: mapZoom.focus,
+      // 動きを減らす設定では、寄る動きを省いて結果の視点へ切り替える
+      duration: mapDuration('focus', reducedMotion),
     })
     // 地図を作り直したあと（別の画面から戻ったとき）も、選択中の車両へ寄り直す
-  }, [selectedDriverId, mapEpoch])
+  }, [selectedDriverId, mapEpoch, reducedMotion])
 
   // 立体表示の切替: 角度と向きをなめらかに変える
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
     map.easeTo({
-      pitch: tilted ? TILT.pitch : 0,
-      bearing: tilted ? TILT.bearing : 0,
-      duration: reducedMotion ? 0 : 900,
+      ...mapCameraOf(tilted),
+      duration: mapDuration('tilt', reducedMotion),
     })
   }, [tilted, reducedMotion, mapEpoch])
 
@@ -208,7 +182,7 @@ export const LiveMap = () => {
       }
       const startedAt = performance.now()
       const step = (now: number) => {
-        const t = Math.min(1, (now - startedAt) / COLUMN_RISE_MS)
+        const t = Math.min(1, (now - startedAt) / mapMotion.rise)
         // 立ち上がりは鋭く、収まりは静かに
         const eased = 1 - (1 - t) ** 3
         const scale = from + (to - from) * eased
@@ -230,13 +204,13 @@ export const LiveMap = () => {
     let frame = 0
     const timer = window.setInterval(() => {
       if (!map.getLayer('routes-remaining-line')) return
-      frame = (frame + 1) % DASH_FRAMES.length
+      frame = (frame + 1) % mapRouteDashFrames.length
       map.setPaintProperty(
         'routes-remaining-line',
         'line-dasharray',
-        DASH_FRAMES[frame]
+        mapRouteDashFrames[frame]
       )
-    }, DASH_FRAME_MS)
+    }, mapMotion.dashFrame)
     return () => window.clearInterval(timer)
   }, [isPlaying, reducedMotion, mapEpoch])
 
@@ -245,7 +219,7 @@ export const LiveMap = () => {
     const map = mapRef.current
     if (!map) return
     const apply = () => {
-      map.setPaintProperty('ground', 'background-color', MAP_GROUND[mode])
+      map.setPaintProperty('ground', 'background-color', mapGround[mode])
       for (const m of ['light', 'dark'] as const) {
         map.setLayoutProperty(
           `tiles-${m}`,
@@ -276,7 +250,7 @@ export const LiveMap = () => {
           {
             id: 'ground',
             type: 'background',
-            paint: { 'background-color': MAP_GROUND[modeRef.current] },
+            paint: { 'background-color': mapGround[modeRef.current] },
           },
           // 使わない側は隠しておく（隠した層のタイルは取りに行かない）
           ...(['light', 'dark'] as const).map((mode) => ({
@@ -293,9 +267,8 @@ export const LiveMap = () => {
         ],
       },
       center: [136.9, 35.5],
-      zoom: 7,
-      pitch: 0,
-      bearing: 0,
+      zoom: mapZoom.region,
+      ...mapCamera.flat,
       antialias: true,
     })
 
@@ -324,7 +297,7 @@ export const LiveMap = () => {
         paint: {
           'fill-extrusion-color': ['get', 'color'],
           'fill-extrusion-height': ['get', 'height'],
-          'fill-extrusion-opacity': 0.82,
+          'fill-extrusion-opacity': mapColumn.opacity,
         },
       })
       // これから走る区間: 細い破線（進む向きへ流す）
@@ -335,9 +308,9 @@ export const LiveMap = () => {
         layout: { 'line-cap': 'butt', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': 2.5,
-          'line-opacity': 0.55,
-          'line-dasharray': DASH_FRAMES[0],
+          'line-width': mapRoute.remaining.width,
+          'line-opacity': mapRoute.remaining.opacity,
+          'line-dasharray': mapRouteDashFrames[0],
         },
       })
       // 走った区間: にじみを下に敷いた実線。残りより手前に見える
@@ -348,9 +321,9 @@ export const LiveMap = () => {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': 10,
-          'line-opacity': 0.22,
-          'line-blur': 6,
+          'line-width': mapRoute.glow.width,
+          'line-opacity': mapRoute.glow.opacity,
+          'line-blur': mapRoute.glow.blur,
         },
       })
       map.addLayer({
@@ -360,8 +333,8 @@ export const LiveMap = () => {
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': 3.5,
-          'line-opacity': 0.95,
+          'line-width': mapRoute.traveled.width,
+          'line-opacity': mapRoute.traveled.opacity,
         },
       })
     })
@@ -596,7 +569,7 @@ export const LiveMap = () => {
       group.forEach((dp, i) => {
         existing
           .get(dp.driverId)
-          ?.setOffset([(i - (group.length - 1) / 2) * PARKED_GAP, 0])
+          ?.setOffset([(i - (group.length - 1) / 2) * mapMarker.stackGap, 0])
       })
     }
 
@@ -652,9 +625,8 @@ export const LiveMap = () => {
         center: [followed.position.lng, followed.position.lat],
         // 角度も一緒に指定する。省くと、立体表示へ切り替える途中の動きを
         // この更新が打ち切り、角度が中途半端なまま残る
-        pitch: tiltedRef.current ? TILT.pitch : 0,
-        bearing: tiltedRef.current ? TILT.bearing : 0,
-        duration: 400,
+        ...mapCameraOf(tiltedRef.current),
+        duration: mapMotion.follow,
         easing: (t) => t,
       })
     }

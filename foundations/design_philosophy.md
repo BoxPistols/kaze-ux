@@ -107,6 +107,10 @@
 
 見本: Storybook の「Design Philosophy / Motion and Depth」
 
+地図と立体表示の値（視点の角度・拡大率・動きの時間・経路の線・柱・マーカー）は
+`src/themes/mapTokens.ts` を単一ソースにする。アプリの中に独自の値を持たない。
+見本: Storybook の「Design Tokens / Map and 3D」
+
 ---
 
 ## 実装との対応
