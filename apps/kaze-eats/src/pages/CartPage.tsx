@@ -73,6 +73,7 @@ export const CartPage = () => {
         <EmptyState
           icon={<ShoppingCartOutlinedIcon />}
           title='Your cart is empty'
+          titleComponent='h1'
           description='Add items from a restaurant to get started.'
           action={
             <Button variant='default' onClick={() => navigate('/')}>

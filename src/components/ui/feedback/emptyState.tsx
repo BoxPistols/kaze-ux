@@ -11,6 +11,11 @@ export interface EmptyStateProps {
   action?: React.ReactNode
   /** 一覧の中に差し込むときは 'compact'、画面全体なら 'page' */
   size?: 'compact' | 'page'
+  /**
+   * 題名を見出しにするときの要素。画面にほかの見出しが無い（空の状態が
+   * 画面の主題になる）ときは 'h1' を渡す。既定は見出しにしない
+   */
+  titleComponent?: 'h1' | 'h2' | 'h3' | 'p'
   sx?: SxProps<Theme>
 }
 
@@ -38,6 +43,7 @@ export const EmptyState = ({
   icon,
   action,
   size = 'page',
+  titleComponent = 'p',
   sx,
 }: EmptyStateProps) => {
   const s = SIZE[size]
@@ -62,6 +68,7 @@ export const EmptyState = ({
       )}
       <Typography
         variant={s.titleVariant}
+        component={titleComponent}
         sx={{ fontWeight: 700, mb: description ? 1 : 0 }}>
         {title}
       </Typography>

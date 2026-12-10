@@ -31,6 +31,12 @@ const meta = {
     title: { control: 'text' },
     description: { control: 'text' },
     size: { control: 'inline-radio', options: ['compact', 'page'] },
+    titleComponent: {
+      control: 'inline-radio',
+      options: ['p', 'h1', 'h2', 'h3'],
+      description:
+        '題名を見出しにするときの要素。画面にほかの見出しが無いときは h1 を渡す',
+    },
   },
   args: {
     title: 'まだ履歴がありません',
@@ -49,6 +55,19 @@ export const WithAction: Story = {
     title: 'カートは空です',
     description: '店舗から商品を追加すると、ここに表示されます',
     action: <Button variant='default'>店舗を探す</Button>,
+  },
+}
+
+/**
+ * 空の状態が画面の主題になるとき（空のカート画面など）は、題名を h1 にする。
+ * 一覧の中に差し込むときは既定のまま（見出しにしない）でよい
+ */
+export const AsPageHeading: Story = {
+  args: {
+    icon: <ShoppingCartOutlinedIcon />,
+    title: 'カートは空です',
+    description: '店舗から商品を追加すると、ここに表示されます',
+    titleComponent: 'h1',
   },
 }
 
