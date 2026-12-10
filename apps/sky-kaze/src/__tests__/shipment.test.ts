@@ -589,3 +589,42 @@ describe('delayBreakdown', () => {
     expect(rows).toEqual([])
   })
 })
+
+describe('deliver の受け取りの記録', () => {
+  it('対面で渡したものとして、届け先の担当者と時刻を記録する', () => {
+    useShipments.getState().reset()
+    const target = SHIPMENTS.find((s) => s.status === 'in_transit')
+    if (!target) throw new Error('輸送中の荷物が種データに無い')
+    const now = new Date(2026, 11, 10, 15, 4)
+    useShipments.getState().deliver(target.id, now)
+    const proof = useShipments
+      .getState()
+      .shipments.find((s) => s.id === target.id)?.proof
+    expect(proof).toEqual({
+      method: 'in_person',
+      receivedBy: target.receiver.name,
+      at: now.toISOString(),
+    })
+    useShipments.getState().reset()
+  })
+
+  it('担当者名の無い届け先は、空文字でなく null で持つ', () => {
+    useShipments.getState().reset()
+    const added = useShipments.getState().add({
+      contents: '部品',
+      senderCompany: 'A社',
+      receiverCompany: 'B社',
+      originHub: 'TKY-C',
+      destinationHub: 'NGY-C',
+      weight: 10,
+      priority: 'standard',
+      specialInstructions: '',
+    })
+    useShipments.getState().deliver(added.id, new Date())
+    const proof = useShipments
+      .getState()
+      .shipments.find((s) => s.id === added.id)?.proof
+    expect(proof?.receivedBy).toBeNull()
+    useShipments.getState().reset()
+  })
+})
