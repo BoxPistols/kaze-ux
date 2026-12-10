@@ -1,12 +1,22 @@
+import BlockIcon from '@mui/icons-material/Block'
+import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import DeliveryDiningIcon from '@mui/icons-material/DeliveryDining'
+import SoupKitchenIcon from '@mui/icons-material/SoupKitchen'
+import { createElement, type ReactElement } from 'react'
+
+import type { StatusTone } from '@/components/ui/status-badge'
+
 import type { Order } from '~/data/orders'
 
 export type OrderStatus = 'preparing' | 'on-the-way' | 'delivered' | 'cancelled'
 
-export type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+export type Tone = StatusTone
 
 export interface StatusMeta {
   label: string
   tone: Tone
+  /** 状態を表す絵。同じ状態には画面をまたいで同じ絵を使う */
+  icon?: ReactElement
 }
 
 /**
@@ -15,10 +25,26 @@ export interface StatusMeta {
  * 色を使うのは、いま動いている注文と、うまくいかなかった注文だけ
  */
 export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
-  preparing: { label: 'Preparing', tone: 'warning' },
-  'on-the-way': { label: 'On the way', tone: 'info' },
-  delivered: { label: 'Delivered', tone: 'neutral' },
-  cancelled: { label: 'Cancelled', tone: 'error' },
+  preparing: {
+    label: 'Preparing',
+    tone: 'warning',
+    icon: createElement(SoupKitchenIcon),
+  },
+  'on-the-way': {
+    label: 'On the way',
+    tone: 'info',
+    icon: createElement(DeliveryDiningIcon),
+  },
+  delivered: {
+    label: 'Delivered',
+    tone: 'neutral',
+    icon: createElement(CheckCircleIcon),
+  },
+  cancelled: {
+    label: 'Cancelled',
+    tone: 'error',
+    icon: createElement(BlockIcon),
+  },
 }
 
 /** 注文から到着までのうち、調理に充てる割合。これを過ぎたら配達中とみなす */
