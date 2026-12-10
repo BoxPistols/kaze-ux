@@ -20,7 +20,10 @@
  */
 import { create } from 'zustand'
 
-import { HUBS, DRIVERS, SHIPMENTS, type Driver } from './logistics'
+import { HUBS, DRIVERS, type Driver, type Shipment } from './logistics'
+import { useShipments } from './shipmentStore'
+
+import { hubCity, localDay, nextShipmentFor } from '~/utils/shipment'
 
 // ────────────────────────────────────────────────────
 // 共有定数（重複排除）
@@ -180,6 +183,10 @@ const calcSpeedByProgress = (progress: number, elapsed: number): number => {
   return 40 - t * 15 + jitter
 }
 
+// 荷物台帳（追加・付け替えを含む最新の状態）から引く
+const findShipment = (id: string): Shipment | undefined =>
+  useShipments.getState().shipments.find((s) => s.id === id)
+
 // ────────────────────────────────────────────────────
 // 荷下ろし時間計算（重量連動）
 // ────────────────────────────────────────────────────
@@ -187,7 +194,7 @@ const calcSpeedByProgress = (progress: number, elapsed: number): number => {
 // 100kg以下: 10秒、100-500kg: 20秒、500kg以上: 30秒
 const calcUnloadTime = (shipmentId: string | null): number => {
   if (!shipmentId) return 15
-  const shipment = SHIPMENTS.find((s) => s.id === shipmentId)
+  const shipment = findShipment(shipmentId)
   if (!shipment) return 15
   if (shipment.weight <= 100) return 10
   if (shipment.weight <= 500) return 20
@@ -208,6 +215,8 @@ interface DriverInternalState {
   preBreakSpeed: number
   // インシデント復帰後の段階加速カウンタ（tick数）
   postIncidentTick: number
+  // いま居る（最後に着いた）拠点。次の荷物を取りに行く起点になる
+  hubCode: string
 }
 
 // 法令: 4時間（シミュレーション上は240秒）連続走行で30秒（シミュレーション上）休憩
@@ -224,6 +233,7 @@ const getDriverState = (driverId: string): DriverInternalState => {
       preBreakStatus: null,
       preBreakSpeed: 0,
       postIncidentTick: 0,
+      hubCode: DRIVERS.find((d) => d.id === driverId)?.currentHub ?? '',
     })
   }
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- 直前のsetで必ず存在する
@@ -387,18 +397,6 @@ export const TICK_INTERVAL_SEC = 0.5
 // 全ドライバー初期位置（6名全員マップに表示）
 // ────────────────────────────────────────────────────
 
-// ジョブキュー（配送 → 帰路 → 次の配送のループ用）
-const JOB_PAIRS = [
-  { from: 'TKY-C', to: 'NGY-C' },
-  { from: 'OSK-C', to: 'YKH-W' },
-  { from: 'SPR-W', to: 'TKY-C' },
-  { from: 'NGY-C', to: 'OSK-C' },
-  { from: 'YKH-W', to: 'FUK-D' },
-  { from: 'FUK-D', to: 'SPR-W' },
-  { from: 'TKY-C', to: 'SDI-W' },
-  { from: 'KBE-P', to: 'HRS-C' },
-]
-
 const buildInitialPositions = (): DriverPosition[] => {
   return DRIVERS.map((d) => {
     const pos = hubPos(d.currentHub)
@@ -411,13 +409,15 @@ const buildInitialPositions = (): DriverPosition[] => {
 
     if (d.status === 'on_route') {
       // 走行中ドライバー → 配送ルートを割当
-      const shipment = SHIPMENTS.find(
-        (s) =>
-          s.driver === d.id &&
-          ['picked_up', 'in_transit', 'out_for_delivery', 'at_hub'].includes(
-            s.status
-          )
-      )
+      const shipment = useShipments
+        .getState()
+        .shipments.find(
+          (s) =>
+            s.driver === d.id &&
+            ['picked_up', 'in_transit', 'out_for_delivery', 'at_hub'].includes(
+              s.status
+            )
+        )
       if (shipment) {
         const route = buildRoute(shipment.originHub, shipment.destinationHub)
         const progress =
@@ -449,7 +449,11 @@ const buildInitialPositions = (): DriverPosition[] => {
       bearing: 0,
       speed: 0,
       shipmentId: null,
-      status: statusMap[d.status] ?? ('idle' as DriverStatus),
+      // 運行中の扱いでも、運ぶ荷物が無ければ待機として出す
+      status:
+        d.status === 'on_route'
+          ? ('idle' as DriverStatus)
+          : (statusMap[d.status] ?? ('idle' as DriverStatus)),
       routeProgress: 0,
       route: [pos],
       eta: null,
@@ -504,16 +508,62 @@ const PREDEFINED_INCIDENTS: Incident[] = [
   },
 ]
 
-// ジョブ割当カウンタ・ログIDカウンタ（テスト・HMR安全なモジュール変数）
+// ログIDカウンタ（テスト・HMR安全なモジュール変数）
 // ストアの reset() 時にリセットされる
-let jobCounter = 0
 let logIdCounter = 0
 
-const nextJob = () => {
-  const job = JOB_PAIRS[jobCounter % JOB_PAIRS.length]
-  jobCounter++
-  return job
+/**
+ * 荷物を取りに行き、届け先まで走る経路。
+ * 車両の居る拠点と荷物の置き場所が違えば、まず荷物の所へ回送する
+ */
+const buildJobRoute = (fromHub: string, shipment: Shipment): LatLng[] => {
+  // 輸送途中の荷物は今ある拠点から、出荷待ちは出発拠点から運ぶ
+  const pickupHub = shipment.currentHub || shipment.originHub
+  if (pickupHub === shipment.destinationHub) {
+    return buildRoute(fromHub, shipment.destinationHub)
+  }
+  const main = buildRoute(pickupHub, shipment.destinationHub)
+  if (!fromHub || fromHub === pickupHub) return main
+  return [...buildRoute(fromHub, pickupHub), ...main.slice(1)]
 }
+
+/** 次の荷物へ出発させる。台帳も「輸送中」に進める */
+const departWith = (
+  dp: DriverPosition,
+  shipment: Shipment,
+  elapsed: number,
+  logs: LogEvent[]
+): DriverPosition => {
+  const dState = getDriverState(dp.driverId)
+  const route = buildJobRoute(dState.hubCode, shipment)
+  useShipments.getState().depart(shipment.id, new Date())
+  logs.push(
+    createLog(
+      'job_assigned',
+      dp.driverId,
+      `${dp.name}: ${shipment.trackingNo} を積んで ${hubCity(shipment.destinationHub)} へ出発`,
+      elapsed
+    )
+  )
+  // 出発時は市街地速度から
+  return {
+    ...dp,
+    status: 'moving',
+    routeProgress: 0,
+    route,
+    speed: 25,
+    shipmentId: shipment.id,
+    eta: ROUTE_DURATION,
+    position: route[0],
+  }
+}
+
+const nextShipmentOf = (driverId: string): Shipment | null =>
+  nextShipmentFor(
+    driverId,
+    useShipments.getState().shipments,
+    localDay(new Date())
+  )
 
 const createLog = (
   type: LogEventType,
@@ -530,7 +580,6 @@ const createLog = (
 
 /** テスト用: カウンタリセット（reset() から呼ばれる） */
 export const _resetCounters = () => {
-  jobCounter = 0
   logIdCounter = 0
 }
 
@@ -633,9 +682,31 @@ export const useSimulation = create<SimulationState>((set, get) => ({
         return dp
       }
 
+      // 始業時から休憩中の車両: 休憩が明けて、運ぶ荷物があれば待機に戻す
+      if (
+        dp.status === 'break' &&
+        newElapsed >= BREAK_DURATION &&
+        nextShipmentOf(dp.driverId)
+      ) {
+        newLogs.push(
+          createLog(
+            'driver_departed',
+            dp.driverId,
+            `${dp.name}: 休憩終了、出発準備`,
+            newElapsed
+          )
+        )
+        return { ...dp, status: 'idle' as DriverStatus }
+      }
+
+      // 待機中: 割り当てられた荷物があれば取りに出る
+      if (dp.status === 'idle') {
+        const next = nextShipmentOf(dp.driverId)
+        return next ? departWith(dp, next, newElapsed, newLogs) : dp
+      }
+
       // 非走行ステータスはスキップ
       if (
-        dp.status === 'idle' ||
         dp.status === 'incident' ||
         dp.status === 'break' ||
         dp.status === 'off_duty'
@@ -674,40 +745,44 @@ export const useSimulation = create<SimulationState>((set, get) => ({
       if (dp.status === 'delivering') {
         const deliverTime = dp.eta ?? 15
         if (deliverTime <= 0) {
-          // 配達完了 → 次のジョブを割当
-          const job = nextJob()
-          const route = buildRoute(job.from, job.to)
-          const shipmentIdx = Math.floor(Math.random() * SHIPMENTS.length)
-          const nextShipment = SHIPMENTS[shipmentIdx]
-
+          // 配達完了 → 台帳を「配達完了」に進め、次の荷物があれば向かう
+          const done = dp.shipmentId ? findShipment(dp.shipmentId) : undefined
+          if (done) {
+            useShipments.getState().deliver(done.id, new Date())
+            dState.hubCode = done.destinationHub
+          }
           newDeliveryCount++
           newLogs.push(
             createLog(
               'delivery_complete',
               dp.driverId,
-              `${dp.name}: 配達完了 → 次の配送準備`,
-              newElapsed
-            )
-          )
-          newLogs.push(
-            createLog(
-              'job_assigned',
-              dp.driverId,
-              `${dp.name}: ${job.from} → ${job.to} を割当`,
+              done
+                ? `${dp.name}: ${done.trackingNo} を配達完了`
+                : `${dp.name}: 配達完了`,
               newElapsed
             )
           )
 
-          // 出発時は市街地速度から
+          const next = nextShipmentOf(dp.driverId)
+          if (next) return departWith(dp, next, newElapsed, newLogs)
+
+          // 運ぶ荷物が無ければ着いた拠点で待機する
+          newLogs.push(
+            createLog(
+              'driver_departed',
+              dp.driverId,
+              `${dp.name}: 次の荷物が無いため待機`,
+              newElapsed
+            )
+          )
           return {
             ...dp,
-            status: 'moving' as DriverStatus,
+            status: 'idle' as DriverStatus,
             routeProgress: 0,
-            route,
-            speed: 25,
-            shipmentId: nextShipment.id,
-            eta: ROUTE_DURATION,
-            position: route[0],
+            route: [dp.position],
+            speed: 0,
+            shipmentId: null,
+            eta: null,
           }
         }
         return { ...dp, eta: (dp.eta ?? 15) - dt }
@@ -791,30 +866,27 @@ export const useSimulation = create<SimulationState>((set, get) => ({
     // インシデント発生チェック
     const newIncidents = [...incidents]
     for (const pi of PREDEFINED_INCIDENTS) {
-      if (
-        pi.occurredAt <= newElapsed &&
-        pi.occurredAt > elapsedSeconds &&
-        !incidents.some((i) => i.id === pi.id)
-      ) {
-        newIncidents.push({ ...pi })
-        newLogs.push(
-          createLog(
-            'incident_occurred',
-            pi.driverId,
-            `${INCIDENT_LABELS[pi.type]}: ${pi.title}`,
-            newElapsed
-          )
+      if (pi.occurredAt > newElapsed || incidents.some((i) => i.id === pi.id))
+        continue
+      // 走っていない車両には起こさない。次に走り出すまで持ち越す
+      const driverIdx = newPositions.findIndex(
+        (p) => p.driverId === pi.driverId
+      )
+      if (driverIdx < 0 || newPositions[driverIdx].status !== 'moving') continue
+
+      newIncidents.push({ ...pi, occurredAt: newElapsed })
+      newLogs.push(
+        createLog(
+          'incident_occurred',
+          pi.driverId,
+          `${INCIDENT_LABELS[pi.type]}: ${pi.title}`,
+          newElapsed
         )
-        const driverIdx = newPositions.findIndex(
-          (p) => p.driverId === pi.driverId
-        )
-        if (driverIdx >= 0 && newPositions[driverIdx].status === 'moving') {
-          newPositions[driverIdx] = {
-            ...newPositions[driverIdx],
-            status: 'incident',
-            speed: 0,
-          }
-        }
+      )
+      newPositions[driverIdx] = {
+        ...newPositions[driverIdx],
+        status: 'incident',
+        speed: 0,
       }
     }
 
@@ -875,7 +947,6 @@ export const useSimulation = create<SimulationState>((set, get) => ({
   },
 
   reset: () => {
-    jobCounter = 0
     logIdCounter = 0
     resetDriverStates()
     set({

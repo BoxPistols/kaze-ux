@@ -5,6 +5,7 @@ import { buildShipment, useShipments } from '~/data/shipmentStore'
 import {
   EMPTY_SHIPMENT_FILTER,
   checkAssign,
+  deliveredInRun,
   deliveredOnTime,
   deliveryRisk,
   driverLoad,
@@ -14,6 +15,7 @@ import {
   hubDistanceKm,
   isReassignable,
   localDay,
+  nextShipmentFor,
   onTimeRate,
   routeLabel,
   shipmentMilestones,
@@ -376,5 +378,93 @@ describe('荷物の追加', () => {
     expect(useShipments.getState().shipments[0].driver).toBeNull()
     useShipments.getState().reset()
     expect(useShipments.getState().shipments).toHaveLength(SHIPMENTS.length)
+  })
+})
+
+describe('nextShipmentFor', () => {
+  const today = '2026-12-10'
+
+  it('積んでいる荷物（輸送中）を、出荷待ちより先に届ける', () => {
+    const list = [
+      make({
+        id: 'A',
+        driver: 'D001',
+        status: 'awaiting_pickup',
+        priority: 'same_day',
+        estimatedDelivery: today,
+      }),
+      make({
+        id: 'B',
+        driver: 'D001',
+        status: 'in_transit',
+        priority: 'standard',
+        estimatedDelivery: '2026-12-13',
+      }),
+    ]
+    expect(nextShipmentFor('D001', list, today)?.id).toBe('B')
+  })
+
+  it('積んでいる荷物が無ければ、納期の厳しい出荷待ちを選ぶ', () => {
+    const list = [
+      make({
+        id: 'A',
+        driver: 'D001',
+        status: 'awaiting_pickup',
+        priority: 'standard',
+        estimatedDelivery: '2026-12-13',
+      }),
+      make({
+        id: 'B',
+        driver: 'D001',
+        status: 'awaiting_pickup',
+        priority: 'same_day',
+        estimatedDelivery: today,
+      }),
+    ]
+    expect(nextShipmentFor('D001', list, today)?.id).toBe('B')
+  })
+
+  it('配達済みと他の車両の荷物は選ばない', () => {
+    const list = [
+      make({ id: 'A', driver: 'D001', status: 'delivered' }),
+      make({ id: 'B', driver: 'D002', status: 'awaiting_pickup' }),
+    ]
+    expect(nextShipmentFor('D001', list, today)).toBeNull()
+  })
+})
+
+describe('deliveredInRun', () => {
+  it('運行前から配達済みだった荷物は数えない', () => {
+    const initial = [
+      make({ id: 'A', driver: 'D001', status: 'delivered' }),
+      make({ id: 'B', driver: 'D001', status: 'in_transit' }),
+      make({ id: 'C', driver: 'D002', status: 'in_transit' }),
+    ]
+    const now = initial.map((s) =>
+      s.id === 'A' ? s : { ...s, status: 'delivered' as const }
+    )
+    expect(deliveredInRun('D001', now, initial)).toBe(1)
+    expect(deliveredInRun('D002', now, initial)).toBe(1)
+    expect(deliveredInRun('D003', now, initial)).toBe(0)
+  })
+})
+
+describe('台帳の進行（depart / deliver）', () => {
+  it('出発で輸送中になり、集荷時刻が入る。配達で完了日と現在地が入る', () => {
+    useShipments.getState().reset()
+    const now = new Date(2026, 11, 10, 9, 0)
+    useShipments.getState().depart('S005', now)
+    const moving = useShipments
+      .getState()
+      .shipments.find((s) => s.id === 'S005')
+    expect(moving?.status).toBe('in_transit')
+    expect(moving?.actualPickup).toBe(now.toISOString())
+
+    useShipments.getState().deliver('S005', now)
+    const done = useShipments.getState().shipments.find((s) => s.id === 'S005')
+    expect(done?.status).toBe('delivered')
+    expect(done?.deliveredAt).toBe('2026-12-10')
+    expect(done?.currentHub).toBe(done?.destinationHub)
+    useShipments.getState().reset()
   })
 })

@@ -189,6 +189,24 @@ export const driverLoad = (
       assignedWeight(driver.id, initial)
   )
 
+/**
+ * この運行でその車両が届け終えた件数。
+ * `initial`（運行開始前の一覧）で既に配達済みだった荷物は数えない
+ */
+export const deliveredInRun = (
+  driverId: string,
+  shipments: Shipment[],
+  initial: Shipment[]
+): number => {
+  const before = new Set(
+    initial.filter((s) => s.status === 'delivered').map((s) => s.id)
+  )
+  return shipments.filter(
+    (s) =>
+      s.driver === driverId && s.status === 'delivered' && !before.has(s.id)
+  ).length
+}
+
 export type AssignBlock = 'off_duty' | 'hours' | 'overweight'
 
 export const ASSIGN_BLOCK_LABEL: Record<AssignBlock, string> = {
@@ -304,6 +322,20 @@ export const sortByUrgency = (
       PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
       toDay(a.estimatedDelivery).localeCompare(toDay(b.estimatedDelivery))
   )
+
+/**
+ * その車両が次に運ぶ荷物。すでに積んでいる荷物（輸送中）を先に届け、
+ * 残りは納期の厳しい順に取りに行く。無ければ null
+ */
+export const nextShipmentFor = (
+  driverId: string,
+  shipments: Shipment[],
+  today: string
+): Shipment | null => {
+  const mine = shipments.filter((s) => s.driver === driverId && !isClosed(s))
+  const onBoard = mine.filter((s) => shipmentStage(s) === 'moving')
+  return sortByUrgency(onBoard.length > 0 ? onBoard : mine, today)[0] ?? null
+}
 
 // ── 料金の見積り ──────────────────────────────────
 

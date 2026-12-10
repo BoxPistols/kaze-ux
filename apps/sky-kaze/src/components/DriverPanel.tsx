@@ -15,7 +15,7 @@ import { motionOf } from '@/themes/motion'
 import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 
-import { SHIPMENTS, DRIVERS, findHub } from '~/data/logistics'
+import { DRIVERS, findHub } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import {
   useSimulation,
@@ -28,7 +28,6 @@ import { DRIVER_STATUS_META } from '~/utils/statusMeta'
 
 /** DRIVERS 配列をIDで引ける Map に変換（O(1)ルックアップ） */
 const DRIVER_MAP = new Map(DRIVERS.map((d) => [d.id, d]))
-const SHIPMENT_MAP = new Map(SHIPMENTS.map((s) => [s.id, s]))
 
 const BUTTON_RESET_SX = {
   appearance: 'none',
@@ -76,6 +75,12 @@ const DetailRow = ({
 
 export const DriverPanel = () => {
   const openShipment = useShipments((s) => s.open)
+  // 追加・付け替え後の荷物も引けるよう、台帳から作る
+  const shipments = useShipments((s) => s.shipments)
+  const shipmentMap = useMemo(
+    () => new Map(shipments.map((s) => [s.id, s])),
+    [shipments]
+  )
   const positions = useSimulation((s) => s.positions)
   const incidents = useSimulation((s) => s.incidents)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
@@ -96,7 +101,7 @@ export const DriverPanel = () => {
   const selected = positions.find((p) => p.driverId === selectedDriverId)
   const driver = selectedDriverId ? DRIVER_MAP.get(selectedDriverId) : undefined
   const shipment = selected?.shipmentId
-    ? (SHIPMENT_MAP.get(selected.shipmentId) ?? null)
+    ? (shipmentMap.get(selected.shipmentId) ?? null)
     : null
 
   if (!selected || !driver) {
@@ -151,7 +156,7 @@ export const DriverPanel = () => {
           sx={{ listStyle: 'none', m: 0, p: 0, overflow: 'auto' }}>
           {sorted.map((dp) => {
             const d = DRIVER_MAP.get(dp.driverId)
-            const s = dp.shipmentId ? SHIPMENT_MAP.get(dp.shipmentId) : null
+            const s = dp.shipmentId ? shipmentMap.get(dp.shipmentId) : null
             const dest = s ? findHub(s.destinationHub) : null
             const needsAttention = attentionIds.has(dp.driverId)
             const eta = dp.status === 'moving' ? formatEta(dp.eta) : null

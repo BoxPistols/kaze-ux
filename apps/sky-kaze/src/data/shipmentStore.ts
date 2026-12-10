@@ -107,6 +107,10 @@ interface ShipmentState {
   add: (input: NewShipmentInput) => Shipment
   /** 担当を付け替える。null で未割当に戻す */
   assign: (shipmentId: string, driverId: string | null) => void
+  /** 車両が荷物を載せて出発した */
+  depart: (shipmentId: string, now: Date) => void
+  /** 届け先で荷下ろしが終わった */
+  deliver: (shipmentId: string, now: Date) => void
   reset: () => void
 }
 
@@ -125,6 +129,31 @@ export const useShipments = create<ShipmentState>((set, get) => ({
     set((s) => ({
       shipments: s.shipments.map((sh) =>
         sh.id === shipmentId ? { ...sh, driver: driverId } : sh
+      ),
+    })),
+  depart: (shipmentId, now) =>
+    set((s) => ({
+      shipments: s.shipments.map((sh) =>
+        sh.id === shipmentId
+          ? {
+              ...sh,
+              status: 'in_transit',
+              actualPickup: sh.actualPickup ?? now.toISOString(),
+            }
+          : sh
+      ),
+    })),
+  deliver: (shipmentId, now) =>
+    set((s) => ({
+      shipments: s.shipments.map((sh) =>
+        sh.id === shipmentId
+          ? {
+              ...sh,
+              status: 'delivered',
+              currentHub: sh.destinationHub,
+              deliveredAt: localDay(now),
+            }
+          : sh
       ),
     })),
   reset: () => set({ shipments: SHIPMENTS, selectedId: null }),

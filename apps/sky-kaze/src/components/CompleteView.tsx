@@ -22,7 +22,7 @@ import { Panel } from './Panel'
 import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 
-import { DRIVERS } from '~/data/logistics'
+import { DRIVERS, SHIPMENTS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, INCIDENT_LABELS } from '~/data/simulation'
 import { downloadCsv, toCsv } from '~/utils/csv'
@@ -33,7 +33,7 @@ import {
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
-import { deliveredOnTime, onTimeRate } from '~/utils/shipment'
+import { deliveredInRun, deliveredOnTime, onTimeRate } from '~/utils/shipment'
 import {
   DRIVER_STATUS_META,
   INCIDENT_STATE_META,
@@ -285,6 +285,8 @@ export const CompleteView = () => {
                     const open = incidents.filter(
                       (i) => i.driverId === d.id && !i.resolved
                     ).length
+                    // 運行前の実績に、この運行で届けた分を足す（上の「配達完了」と揃う）
+                    const inRun = deliveredInRun(d.id, shipments, SHIPMENTS)
                     return (
                       <tr key={d.id}>
                         <td>
@@ -294,7 +296,12 @@ export const CompleteView = () => {
                           <span className='sub'>{d.licensePlate}</span>
                         </td>
                         <td className='nowrap'>{d.vehicle}</td>
-                        <td className='num'>{d.deliveriesToday}件</td>
+                        <td className='num'>
+                          {d.deliveriesToday + inRun}件
+                          {inRun > 0 && (
+                            <span className='sub'>この運行で {inRun}件</span>
+                          )}
+                        </td>
                         <td className='num nowrap'>
                           <StarIcon
                             aria-hidden='true'

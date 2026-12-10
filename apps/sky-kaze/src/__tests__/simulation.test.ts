@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
 import { DRIVERS } from '../data/logistics'
+import { useShipments } from '../data/shipmentStore'
 import { useSimulation, TICK_INTERVAL_SEC } from '../data/simulation'
 
 // Zustand store のテストは直接 getState/setState を使う
 beforeEach(() => {
+  useShipments.getState().reset()
   useSimulation.getState().reset()
 })
 
@@ -118,6 +120,14 @@ describe('tick', () => {
     // INC-001 の occurredAt = 45秒
     // speed=46 のとき dt = 46 * TICK_INTERVAL_SEC(0.5) = 23秒/tick
     // 2tick で 46秒 ≥ 45秒 → インシデント発生
+    // 走行中の車両にだけ起きるため、先に到着しないよう progress を下げる
+    useSimulation.setState({
+      positions: useSimulation
+        .getState()
+        .positions.map((p) =>
+          p.driverId === 'D001' ? { ...p, routeProgress: 0.1 } : p
+        ),
+    })
     useSimulation.getState().play()
     useSimulation.setState({ speed: 46 })
     useSimulation.getState().tick()
@@ -319,7 +329,11 @@ describe('delivering → 次ジョブ割当で routeProgress リセット', () =
 })
 
 describe('非走行ステータスの不動', () => {
-  it('idle ドライバーは tick で位置が変わらない', () => {
+  it('運ぶ荷物の無い idle ドライバーは tick で位置が変わらない', () => {
+    // 待機中の車両は割当があれば出発するため、担当を外しておく
+    for (const sh of useShipments.getState().shipments) {
+      if (sh.driver === 'D003') useShipments.getState().assign(sh.id, null)
+    }
     const idleDriver = useSimulation
       .getState()
       .positions.find((p) => p.status === 'idle')
@@ -417,5 +431,132 @@ describe('ETA', () => {
       expect(d.eta).not.toBeNull()
       expect(typeof d.eta).toBe('number')
     }
+  })
+})
+
+describe('荷物台帳との連動', () => {
+  const finishDelivery = (driverId: string) => {
+    const positions = useSimulation.getState().positions.map((p) =>
+      p.driverId === driverId
+        ? {
+            ...p,
+            status: 'delivering' as const,
+            routeProgress: 1,
+            eta: 0,
+            speed: 0,
+          }
+        : p
+    )
+    useSimulation.setState({ positions })
+    useSimulation.getState().play()
+    useSimulation.getState().tick()
+  }
+  const positionOf = (driverId: string) =>
+    useSimulation.getState().positions.find((p) => p.driverId === driverId)
+  const shipmentOf = (id: string) =>
+    useShipments.getState().shipments.find((s) => s.id === id)
+
+  it('荷下ろしが終わると台帳が配達完了になり、次の担当荷物へ向かう', () => {
+    // D001 は S001（配達中）と S008（拠点保管）を担当している
+    expect(positionOf('D001')?.shipmentId).toBe('S001')
+    finishDelivery('D001')
+
+    expect(shipmentOf('S001')?.status).toBe('delivered')
+    expect(shipmentOf('S001')?.deliveredAt).not.toBeNull()
+    expect(useSimulation.getState().deliveryCount).toBe(1)
+
+    const d001 = positionOf('D001')
+    expect(d001?.status).toBe('moving')
+    expect(d001?.shipmentId).toBe('S008')
+    expect(shipmentOf('S008')?.status).toBe('in_transit')
+  })
+
+  it('次の荷物が無ければ着いた拠点で待機する', () => {
+    useShipments.getState().assign('S008', null)
+    finishDelivery('D001')
+
+    const d001 = positionOf('D001')
+    expect(d001?.status).toBe('idle')
+    expect(d001?.shipmentId).toBeNull()
+    expect(d001?.eta).toBeNull()
+  })
+
+  it('待機中の車両に割り当てると、次の tick で出発する', () => {
+    for (const sh of useShipments.getState().shipments) {
+      if (sh.driver === 'D003') useShipments.getState().assign(sh.id, null)
+    }
+    useSimulation.getState().play()
+    useSimulation.getState().tick()
+    expect(positionOf('D003')?.status).toBe('idle')
+
+    // S005 は未割当の当日便
+    useShipments.getState().assign('S005', 'D003')
+    useSimulation.getState().tick()
+
+    const d003 = positionOf('D003')
+    expect(d003?.status).toBe('moving')
+    expect(d003?.shipmentId).toBe('S005')
+    expect(d003?.route.length).toBeGreaterThan(2)
+    expect(shipmentOf('S005')?.status).toBe('in_transit')
+    expect(shipmentOf('S005')?.actualPickup).not.toBeNull()
+  })
+
+  it('追加した荷物も割り当てれば走る', () => {
+    for (const sh of useShipments.getState().shipments) {
+      if (sh.driver === 'D003') useShipments.getState().assign(sh.id, null)
+    }
+    const added = useShipments.getState().add({
+      contents: '試験用の荷物',
+      senderCompany: '',
+      receiverCompany: '',
+      originHub: 'OSK-C',
+      destinationHub: 'NGY-C',
+      weight: 100,
+      priority: 'express',
+      specialInstructions: '',
+    })
+    useShipments.getState().assign(added.id, 'D003')
+    useSimulation.getState().play()
+    useSimulation.getState().tick()
+
+    expect(positionOf('D003')?.shipmentId).toBe(added.id)
+  })
+
+  it('走っていない車両のインシデントは、走り出すまで持ち越す', () => {
+    // D001 は 30 秒で到着して荷下ろしに入る。INC-001（45 秒）はその間は起きない
+    useSimulation.getState().play()
+    useSimulation.setState({ speed: 46 })
+    useSimulation.getState().tick()
+    useSimulation.getState().tick()
+    expect(positionOf('D001')?.status).toBe('delivering')
+    expect(useSimulation.getState().incidents).toHaveLength(0)
+
+    // 荷下ろしが済んで次の荷物へ走り出すと起きる
+    useSimulation.getState().tick()
+    useSimulation.getState().tick()
+    const { incidents } = useSimulation.getState()
+    expect(incidents.map((i) => i.id)).toContain('INC-001')
+    expect(positionOf('D001')?.status).toBe('incident')
+  })
+
+  it('勤務外の車両は割り当てても出発しない', () => {
+    useShipments.getState().assign('S005', 'D006')
+    useSimulation.getState().play()
+    useSimulation.getState().tick()
+    useSimulation.getState().tick()
+
+    expect(positionOf('D006')?.status).toBe('off_duty')
+  })
+
+  it('休憩中の車両は休憩が明けてから出発する', () => {
+    useShipments.getState().assign('S005', 'D004')
+    useSimulation.getState().play()
+    useSimulation.getState().tick()
+    expect(positionOf('D004')?.status).toBe('break')
+
+    // 休憩は 30 秒。speed=10 で 1tick=5 秒
+    for (let i = 0; i < 8; i++) useSimulation.getState().tick()
+    expect(positionOf('D004')?.status).toBe('moving')
+    expect(positionOf('D004')?.shipmentId).toBe('S005')
   })
 })

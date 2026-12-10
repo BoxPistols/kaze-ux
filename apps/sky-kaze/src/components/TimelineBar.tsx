@@ -7,12 +7,15 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import ReplayIcon from '@mui/icons-material/Replay'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 
+import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/icon-button'
 import { motionOf } from '@/themes/motion'
 
+import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, DRIVER_STATUS_COLOR } from '~/data/simulation'
 import { formatElapsedTime } from '~/utils/format'
 import { floatingPanelSx } from '~/utils/panelStyles'
+import { localDay, sortByUrgency, unassignedShipments } from '~/utils/shipment'
 
 const SPEEDS = [1, 2, 5, 10]
 
@@ -88,8 +91,16 @@ export const TimelineBar = () => {
   const showLog = useSimulation((s) => s.showLog)
   const toggleLog = useSimulation((s) => s.toggleLog)
 
+  const shipments = useShipments((s) => s.shipments)
+  const openShipment = useShipments((s) => s.open)
+
   const movingCount = positions.filter((p) => p.status === 'moving').length
   const incidentCount = incidents.filter((i) => !i.resolved).length
+  // 未割当の荷物。いちばん急ぐものから配車できるようにする
+  const unassigned = sortByUrgency(
+    unassignedShipments(shipments),
+    localDay(new Date())
+  )
 
   return (
     <Box
@@ -238,6 +249,15 @@ export const TimelineBar = () => {
             dotColor={DRIVER_STATUS_COLOR.incident}
             emphasize
           />
+        )}
+        {unassigned.length > 0 && (
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => openShipment(unassigned[0].id)}
+            aria-label={`未割当の荷物 ${unassigned.length}件。配車する`}>
+            未割当 {unassigned.length}件を配車
+          </Button>
         )}
       </Box>
 
