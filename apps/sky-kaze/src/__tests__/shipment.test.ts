@@ -6,6 +6,7 @@ import {
   EMPTY_SHIPMENT_FILTER,
   checkAssign,
   deliveredInRun,
+  delayBreakdown,
   deliveredOnTime,
   deliveryRecord,
   deliveryRisk,
@@ -536,6 +537,94 @@ describe('setDelayReason', () => {
     expect(find()?.delayReason).toBe('weather')
     useShipments.getState().setDelayReason(id, null)
     expect(find()?.delayReason).toBeUndefined()
+    useShipments.getState().reset()
+  })
+})
+
+describe('delayBreakdown', () => {
+  const late = (over: Partial<Shipment>) =>
+    make({
+      status: 'delivered',
+      estimatedDelivery: '2026-12-08',
+      deliveredAt: '2026-12-10',
+      delayReason: undefined,
+      ...over,
+    })
+
+  it('遅れた荷物を理由ごとに数え、多い順に並べる', () => {
+    const rows = delayBreakdown([
+      late({ id: 'a', delayReason: 'weather' }),
+      late({ id: 'b', delayReason: 'traffic' }),
+      late({ id: 'c', delayReason: 'traffic' }),
+    ])
+    expect(rows).toEqual([
+      { reason: 'traffic', count: 2 },
+      { reason: 'weather', count: 1 },
+    ])
+  })
+
+  it('未記入は件数が多くても最後に置く', () => {
+    const rows = delayBreakdown([
+      late({ id: 'a' }),
+      late({ id: 'b' }),
+      late({ id: 'c', delayReason: 'vehicle' }),
+    ])
+    expect(rows).toEqual([
+      { reason: 'vehicle', count: 1 },
+      { reason: null, count: 2 },
+    ])
+  })
+
+  it('納期内に届いた荷物と未配達は数えない', () => {
+    const rows = delayBreakdown([
+      make({
+        id: 'a',
+        status: 'delivered',
+        estimatedDelivery: '2026-12-10',
+        deliveredAt: '2026-12-10',
+        delayReason: 'traffic',
+      }),
+      make({ id: 'b', status: 'in_transit', deliveredAt: null }),
+    ])
+    expect(rows).toEqual([])
+  })
+})
+
+describe('deliver の受け取りの記録', () => {
+  it('対面で渡したものとして、届け先の担当者と時刻を記録する', () => {
+    useShipments.getState().reset()
+    const target = SHIPMENTS.find((s) => s.status === 'in_transit')
+    if (!target) throw new Error('輸送中の荷物が種データに無い')
+    const now = new Date(2026, 11, 10, 15, 4)
+    useShipments.getState().deliver(target.id, now)
+    const proof = useShipments
+      .getState()
+      .shipments.find((s) => s.id === target.id)?.proof
+    expect(proof).toEqual({
+      method: 'in_person',
+      receivedBy: target.receiver.name,
+      at: now.toISOString(),
+    })
+    useShipments.getState().reset()
+  })
+
+  it('担当者名の無い届け先は、空文字でなく null で持つ', () => {
+    useShipments.getState().reset()
+    const added = useShipments.getState().add({
+      contents: '部品',
+      senderCompany: 'A社',
+      receiverCompany: 'B社',
+      originHub: 'TKY-C',
+      destinationHub: 'NGY-C',
+      weight: 10,
+      priority: 'standard',
+      specialInstructions: '',
+    })
+    useShipments.getState().deliver(added.id, new Date())
+    const proof = useShipments
+      .getState()
+      .shipments.find((s) => s.id === added.id)?.proof
+    expect(proof?.receivedBy).toBeNull()
     useShipments.getState().reset()
   })
 })

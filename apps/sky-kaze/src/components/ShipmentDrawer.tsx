@@ -22,17 +22,19 @@ import { VehicleTile } from './VehicleTile'
 import {
   DELAY_REASON_LABELS,
   DRIVERS,
+  HANDOVER_LABELS,
   SHIPMENTS,
   findHub,
   type Customer,
   type DelayReason,
+  type DeliveryProof,
   type Driver,
   type Shipment,
 } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { dutyStatus } from '~/utils/departure'
 import { formatCurrency } from '~/utils/format'
-import { MILESTONE_ICONS } from '~/utils/iconMeta'
+import { HANDOVER_ICON, MILESTONE_ICONS } from '~/utils/iconMeta'
 import {
   ASSIGN_BLOCK_LABEL,
   checkAssign,
@@ -147,6 +149,27 @@ const Row = ({
     </Box>
   </Box>
 )
+
+/** どう渡したか。絵と言葉で示し、渡した時刻を添える */
+const Handover = ({ proof }: { proof: DeliveryProof }) => {
+  const Icon = HANDOVER_ICON[proof.method]
+  return (
+    <>
+      <Box
+        component='span'
+        sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+        <Icon
+          aria-hidden='true'
+          sx={{ fontSize: ICON_SIZE.inline, color: 'text.secondary' }}
+        />
+        {HANDOVER_LABELS[proof.method]}
+      </Box>
+      <Box component='span' sx={{ ml: 2, color: 'text.secondary' }}>
+        {formatDayTime(proof.at)}
+      </Box>
+    </>
+  )
+}
 
 const Milestones = ({ steps }: { steps: ShipmentMilestone[] }) => (
   <Box component='ol' sx={{ m: 0, p: 0, listStyle: 'none' }}>
@@ -509,6 +532,20 @@ export const ShipmentDrawer = () => {
                         : '納期内'}
                     </Box>
                   </Row>
+                  {/* 届け先の担当者名を「受領」として出すと、記録が無くても
+                      受け取ったように見える。渡した記録だけを出す */}
+                  <Row label='受け渡し'>
+                    {shipment.proof ? (
+                      <Handover proof={shipment.proof} />
+                    ) : (
+                      <Box component='span' sx={{ color: 'text.secondary' }}>
+                        記録がありません
+                      </Box>
+                    )}
+                  </Row>
+                  {shipment.proof?.receivedBy && (
+                    <Row label='受取人'>{shipment.proof.receivedBy}</Row>
+                  )}
                   {record.daysLate > 0 && (
                     <Row label='遅れの理由'>
                       <Box
@@ -553,10 +590,6 @@ export const ShipmentDrawer = () => {
                       )}
                     </Row>
                   )}
-                  <Row label='受領'>
-                    {shipment.receiver.company}
-                    {shipment.receiver.name && `（${shipment.receiver.name}）`}
-                  </Row>
                 </Box>
               </Section>
             )}

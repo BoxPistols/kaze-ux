@@ -9,9 +9,12 @@ import AirportShuttleIcon from '@mui/icons-material/AirportShuttle'
 import BuildIcon from '@mui/icons-material/Build'
 import CarCrashIcon from '@mui/icons-material/CarCrash'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import DoorFrontIcon from '@mui/icons-material/DoorFront'
 import FactCheckIcon from '@mui/icons-material/FactCheck'
+import HowToRegIcon from '@mui/icons-material/HowToReg'
 import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment'
 import LocalShippingIcon from '@mui/icons-material/LocalShipping'
+import MarkunreadMailboxIcon from '@mui/icons-material/MarkunreadMailbox'
 import MemoryIcon from '@mui/icons-material/Memory'
 import MoveToInboxIcon from '@mui/icons-material/MoveToInbox'
 import NoDrinksIcon from '@mui/icons-material/NoDrinks'
@@ -23,6 +26,7 @@ import TrafficIcon from '@mui/icons-material/Traffic'
 import WineBarIcon from '@mui/icons-material/WineBar'
 
 import type { SvgIconComponent } from '@mui/icons-material'
+import type { HandoverMethod } from '~/data/logistics'
 import type { IncidentType } from '~/data/simulation'
 import type { CargoCaution, DepartureCheck } from '~/utils/departure'
 
@@ -56,6 +60,13 @@ export const MILESTONE_ICONS: SvgIconComponent[] = [
   PlaceIcon,
   CheckCircleIcon,
 ]
+
+/** 受け渡しの方法。人 = 対面 / 箱 = 宅配ボックス / 扉 = 置き配 */
+export const HANDOVER_ICON: Record<HandoverMethod, SvgIconComponent> = {
+  in_person: HowToRegIcon,
+  locker: MarkunreadMailboxIcon,
+  doorstep: DoorFrontIcon,
+}
 
 /** インシデントの種類 */
 export const INCIDENT_ICON: Record<IncidentType, SvgIconComponent> = {

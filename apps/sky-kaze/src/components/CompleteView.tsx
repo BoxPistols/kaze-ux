@@ -22,7 +22,7 @@ import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
-import { sceneEnterSx } from '@/themes/motion'
+import { motionOf, sceneEnterSx } from '@/themes/motion'
 
 import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
@@ -30,7 +30,12 @@ import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 import { VehicleTile } from './VehicleTile'
 
-import { DELAY_REASON_LABELS, DRIVERS, SHIPMENTS } from '~/data/logistics'
+import {
+  DELAY_REASON_LABELS,
+  DRIVERS,
+  HANDOVER_LABELS,
+  SHIPMENTS,
+} from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, INCIDENT_LABELS } from '~/data/simulation'
 import { downloadCsv, toCsv } from '~/utils/csv'
@@ -44,6 +49,7 @@ import {
 import {
   deliveredInRun,
   deliveredOnTime,
+  delayBreakdown,
   lateWithoutReason,
   onTimeRate,
 } from '~/utils/shipment'
@@ -96,6 +102,9 @@ export const CompleteView = () => {
   ).length
   // 遅れて届いたのに理由が未記入の荷物。振り返りで原因を数えられない
   const unexplained = lateWithoutReason(shipments)
+  const delays = delayBreakdown(shipments)
+  const lateCount = delays.reduce((sum, row) => sum + row.count, 0)
+  const maxDelay = Math.max(1, ...delays.map((row) => row.count))
   const elapsed = formatDuration(elapsedSeconds)
   const hasRun = elapsedSeconds > 0
 
@@ -129,6 +138,8 @@ export const CompleteView = () => {
         '納期',
         '配達日',
         '遅延理由',
+        '受け渡し',
+        '受取人',
       ],
       shipments.map((s) => [
         s.trackingNo,
@@ -141,6 +152,8 @@ export const CompleteView = () => {
         s.estimatedDelivery.slice(0, 10),
         s.deliveredAt?.slice(0, 10) ?? '',
         s.delayReason ? DELAY_REASON_LABELS[s.delayReason] : '',
+        s.proof ? HANDOVER_LABELS[s.proof.method] : '',
+        s.proof?.receivedBy ?? '',
       ])
     )
     downloadCsv('kaze-logistics-shipments.csv', csv)
@@ -295,6 +308,76 @@ export const CompleteView = () => {
                       onClick={() => handleOpenIncident(inc.id)}>
                       対応する
                     </Button>
+                  </Box>
+                ))}
+              </Box>
+            </Panel>
+          )}
+
+          {/* ── 遅れの理由の内訳。1 件ずつでなく傾向で見る ── */}
+          {delays.length > 0 && (
+            <Panel
+              title='遅れの理由'
+              meta={`${lateCount}件`}
+              description='遅れて届いた荷物を理由ごとに数えています'>
+              <Box
+                component='ul'
+                sx={{ listStyle: 'none', m: 0, px: 5, pb: 4, pt: 0 }}>
+                {delays.map((row) => (
+                  <Box
+                    component='li'
+                    key={row.reason ?? 'unexplained'}
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr) max-content',
+                        sm: '160px minmax(0, 1fr) max-content',
+                      },
+                      alignItems: 'center',
+                      columnGap: 3,
+                      rowGap: 1,
+                      py: 1.5,
+                      fontSize: 14,
+                    }}>
+                    <Box
+                      component='span'
+                      sx={{
+                        color: row.reason ? 'text.primary' : 'text.secondary',
+                      }}>
+                      {row.reason ? DELAY_REASON_LABELS[row.reason] : '未記入'}
+                    </Box>
+                    {/* 棒の長さは最多の理由を 100% とした割合。数字は右に必ず添える */}
+                    <Box
+                      aria-hidden='true'
+                      sx={{
+                        gridColumn: { xs: '1 / -1', sm: 'auto' },
+                        gridRow: { xs: 2, sm: 'auto' },
+                        height: 8,
+                        borderRadius: 1,
+                        bgcolor: 'action.hover',
+                        overflow: 'hidden',
+                      }}>
+                      <Box
+                        sx={{
+                          height: '100%',
+                          width: `${(row.count / maxDelay) * 100}%`,
+                          borderRadius: 1,
+                          bgcolor: row.reason
+                            ? 'warning.main'
+                            : 'text.disabled',
+                          transition: motionOf(['width'], 'scene', 'enter'),
+                        }}
+                      />
+                    </Box>
+                    <Box
+                      component='span'
+                      sx={{
+                        fontWeight: 700,
+                        fontVariantNumeric: 'tabular-nums',
+                        textAlign: 'right',
+                      }}>
+                      {row.count}件
+                    </Box>
                   </Box>
                 ))}
               </Box>

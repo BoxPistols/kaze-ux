@@ -8,6 +8,7 @@ import { DRIVING_HOURS_LIMIT } from './dispatch'
 
 import {
   findHub,
+  type DelayReason,
   type Driver,
   type Shipment,
   type ShipmentStatus,
@@ -114,6 +115,31 @@ export const deliveryRecord = (
 /** 遅れて届いたのに、理由がまだ書かれていない荷物 */
 export const lateWithoutReason = (shipments: Shipment[]): Shipment[] =>
   shipments.filter((s) => deliveredOnTime(s) === false && !s.delayReason)
+
+export interface DelayBreakdownRow {
+  /** 理由。null は未記入 */
+  reason: DelayReason | null
+  count: number
+}
+
+/**
+ * 遅れて届いた荷物を理由ごとに数える。多い順、未記入は最後。
+ * 「何が原因で遅れるのか」を 1 件ずつでなく傾向で見るための集計
+ */
+export const delayBreakdown = (shipments: Shipment[]): DelayBreakdownRow[] => {
+  const late = shipments.filter((s) => deliveredOnTime(s) === false)
+  const counts = new Map<DelayReason, number>()
+  for (const s of late)
+    if (s.delayReason)
+      counts.set(s.delayReason, (counts.get(s.delayReason) ?? 0) + 1)
+  const rows: DelayBreakdownRow[] = [...counts]
+    .map(([reason, count]) => ({ reason, count }))
+    .sort((a, b) => b.count - a.count)
+  const unexplained = late.filter((s) => !s.delayReason).length
+  return unexplained > 0
+    ? [...rows, { reason: null, count: unexplained }]
+    : rows
+}
 
 /** 納期遵守率（%）。配達済みが無ければ null（0% と区別する） */
 export const onTimeRate = (shipments: Shipment[]): number | null => {

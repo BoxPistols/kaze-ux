@@ -9,6 +9,7 @@ import type { StatusTone } from '@/components/ui/status-badge'
 
 import {
   DELAY_REASON_LABELS,
+  type HandoverMethod,
   type Shipment,
   type ShipmentStatus,
 } from '~/data/logistics'
@@ -114,6 +115,24 @@ const whereabouts = (s: Shipment): string => {
   }
 }
 
+/** どう渡したかを、受け取る人の言葉で */
+const HANDOVER_SENTENCE: Record<HandoverMethod, string> = {
+  in_person: '対面でお渡ししました',
+  locker: '宅配ボックスにお届けしました',
+  doorstep: '玄関先にお届けしました（置き配）',
+}
+
+/**
+ * 届けた荷物の補足。受け取りの記録があれば「いつ・どう渡したか」まで答える
+ * （身に覚えのない配達完了を、受け取る人が自分で確かめられる）。
+ * 受け取った人の名前は出さない。番号を知っていれば誰でも開けるページのため
+ */
+const deliveredDetail = (s: Shipment): string => {
+  if (s.proof)
+    return `${formatDayTime(s.proof.at)} に${HANDOVER_SENTENCE[s.proof.method]}`
+  return s.deliveredAt ? `${formatDayTime(s.deliveredAt)} に配達` : ''
+}
+
 export const trackingHeadline = (
   s: Shipment,
   today: string
@@ -133,7 +152,7 @@ export const trackingHeadline = (
   if (s.status === 'delivered')
     return {
       title: 'お届けしました',
-      detail: s.deliveredAt ? `${formatDayTime(s.deliveredAt)} に配達` : '',
+      detail: deliveredDetail(s),
       tone: 'success',
     }
 
@@ -203,7 +222,14 @@ export const consigneeMilestones = (s: Shipment): ShipmentMilestone[] => {
         ? CONSIGNEE_STEPS[i][step.state]
         : lastStepLabel(s),
   }))
-  if (s.status !== 'returned' && s.status !== 'cancelled') return steps
+  if (s.status !== 'returned' && s.status !== 'cancelled') {
+    // 受け取りの記録があれば、お届けの節目は日付だけでなく時刻まで出す
+    const proof = s.proof
+    if (!proof) return steps
+    return steps.map((step, i) =>
+      i === steps.length - 1 ? { ...step, at: proof.at, planned: false } : step
+    )
+  }
   // 届かずに終わった荷物は、どこまで進んだかの記録が無い。
   // 確かなこと（受付、預かった実績、終わり方）だけを残す
   const last = steps.length - 1
