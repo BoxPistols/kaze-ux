@@ -20,6 +20,7 @@ import { elevation } from '@/themes/elevation'
 
 import type { RouteStage } from '~/utils/shipment'
 
+import { LIVE_INTERVAL_MS } from '~/data/liveProgress'
 import {
   JOURNEY_PATH,
   JOURNEY_VIEW,
@@ -34,6 +35,10 @@ import {
 const FULL_RUN_MS = 1600
 /** どれだけ短い移動でも、動いたと分かる長さは取る */
 const MIN_RUN_MS = 360
+/** 走行中の更新とみなす 1 回の動きの上限（道のりの割合） */
+const LIVE_STEP_MAX = 0.04
+/** 走行中の 1 回の動きにかける時間。更新の間隔より少し長くして、止まる間を作らない */
+const LIVE_STEP_MS = LIVE_INTERVAL_MS * 1.2
 
 const STAGE_ICON = {
   pending: Inventory2Icon,
@@ -57,11 +62,16 @@ const useTravel = (target: number, reducedMotion: boolean): number => {
       setShown(target)
       return
     }
-    const duration = Math.max(MIN_RUN_MS, Math.abs(target - from) * FULL_RUN_MS)
+    // 走行中の細かい更新は、次の更新が来るまでを一定の速さでつなぐ。
+    // 毎回減速させると、進んでは止まる動きになる
+    const liveStep = Math.abs(target - from) <= LIVE_STEP_MAX
+    const duration = liveStep
+      ? LIVE_STEP_MS
+      : Math.max(MIN_RUN_MS, Math.abs(target - from) * FULL_RUN_MS)
     const startedAt = performance.now()
     let frame = requestAnimationFrame(function step(now: number) {
       const t = Math.min(1, (now - startedAt) / duration)
-      const value = from + (target - from) * easeOutCubic(t)
+      const value = from + (target - from) * (liveStep ? t : easeOutCubic(t))
       shownRef.current = value
       setShown(value)
       if (t < 1) frame = requestAnimationFrame(step)

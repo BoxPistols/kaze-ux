@@ -81,8 +81,26 @@ const PROGRESS_OF_STATUS: Record<ShipmentStatus, number> = {
   cancelled: 0,
 }
 
-export const trackingProgress = (s: Pick<Shipment, 'status'>): number =>
-  PROGRESS_OF_STATUS[s.status]
+/** 走っている間に車が動く範囲。発地と届け先の印に重ならない所で止める */
+const LIVE_RANGE = { from: 0.18, to: 0.86 }
+
+/**
+ * 図の上での進み具合（0〜1）。
+ * 輸送中で、走行の進み具合（0〜1）が分かるときはそれに合わせて動かす。
+ * 分からないときは、状態ごとの決まった位置に置く
+ */
+export const trackingProgress = (
+  s: Pick<Shipment, 'status'>,
+  liveProgress?: number | null
+): number => {
+  const live =
+    (s.status === 'in_transit' || s.status === 'out_for_delivery') &&
+    typeof liveProgress === 'number' &&
+    Number.isFinite(liveProgress)
+  if (!live) return PROGRESS_OF_STATUS[s.status]
+  const t = Math.min(1, Math.max(0, liveProgress))
+  return LIVE_RANGE.from + (LIVE_RANGE.to - LIVE_RANGE.from) * t
+}
 
 // ── 見出し ────────────────────────────────────────
 

@@ -30,7 +30,9 @@ import { Panel } from './Panel'
 import type { SvgIconComponent } from '@mui/icons-material'
 import type { HandoverMethod, Shipment } from '~/data/logistics'
 
+import { liveProgressOf, useLiveProgress } from '~/data/liveProgress'
 import { useShipments } from '~/data/shipmentStore'
+import { useSimulation } from '~/data/simulation'
 import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
   formatDayTime,
@@ -168,6 +170,19 @@ export const TrackingView = ({ trackingNo }: TrackingViewProps) => {
 
 // ── 見つかった荷物 ────────────────────────────────
 
+/**
+ * この荷物の走行の進み具合（0〜1）。車に載っていなければ null。
+ * 運行管理のタブが動いていればその値、無ければこのタブの
+ * 止まったままの値（運行管理の地図の最初の位置と同じ）を使う
+ */
+const useShipmentLiveProgress = (shipmentId: string): number | null => {
+  const remote = useLiveProgress((s) => s.remote?.[shipmentId]?.progress)
+  const remoteKnown = useLiveProgress((s) => s.remote !== null)
+  const positions = useSimulation((s) => s.positions)
+  if (remoteKnown) return remote ?? null
+  return liveProgressOf(positions)[shipmentId]?.progress ?? null
+}
+
 const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
   const headline = trackingHeadline(shipment, localDay(new Date()))
   // 届かずに終わった荷物は、運行管理の画面と同じ絵（戻る矢印・取消）で示す
@@ -181,6 +196,7 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
   const origin = hubCity(shipment.originHub)
   const destination = hubCity(shipment.destinationHub)
   const milestones = consigneeMilestones(shipment)
+  const liveProgress = useShipmentLiveProgress(shipment.id)
 
   return (
     <Box
@@ -226,7 +242,7 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
       <JourneyScene
         origin={origin}
         destination={destination}
-        progress={trackingProgress(shipment)}
+        progress={trackingProgress(shipment, liveProgress)}
         stage={routeStage(shipment)}
         label={`${origin}から${destination}までの道のり。${headline.title}`}
       />

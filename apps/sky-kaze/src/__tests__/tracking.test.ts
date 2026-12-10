@@ -284,3 +284,27 @@ describe('一覧で知らせる受け取りの希望', () => {
     ).toBeNull()
   })
 })
+
+describe('走行に合わせた進み具合', () => {
+  it('輸送中は、走行の進み具合に合わせて前へ進む', () => {
+    const start = trackingProgress({ status: 'in_transit' }, 0)
+    const mid = trackingProgress({ status: 'in_transit' }, 0.5)
+    const end = trackingProgress({ status: 'out_for_delivery' }, 1)
+    expect(start).toBeLessThan(mid)
+    expect(mid).toBeLessThan(end)
+    // 発地と届け先の印には重ねない
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeLessThan(1)
+  })
+
+  it('走行の進み具合が分からなければ、状態ごとの位置に置く', () => {
+    const fixed = trackingProgress({ status: 'in_transit' })
+    expect(trackingProgress({ status: 'in_transit' }, null)).toBe(fixed)
+    expect(trackingProgress({ status: 'in_transit' }, Number.NaN)).toBe(fixed)
+  })
+
+  it('輸送中でない荷物は、走行の進み具合を使わない', () => {
+    expect(trackingProgress({ status: 'delivered' }, 0.3)).toBe(1)
+    expect(trackingProgress({ status: 'awaiting_pickup' }, 0.3)).toBe(0)
+  })
+})
