@@ -22,6 +22,7 @@ import {
   type DriverPosition,
 } from '~/data/simulation'
 import { HUB_COLORS, LOGI_NAVY } from '~/theme/colors'
+import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
 import { selectionChanged } from '~/utils/markerSelection'
 import { floatingPanelSx } from '~/utils/panelStyles'
 import { splitRoute } from '~/utils/route'
@@ -33,6 +34,9 @@ const TRUCK_PATH =
 
 /** 立体表示のときの見下ろす角度と向き。真上からより、手前と奥の差が出る */
 const TILT = { pitch: 55, bearing: -12 } as const
+
+/** 拠点の柱が立ち上がる（沈む）のにかける時間 */
+const COLUMN_RISE_MS = 700
 
 /** 同じ拠点に止まっている車両どうしの間隔（px）。マーカーの幅 44px より少し狭い */
 const PARKED_GAP = 40
@@ -109,6 +113,12 @@ export const LiveMap = () => {
   const followRef = useRef(false)
   const selectedAtRef = useRef(0)
 
+  // 拠点の柱がいまどこまで立ち上がっているか（0〜1）
+  const columnScaleRef = useRef(0)
+  // 拠点の名札に添える件数の表示先（拠点コード → 要素）
+  const hubCountElsRef = useRef<Map<string, HTMLSpanElement>>(new Map())
+  const shipments = useShipments((s) => s.shipments)
+
   const positions = useSimulation((s) => s.positions)
   const isPlaying = useSimulation((s) => s.isPlaying)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
@@ -145,6 +155,64 @@ export const LiveMap = () => {
       duration: reducedMotion ? 0 : 900,
     })
   }, [tilted, reducedMotion, mapEpoch])
+
+  // 立体表示のとき、拠点に保管中の荷物の数を柱の高さで示す。
+  // 真上からでは高さが見えないので、角度を付けたときだけ立ち上げる
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const loads = hubLoads(shipments)
+    // 高さだけに頼らず、名札にも件数を出す（真上からの表示でも読める）
+    hubCountElsRef.current.forEach((el, code) => {
+      const count = loads.get(code) ?? 0
+      el.textContent = count > 0 ? `${count}件` : ''
+      el.style.display = count > 0 ? 'inline' : 'none'
+    })
+    const draw = (scale: number) => {
+      const source = map.getSource('hub-columns') as
+        maplibregl.GeoJSONSource | undefined
+      if (!source) return
+      source.setData({
+        type: 'FeatureCollection',
+        features: HUBS.map((hub) => ({
+          type: 'Feature' as const,
+          properties: {
+            color: HUB_COLORS[hub.type],
+            height: hubColumnHeight(loads.get(hub.code) ?? 0) * scale,
+          },
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [hubColumnRing(hub)],
+          },
+        })),
+      })
+    }
+
+    const from = columnScaleRef.current
+    const to = tilted ? 1 : 0
+    let raf = 0
+    const run = () => {
+      if (from === to || reducedMotion) {
+        columnScaleRef.current = to
+        draw(to)
+        return
+      }
+      const startedAt = performance.now()
+      const step = (now: number) => {
+        const t = Math.min(1, (now - startedAt) / COLUMN_RISE_MS)
+        // 立ち上がりは鋭く、収まりは静かに
+        const eased = 1 - (1 - t) ** 3
+        const scale = from + (to - from) * eased
+        columnScaleRef.current = scale
+        draw(scale)
+        if (t < 1) raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    }
+    if (map.getSource('hub-columns')) run()
+    else map.once('style.load', run)
+    return () => cancelAnimationFrame(raf)
+  }, [tilted, shipments, reducedMotion, mapEpoch])
 
   // 残りの経路を進む向きへ流す。止まっている間は流さない
   useEffect(() => {
@@ -235,6 +303,21 @@ export const LiveMap = () => {
       for (const id of ['routes-traveled', 'routes-remaining']) {
         map.addSource(id, { type: 'geojson', data: EMPTY_COLLECTION })
       }
+      // 拠点の柱。立体表示のときだけ高さを持つ
+      map.addSource('hub-columns', {
+        type: 'geojson',
+        data: EMPTY_COLLECTION,
+      })
+      map.addLayer({
+        id: 'hub-columns',
+        type: 'fill-extrusion',
+        source: 'hub-columns',
+        paint: {
+          'fill-extrusion-color': ['get', 'color'],
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-opacity': 0.82,
+        },
+      })
       // これから走る区間: 細い破線（進む向きへ流す）
       map.addLayer({
         id: 'routes-remaining-line',
@@ -295,7 +378,13 @@ export const LiveMap = () => {
       dot.style.cssText = `
         width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;
       `
-      el.append(dot, hub.city)
+      const count = document.createElement('span')
+      count.style.cssText = `
+        display:none;font-family:'JetBrains Mono',monospace;font-weight:400;
+        padding-left:5px;border-left:1px solid rgba(255,255,255,0.32);
+      `
+      hubCountElsRef.current.set(hub.code, count)
+      el.append(dot, hub.city, count)
       el.setAttribute('role', 'button')
       el.setAttribute(
         'aria-label',
@@ -345,6 +434,7 @@ export const LiveMap = () => {
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
       driverMarkersRef.current.clear()
       prevPositionsRef.current.clear()
+      hubCountElsRef.current.clear()
     }
   }, [])
 

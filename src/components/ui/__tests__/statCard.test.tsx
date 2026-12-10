@@ -141,4 +141,16 @@ describe('StatCard', () => {
     )
     expect(screen.getByTestId('ic')).toBeInTheDocument()
   })
+
+  it('単位は数値と分けて置く', () => {
+    renderCard(<StatCard label='未割当' value={7} unit='件' />)
+    // 数値は単独の文字として残る（変化を送るため、単位を混ぜない）
+    expect(screen.getByText('7')).toBeInTheDocument()
+    expect(screen.getByText('件')).toBeInTheDocument()
+  })
+
+  it('文字列の値はそのまま出す', () => {
+    renderCard(<StatCard label='点検' value='2/4' unit='台' />)
+    expect(screen.getByText('2/4')).toBeInTheDocument()
+  })
 })

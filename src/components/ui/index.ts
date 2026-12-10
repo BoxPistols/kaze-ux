@@ -110,6 +110,8 @@ export type {
   StatCardTrend,
   StatCardProgress,
 } from './stat-card'
+export { AnimatedNumber } from './animated-number'
+export type { AnimatedNumberProps } from './animated-number'
 export { StatusBadge, STATUS_TONE_SX } from './status-badge'
 export type { StatusBadgeProps, StatusTone } from './status-badge'
 

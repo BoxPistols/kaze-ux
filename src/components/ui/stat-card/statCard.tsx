@@ -9,6 +9,7 @@ import {
   type Theme,
 } from '@mui/material'
 
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { Card, CardContent } from '@/components/ui/Card'
 import { elevation } from '@/themes/elevation'
 import { KAZE_EYEBROW, KAZE_PRINT } from '@/themes/kazeMixins'
@@ -42,6 +43,11 @@ export interface StatCardProps {
   label: string
   /** 主役の数値。文字列も取る（`8/12` や `¥1,200,000` のため） */
   value: string | number
+  /**
+   * 数値の後ろに置く単位（「件」「台」「%」）。数値より小さく置いて主役を譲る。
+   * 単位を value の文字列に含めると数値として扱えず、変化を送れない
+   */
+  unit?: string
   /**
    * 数値の下に置く補足。「vs last month」「平均 ¥1,200/件」など。
    * trend / progress と併用できる（同じ場所を奪い合わない）
@@ -79,6 +85,7 @@ export interface StatCardProps {
 export const StatCard = ({
   label,
   value,
+  unit,
   caption,
   trend,
   progress,
@@ -140,7 +147,24 @@ export const StatCard = ({
                 lineHeight: 1,
                 color: accentColor ?? 'text.primary',
               }}>
-              {value}
+              {/* 整数は、変わったときに数字を送って「いま変わった」を伝える */}
+              {typeof value === 'number' && Number.isInteger(value) ? (
+                <AnimatedNumber value={value} />
+              ) : (
+                value
+              )}
+              {unit && (
+                <Box
+                  component='span'
+                  sx={{
+                    // 数値の半分。em で書くと実寸が読み取れないので rem で置く
+                    fontSize: { xs: '0.95rem', sm: '1.1rem' },
+                    ml: '0.2em',
+                    letterSpacing: 0,
+                  }}>
+                  {unit}
+                </Box>
+              )}
             </Typography>
 
             {trend && (

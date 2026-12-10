@@ -30,7 +30,7 @@ import { FormDialog } from '@/components/ui/dialog'
 import { ICON_SIZE } from '@/components/ui/icon'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
-import { motionOf } from '@/themes/motion'
+import { motionOf, sceneEnterSx } from '@/themes/motion'
 
 import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
@@ -208,7 +208,14 @@ export const PrepareView = () => {
         bgcolor: 'background.default',
       }}>
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <Box sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 4, md: 8 }, py: 8 }}>
+        <Box
+          sx={{
+            maxWidth: 1120,
+            mx: 'auto',
+            px: { xs: 4, md: 8 },
+            py: 8,
+            ...sceneEnterSx,
+          }}>
           <PageHeader
             title='出荷準備'
             subtitle='配車・ドライバー・車両ごとの出発前点検を済ませてから配送を開始します'
@@ -228,7 +235,8 @@ export const PrepareView = () => {
               <StatCard
                 label='出荷待ち'
                 icon={<Inventory2Icon sx={STAT_ICON_SX} />}
-                value={`${pendingShipments.length}件`}
+                value={pendingShipments.length}
+                unit='件'
                 caption={
                   urgent.length > 0
                     ? `うち当日便 ${urgent.length}件が集荷待ち`
@@ -240,7 +248,8 @@ export const PrepareView = () => {
               <StatCard
                 label='輸送中'
                 icon={<LocalShippingIcon sx={STAT_ICON_SX} />}
-                value={`${activeShipments.length}件`}
+                value={activeShipments.length}
+                unit='件'
                 caption={`全 ${shipments.length}件中`}
               />
             </Grid>
@@ -248,7 +257,8 @@ export const PrepareView = () => {
               <StatCard
                 label='空き車両'
                 icon={<EventAvailableIcon sx={STAT_ICON_SX} />}
-                value={`${freeDrivers.length}台`}
+                value={freeDrivers.length}
+                unit='台'
                 caption={`出発する車両 ${departing.length}台`}
               />
             </Grid>
@@ -256,7 +266,8 @@ export const PrepareView = () => {
               <StatCard
                 label='出発前点検'
                 icon={<FactCheckIcon sx={STAT_ICON_SX} />}
-                value={`${clearedCount}/${departing.length}台`}
+                value={`${clearedCount}/${departing.length}`}
+                unit='台'
                 caption={
                   departing.length === 0
                     ? '出発する車両なし'

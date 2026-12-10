@@ -22,6 +22,7 @@ import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
+import { sceneEnterSx } from '@/themes/motion'
 
 import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
@@ -156,7 +157,14 @@ export const CompleteView = () => {
     <Box
       component='main'
       sx={{ flex: 1, overflow: 'auto', bgcolor: 'background.default' }}>
-      <Box sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 4, md: 8 }, py: 8 }}>
+      <Box
+        sx={{
+          maxWidth: 1120,
+          mx: 'auto',
+          px: { xs: 4, md: 8 },
+          py: 8,
+          ...sceneEnterSx,
+        }}>
         <PageHeader
           title='配送結果'
           subtitle={
@@ -190,7 +198,8 @@ export const CompleteView = () => {
             <StatCard
               label='配達完了'
               icon={<CheckCircleIcon sx={STAT_ICON_SX} />}
-              value={`${deliveryCount}件`}
+              value={deliveryCount}
+              unit='件'
               caption={
                 deliveryCount > 0
                   ? `1件あたり平均 ${formatDuration(elapsedSeconds / deliveryCount)}`
@@ -202,7 +211,8 @@ export const CompleteView = () => {
             <StatCard
               label='要対応'
               icon={<ErrorOutlineIcon sx={STAT_ICON_SX} />}
-              value={`${incidentSummary.open}件`}
+              value={incidentSummary.open}
+              unit='件'
               caption={
                 incidentSummary.resolutionRate === null
                   ? 'インシデントの発生なし'
@@ -217,7 +227,8 @@ export const CompleteView = () => {
             <StatCard
               label='納期遵守率'
               icon={<EventAvailableIcon sx={STAT_ICON_SX} />}
-              value={onTime === null ? '—' : `${onTime}%`}
+              value={onTime ?? '—'}
+              unit={onTime === null ? undefined : '%'}
               caption={
                 onTime === null
                   ? '配達済みの荷物はまだありません'
