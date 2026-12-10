@@ -9,6 +9,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload'
 import NoteAddIcon from '@mui/icons-material/NoteAdd'
 import PaymentsIcon from '@mui/icons-material/Payments'
 import ReplayIcon from '@mui/icons-material/Replay'
+import ScheduleIcon from '@mui/icons-material/Schedule'
 import StarIcon from '@mui/icons-material/Star'
 import { Box, Grid, Typography } from '@mui/material'
 import { useState } from 'react'
@@ -28,7 +29,7 @@ import { LINK_BUTTON_SX } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 import { VehicleTile } from './VehicleTile'
 
-import { DRIVERS, SHIPMENTS } from '~/data/logistics'
+import { DELAY_REASON_LABELS, DRIVERS, SHIPMENTS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, INCIDENT_LABELS } from '~/data/simulation'
 import { downloadCsv, toCsv } from '~/utils/csv'
@@ -39,7 +40,12 @@ import {
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
-import { deliveredInRun, deliveredOnTime, onTimeRate } from '~/utils/shipment'
+import {
+  deliveredInRun,
+  deliveredOnTime,
+  lateWithoutReason,
+  onTimeRate,
+} from '~/utils/shipment'
 import {
   DRIVER_STATUS_META,
   INCIDENT_STATE_META,
@@ -87,6 +93,8 @@ export const CompleteView = () => {
   const onTimeCount = shipments.filter(
     (s) => deliveredOnTime(s) === true
   ).length
+  // 遅れて届いたのに理由が未記入の荷物。振り返りで原因を数えられない
+  const unexplained = lateWithoutReason(shipments)
   const elapsed = formatDuration(elapsedSeconds)
   const hasRun = elapsedSeconds > 0
 
@@ -109,7 +117,18 @@ export const CompleteView = () => {
 
   const handleExportCSV = () => {
     const csv = toCsv(
-      ['追跡番号', '内容', '荷主', '届け先', '重量(kg)', '金額(円)', '状態'],
+      [
+        '追跡番号',
+        '内容',
+        '荷主',
+        '届け先',
+        '重量(kg)',
+        '金額(円)',
+        '状態',
+        '納期',
+        '配達日',
+        '遅延理由',
+      ],
       shipments.map((s) => [
         s.trackingNo,
         s.contents,
@@ -118,6 +137,9 @@ export const CompleteView = () => {
         s.weight,
         s.cost,
         SHIPMENT_STATUS_META[s.status].label,
+        s.estimatedDelivery.slice(0, 10),
+        s.deliveredAt?.slice(0, 10) ?? '',
+        s.delayReason ? DELAY_REASON_LABELS[s.delayReason] : '',
       ])
     )
     downloadCsv('kaze-logistics-shipments.csv', csv)
@@ -261,6 +283,53 @@ export const CompleteView = () => {
                       size='sm'
                       onClick={() => handleOpenIncident(inc.id)}>
                       対応する
+                    </Button>
+                  </Box>
+                ))}
+              </Box>
+            </Panel>
+          )}
+
+          {/* ── 遅れて届いたのに理由が未記入の荷物 ── */}
+          {unexplained.length > 0 && (
+            <Panel
+              title='遅れの理由が未記入'
+              meta={`${unexplained.length}件`}
+              flush>
+              <Box component='ul' sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {unexplained.map((s) => (
+                  <Box
+                    component='li'
+                    key={s.id}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      px: 5,
+                      py: 3,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                    }}>
+                    <StatusBadge
+                      label='遅延'
+                      tone='warning'
+                      icon={<ScheduleIcon />}
+                    />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>
+                        {s.trackingNo}
+                      </Typography>
+                      <Typography
+                        sx={{ fontSize: 13, color: 'text.secondary' }}
+                        noWrap>
+                        {s.contents}
+                      </Typography>
+                    </Box>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      onClick={() => openShipment(s.id)}>
+                      理由を記録
                     </Button>
                   </Box>
                 ))}

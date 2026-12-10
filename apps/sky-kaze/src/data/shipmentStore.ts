@@ -6,7 +6,12 @@
  */
 import { create } from 'zustand'
 
-import { SHIPMENTS, type Customer, type Shipment } from './logistics'
+import {
+  SHIPMENTS,
+  type Customer,
+  type DelayReason,
+  type Shipment,
+} from './logistics'
 
 import { estimateFee, localDay } from '~/utils/shipment'
 
@@ -111,6 +116,8 @@ interface ShipmentState {
   depart: (shipmentId: string, now: Date) => void
   /** 届け先で荷下ろしが終わった */
   deliver: (shipmentId: string, now: Date) => void
+  /** 遅れの理由を記録する。null で取り消す */
+  setDelayReason: (shipmentId: string, reason: DelayReason | null) => void
   reset: () => void
 }
 
@@ -154,6 +161,12 @@ export const useShipments = create<ShipmentState>((set, get) => ({
               deliveredAt: localDay(now),
             }
           : sh
+      ),
+    })),
+  setDelayReason: (shipmentId, reason) =>
+    set((s) => ({
+      shipments: s.shipments.map((sh) =>
+        sh.id === shipmentId ? { ...sh, delayReason: reason ?? undefined } : sh
       ),
     })),
   reset: () => set({ shipments: SHIPMENTS, selectedId: null }),

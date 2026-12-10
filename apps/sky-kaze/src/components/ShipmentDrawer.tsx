@@ -17,10 +17,12 @@ import { StatusBadge } from './StatusBadge'
 import { VehicleTile } from './VehicleTile'
 
 import {
+  DELAY_REASON_LABELS,
   DRIVERS,
   SHIPMENTS,
   findHub,
   type Customer,
+  type DelayReason,
   type Driver,
   type Shipment,
 } from '~/data/logistics'
@@ -119,6 +121,8 @@ const Section = ({
 )
 
 /** 「ラベル: 値」の 1 行 */
+const DELAY_REASONS = Object.keys(DELAY_REASON_LABELS) as DelayReason[]
+
 const Row = ({
   label,
   children,
@@ -350,6 +354,7 @@ export const ShipmentDrawer = () => {
   const selectedId = useShipments((s) => s.selectedId)
   const close = useShipments((s) => s.close)
   const assign = useShipments((s) => s.assign)
+  const setDelayReason = useShipments((s) => s.setDelayReason)
 
   const shipment = shipments.find((s) => s.id === selectedId)
   const risk = shipment ? deliveryRisk(shipment, localDay(new Date())) : 'done'
@@ -476,6 +481,43 @@ export const ShipmentDrawer = () => {
                         : '納期内'}
                     </Box>
                   </Row>
+                  {record.daysLate > 0 && (
+                    <Row label='遅れの理由'>
+                      <Box
+                        role='group'
+                        aria-label='遅れの理由'
+                        sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+                        {DELAY_REASONS.map((reason) => {
+                          const picked = shipment.delayReason === reason
+                          return (
+                            <Button
+                              key={reason}
+                              size='sm'
+                              variant={picked ? 'default' : 'outline'}
+                              aria-pressed={picked}
+                              onClick={() =>
+                                setDelayReason(
+                                  shipment.id,
+                                  picked ? null : reason
+                                )
+                              }>
+                              {DELAY_REASON_LABELS[reason]}
+                            </Button>
+                          )
+                        })}
+                      </Box>
+                      {!shipment.delayReason && (
+                        <Typography
+                          sx={{
+                            mt: 1.5,
+                            fontSize: 13,
+                            color: 'text.secondary',
+                          }}>
+                          まだ記録がありません。当てはまるものを選んでください。
+                        </Typography>
+                      )}
+                    </Row>
+                  )}
                   <Row label='受領'>
                     {shipment.receiver.company}
                     {shipment.receiver.name && `（${shipment.receiver.name}）`}

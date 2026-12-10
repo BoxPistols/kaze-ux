@@ -111,6 +111,10 @@ export const deliveryRecord = (
   return { deliveredDay, daysLate: Math.max(0, Math.round(diff)) }
 }
 
+/** 遅れて届いたのに、理由がまだ書かれていない荷物 */
+export const lateWithoutReason = (shipments: Shipment[]): Shipment[] =>
+  shipments.filter((s) => deliveredOnTime(s) === false && !s.delayReason)
+
 /** 納期遵守率（%）。配達済みが無ければ null（0% と区別する） */
 export const onTimeRate = (shipments: Shipment[]): number | null => {
   const results = shipments

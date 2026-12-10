@@ -434,6 +434,18 @@ export const DRIVER_STATUS_COLORS: Record<Driver['status'], string> = {
   off_duty: '#94A3B8',
 }
 
+/** 納期に遅れた理由。月次の振り返りで原因ごとに数えられるよう、選択式にする */
+export type DelayReason =
+  'traffic' | 'waiting' | 'vehicle' | 'weather' | 'shipper'
+
+export const DELAY_REASON_LABELS: Record<DelayReason, string> = {
+  traffic: '渋滞・通行止め',
+  waiting: '荷待ち・荷役',
+  vehicle: '車両の不具合',
+  weather: '天候',
+  shipper: '荷主・届け先の都合',
+}
+
 // ── 配送データ ────────────────────────────────────
 export interface Shipment {
   id: string
@@ -453,6 +465,8 @@ export interface Shipment {
   createdAt: string
   estimatedDelivery: string
   deliveredAt: string | null
+  /** 納期に遅れた理由。遅れていない、または未記入なら無い */
+  delayReason?: DelayReason
   scheduledPickup: string // 集荷予定日時
   actualPickup: string | null // 実際の集荷日時
   specialInstructions: string // 特記事項
@@ -752,7 +766,8 @@ const RAW_SHIPMENTS: Shipment[] = [
     priority: 'standard',
     cost: 28500,
     createdAt: daysAgo(7),
-    estimatedDelivery: daysAgo(4),
+    // 1 日遅れで届いた荷物。理由は未記入のまま残してある
+    estimatedDelivery: daysAgo(5),
     deliveredAt: daysAgo(4),
     scheduledPickup: daysAgoAt(7, 13, 0),
     actualPickup: daysAgoAt(7, 13, 10),
