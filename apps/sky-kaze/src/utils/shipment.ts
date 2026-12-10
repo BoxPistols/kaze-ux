@@ -51,6 +51,17 @@ export const shipmentStage = (s: Pick<Shipment, 'status'>): ShipmentStage => {
     : 'moving'
 }
 
+/**
+ * 経路図に出す状況。段階に加えて、届かずに終わった荷物を分ける。
+ * 返送・取消は「完了」だが、着地には届いていない
+ */
+export type RouteStage = ShipmentStage | 'returned' | 'cancelled'
+
+export const routeStage = (s: Pick<Shipment, 'status'>): RouteStage =>
+  s.status === 'returned' || s.status === 'cancelled'
+    ? s.status
+    : shipmentStage(s)
+
 // ── 納期 ──────────────────────────────────────────
 
 export type DeliveryRisk = 'late' | 'due_today' | 'on_track' | 'done'
@@ -82,6 +93,22 @@ export const deliveredOnTime = (
 ): boolean | null => {
   if (!s.deliveredAt) return null
   return toDay(s.deliveredAt) <= toDay(s.estimatedDelivery)
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 配達の記録。届け終えていなければ null */
+export const deliveryRecord = (
+  s: Pick<Shipment, 'deliveredAt' | 'estimatedDelivery'>
+): { deliveredDay: string; daysLate: number } | null => {
+  if (!s.deliveredAt) return null
+  const deliveredDay = toDay(s.deliveredAt)
+  // 日付どうしの差。UTC の 0 時で揃え、夏時間や時刻の影響を受けない
+  const diff =
+    (Date.parse(`${deliveredDay}T00:00:00Z`) -
+      Date.parse(`${toDay(s.estimatedDelivery)}T00:00:00Z`)) /
+    DAY_MS
+  return { deliveredDay, daysLate: Math.max(0, Math.round(diff)) }
 }
 
 /** 納期遵守率（%）。配達済みが無ければ null（0% と区別する） */

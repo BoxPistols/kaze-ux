@@ -1,4 +1,5 @@
 // src/components/ui/toast/customToaster.tsx
+import { useTheme } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 
@@ -17,6 +18,11 @@ export interface CustomToasterProps {
     | 'bottom-right'
   /** トーストの表示時間（ミリ秒） */
   duration?: number
+  /**
+   * 明暗。省略時は MUI テーマの `palette.mode` に合わせる
+   * （暗い画面に明るいトーストだけが浮かないように）
+   */
+  theme?: 'light' | 'dark' | 'system'
 }
 
 /**
@@ -46,8 +52,10 @@ export const CustomToaster = ({
   richColors = true,
   position = 'bottom-right',
   duration = 4000,
+  theme,
 }: CustomToasterProps) => {
   const [isMounted, setIsMounted] = useState(false)
+  const mode = useTheme().palette.mode
 
   // SSR/hydrationの不一致を防ぐため、マウント後にのみレンダリング
   useEffect(() => {
@@ -65,6 +73,7 @@ export const CustomToaster = ({
       visibleToasts={visibleToasts}
       position={position}
       duration={duration}
+      theme={theme ?? mode}
     />
   )
 }

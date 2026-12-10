@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/icon-button'
 
 import { IDENTIFIER_SX } from './dataTableSx'
+import { RouteLine } from './RouteLine'
 import { StatusBadge } from './StatusBadge'
+import { VehicleTile } from './VehicleTile'
 
 import {
   DRIVERS,
@@ -23,10 +25,13 @@ import {
   type Shipment,
 } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
+import { dutyStatus } from '~/utils/departure'
 import { formatCurrency } from '~/utils/format'
+import { MILESTONE_ICONS } from '~/utils/iconMeta'
 import {
   ASSIGN_BLOCK_LABEL,
   checkAssign,
+  deliveryRecord,
   deliveryRisk,
   formatDay,
   formatDayTime,
@@ -34,19 +39,20 @@ import {
   isReassignable,
   localDay,
   shipmentMilestones,
+  routeStage,
   type DeliveryRisk,
   type ShipmentMilestone,
 } from '~/utils/shipment'
 import {
   PRIORITY_META,
-  ROSTER_STATUS_META,
+  DUTY_STATUS_META,
   SHIPMENT_STATUS_META,
   type Tone,
 } from '~/utils/statusMeta'
 
 const TITLE_ID = 'shipment-drawer-title'
 const DRAWER_WIDTH = 480
-const MILESTONE_DOT = 12
+const MILESTONE_DOT = 24
 
 const PAYMENT_LABEL: Record<Shipment['paymentMethod'], string> = {
   prepaid: '元払い',
@@ -138,6 +144,7 @@ const Milestones = ({ steps }: { steps: ShipmentMilestone[] }) => (
   <Box component='ol' sx={{ m: 0, p: 0, listStyle: 'none' }}>
     {steps.map((step, i) => {
       const reached = step.state !== 'upcoming'
+      const StepIcon = MILESTONE_ICONS[i] ?? MILESTONE_ICONS[0]
       return (
         <Box
           component='li'
@@ -159,12 +166,22 @@ const Milestones = ({ steps }: { steps: ShipmentMilestone[] }) => (
                 height: MILESTONE_DOT,
                 borderRadius: '50%',
                 flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 border: 2,
                 borderColor: reached ? 'primary.main' : 'divider',
                 bgcolor:
                   step.state === 'done' ? 'primary.main' : 'background.paper',
-              }}
-            />
+                color:
+                  step.state === 'done'
+                    ? 'primary.contrastText'
+                    : reached
+                      ? 'primary.textContrast'
+                      : 'text.secondary',
+              }}>
+              <StepIcon sx={{ fontSize: 14 }} />
+            </Box>
             {i < steps.length - 1 && (
               <Box
                 sx={{
@@ -282,6 +299,7 @@ const DriverOption = ({
         borderColor: 'divider',
         '&:first-of-type': { borderTop: 0 },
       }}>
+      <VehicleTile vehicle={driver.vehicle} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box
           sx={{
@@ -293,7 +311,7 @@ const DriverOption = ({
           <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
             {driver.name}
           </Typography>
-          <StatusBadge {...ROSTER_STATUS_META[driver.status]} />
+          <StatusBadge {...DUTY_STATUS_META[dutyStatus(driver, shipments)]} />
         </Box>
         <Typography
           sx={{
@@ -335,6 +353,7 @@ export const ShipmentDrawer = () => {
 
   const shipment = shipments.find((s) => s.id === selectedId)
   const risk = shipment ? deliveryRisk(shipment, localDay(new Date())) : 'done'
+  const record = shipment ? deliveryRecord(shipment) : null
   const driver = shipment?.driver
     ? DRIVER_BY_ID.get(shipment.driver)
     : undefined
@@ -389,7 +408,10 @@ export const ShipmentDrawer = () => {
                   mb: 2,
                 }}>
                 <StatusBadge {...SHIPMENT_STATUS_META[shipment.status]} />
-                <StatusBadge {...PRIORITY_META[shipment.priority]} plain />
+                <StatusBadge
+                  {...PRIORITY_META[shipment.priority]}
+                  plain={!PRIORITY_META[shipment.priority].icon}
+                />
                 {risk !== 'done' && <StatusBadge {...RISK_META[risk]} plain />}
               </Box>
               <Typography
@@ -402,10 +424,25 @@ export const ShipmentDrawer = () => {
                 sx={{ fontSize: 14, mt: 1, overflowWrap: 'anywhere' }}>
                 {shipment.contents}
               </Typography>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
-                {hubCity(shipment.originHub)} →{' '}
-                {hubCity(shipment.destinationHub)}
-                ・納期 {formatDay(shipment.estimatedDelivery)}
+              <Typography
+                component='div'
+                sx={{
+                  fontSize: 13,
+                  color: 'text.secondary',
+                  mt: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}>
+                <RouteLine
+                  origin={hubCity(shipment.originHub)}
+                  destination={hubCity(shipment.destinationHub)}
+                  stage={routeStage(shipment)}
+                  trackWidth={96}
+                />
+                <Box component='span' sx={{ ml: 2 }}>
+                  納期 {formatDay(shipment.estimatedDelivery)}
+                </Box>
               </Typography>
             </Box>
             <IconButton aria-label='詳細を閉じる' onClick={close}>
@@ -417,6 +454,35 @@ export const ShipmentDrawer = () => {
             <Section title='進み具合'>
               <Milestones steps={shipmentMilestones(shipment)} />
             </Section>
+
+            {record && (
+              <Section title='配達の記録'>
+                <Box component='dl' sx={{ m: 0 }}>
+                  <Row label='配達日'>{formatDay(record.deliveredDay)}</Row>
+                  <Row label='納期'>
+                    {formatDay(shipment.estimatedDelivery)}
+                    <Box
+                      component='span'
+                      sx={{
+                        ml: 2,
+                        fontWeight: 700,
+                        color:
+                          record.daysLate > 0
+                            ? 'error.textContrast'
+                            : 'success.textContrast',
+                      }}>
+                      {record.daysLate > 0
+                        ? `${record.daysLate}日遅れ`
+                        : '納期内'}
+                    </Box>
+                  </Row>
+                  <Row label='受領'>
+                    {shipment.receiver.company}
+                    {shipment.receiver.name && `（${shipment.receiver.name}）`}
+                  </Row>
+                </Box>
+              </Section>
+            )}
 
             <Section title='担当ドライバー'>
               {driver ? (

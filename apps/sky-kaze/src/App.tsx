@@ -69,7 +69,8 @@ const App = () => {
   return (
     <ThemeProvider theme={skyTheme}>
       <CssBaseline />
-      <CustomToaster position='top-right' duration={3000} />
+      {/* 右上はドライバー一覧と重なるので、中央上に出す */}
+      <CustomToaster position='top-center' duration={3000} />
       <Box
         sx={{
           display: 'flex',

@@ -1,9 +1,13 @@
 /**
- * 出荷準備フェーズ — 荷物確認 → 出発前点検 → ドライバー確認 → 配送開始
+ * 出荷準備フェーズ — 荷物と配車 → ドライバー確認 → 出発前点検（車両ごと）→ 配送開始
  *
  * 「次に何をすれば出発できるか」を画面下の固定バーが常に答える
  */
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
+import Inventory2Icon from '@mui/icons-material/Inventory2'
+import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import {
@@ -23,6 +27,7 @@ import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { FormDialog } from '@/components/ui/dialog'
+import { ICON_SIZE } from '@/components/ui/icon'
 import { StatCard } from '@/components/ui/stat-card'
 import { PageHeader } from '@/components/ui/text/pageHeader'
 import { motionOf } from '@/themes/motion'
@@ -31,46 +36,47 @@ import { DATA_TABLE_SX } from './dataTableSx'
 import { Panel } from './Panel'
 import { ShipmentTable } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
+import { VehicleTile } from './VehicleTile'
 
 import { SHIPMENTS, DRIVERS, HUBS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import {
+  DEPARTURE_CHECKS,
+  cargoCautions,
+  checkKey,
+  checkedCount,
+  departures,
+  dutyStatus,
+  isCleared,
+  pendingDepartures,
+  type DepartureCheck,
+} from '~/utils/departure'
+import {
   drivingHoursLevel,
   loadRate,
   urgentPendingShipments,
 } from '~/utils/dispatch'
+import { CAUTION_ICON, DEPARTURE_CHECK_ICON } from '~/utils/iconMeta'
 import {
   driverLoad,
+  hubCity,
+  localDay,
   shipmentStage,
   unassignedShipments,
 } from '~/utils/shipment'
-import { ROSTER_STATUS_META } from '~/utils/statusMeta'
+import { DUTY_STATUS_META } from '~/utils/statusMeta'
 
-interface CheckItem {
-  id: string
-  label: string
-  category: string
-}
+/** 数値カードの右上に置く絵。対象を表す寸法で、文字より沈めた色 */
+const STAT_ICON_SX = { fontSize: ICON_SIZE.feature, color: 'text.secondary' }
 
-const CHECKLIST: CheckItem[] = [
-  { id: 'c1', label: '全荷物のバーコードスキャン完了', category: '荷物' },
-  { id: 'c2', label: '冷蔵・冷凍品の温度確認', category: '荷物' },
-  { id: 'c3', label: '割れ物注意ラベル貼付', category: '荷物' },
-  { id: 'c4', label: '送り状・納品書の印刷', category: '伝票' },
-  { id: 'c5', label: '配送ルート表の確認', category: '伝票' },
-  { id: 'c6', label: '車両燃料チェック', category: '車両' },
-  { id: 'c7', label: 'タイヤ・ブレーキ点検', category: '車両' },
-  { id: 'c8', label: 'ドライバーのアルコール検査', category: '車両' },
-]
-
-const STEP_LABELS = ['荷物確認', '出発前点検', 'ドライバー確認']
+const STEP_LABELS = ['荷物と配車', 'ドライバー確認', '出発前点検']
 
 /** 各ステップで担当が確かめること。区画見出しの横に置く */
 const STEP_INSTRUCTIONS = [
   '納期の近い順に並びます。追跡番号から詳細を開き、担当を割り当てます',
-  `全${CHECKLIST.length}項目を確認すると配送を開始できます`,
-  '出発できるドライバーと積載の余裕を確認します',
+  '出発する車両と積載の余裕、運転時間を確認します',
+  '走らせる車両を 1 台ずつ確かめます。全車両の点検が済むと配送を開始できます',
 ]
 
 /** CustomSelect は MenuItem の children ではなく options 配列を受け取る */
@@ -115,21 +121,35 @@ export const PrepareView = () => {
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [newShipment, setNewShipment] = useState(EMPTY_NEW_SHIPMENT)
 
-  const toggleCheck = (id: string) => {
+  const toggleCheck = (driverId: string, checkId: DepartureCheck['id']) => {
+    const key = checkKey(driverId, checkId)
     setChecked((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   }
 
-  const allChecked = checked.size === CHECKLIST.length
-  const remainingChecks = CHECKLIST.length - checked.size
-
-  const toggleAllChecks = () => {
-    setChecked(allChecked ? new Set() : new Set(CHECKLIST.map((c) => c.id)))
+  /** その車両の点検をまとめて済みにする。済んでいれば外す */
+  const toggleVehicle = (driverId: string) => {
+    setChecked((prev) => {
+      const next = new Set(prev)
+      const clear = isCleared(driverId, prev)
+      for (const c of DEPARTURE_CHECKS) {
+        const key = checkKey(driverId, c.id)
+        if (clear) next.delete(key)
+        else next.add(key)
+      }
+      return next
+    })
   }
+
+  // 走らせる車両（荷物を持つ車両）と、点検の進み具合
+  const departing = departures(DRIVERS, shipments, localDay(new Date()))
+  const notCleared = pendingDepartures(departing, checked)
+  const clearedCount = departing.length - notCleared.length
+  const allChecked = departing.length > 0 && notCleared.length === 0
 
   const weightValue = Number(newShipment.weight)
   const sameHub =
@@ -163,8 +183,7 @@ export const PrepareView = () => {
   )
   const activeShipments = shipments.filter((s) => shipmentStage(s) === 'moving')
   const unassigned = unassignedShipments(shipments)
-  const availableDrivers = DRIVERS.filter((d) => d.status === 'available')
-  const categories = [...new Set(CHECKLIST.map((c) => c.category))]
+  const freeDrivers = DRIVERS.filter((d) => dutyStatus(d, shipments) === 'free')
   const openCount = pendingShipments.length + activeShipments.length
   const urgent = urgentPendingShipments(shipments)
 
@@ -192,7 +211,7 @@ export const PrepareView = () => {
         <Box sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 4, md: 8 }, py: 8 }}>
           <PageHeader
             title='出荷準備'
-            subtitle='荷物・出発前点検・ドライバーを確認してから配送を開始します'
+            subtitle='配車・ドライバー・車両ごとの出発前点検を済ませてから配送を開始します'
             actions={
               <Button
                 variant='outline'
@@ -208,6 +227,7 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='出荷待ち'
+                icon={<Inventory2Icon sx={STAT_ICON_SX} />}
                 value={`${pendingShipments.length}件`}
                 caption={
                   urgent.length > 0
@@ -219,25 +239,32 @@ export const PrepareView = () => {
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='輸送中'
+                icon={<LocalShippingIcon sx={STAT_ICON_SX} />}
                 value={`${activeShipments.length}件`}
                 caption={`全 ${shipments.length}件中`}
               />
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
-                label='待機ドライバー'
-                value={`${availableDrivers.length}名`}
-                caption={`全 ${DRIVERS.length}名中`}
+                label='空き車両'
+                icon={<EventAvailableIcon sx={STAT_ICON_SX} />}
+                value={`${freeDrivers.length}台`}
+                caption={`出発する車両 ${departing.length}台`}
               />
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
               <StatCard
                 label='出発前点検'
-                value={`${checked.size}/${CHECKLIST.length}`}
+                icon={<FactCheckIcon sx={STAT_ICON_SX} />}
+                value={`${clearedCount}/${departing.length}台`}
                 caption={
-                  allChecked ? 'すべて確認済み' : `残り ${remainingChecks}項目`
+                  departing.length === 0
+                    ? '出発する車両なし'
+                    : allChecked
+                      ? '全車両の点検済み'
+                      : `残り ${notCleared.length}台`
                 }
-                progress={{ value: checked.size, max: CHECKLIST.length }}
+                progress={{ value: clearedCount, max: departing.length || 1 }}
               />
             </Grid>
           </Grid>
@@ -311,123 +338,20 @@ export const PrepareView = () => {
             </Panel>
           )}
 
-          {/* ── Step 2: 出発前点検 ── */}
+          {/* ── Step 2: ドライバー確認 ── */}
           {activeStep === 1 && (
             <Panel
-              title='出発前チェックリスト'
-              meta={`${checked.size}/${CHECKLIST.length}`}
-              description={STEP_INSTRUCTIONS[1]}
-              action={
-                <Button variant='ghost' size='sm' onClick={toggleAllChecks}>
-                  {allChecked ? 'すべて外す' : 'すべて確認済みにする'}
-                </Button>
-              }
-              flush>
-              {categories.map((cat) => {
-                const items = CHECKLIST.filter((c) => c.category === cat)
-                const doneCount = items.filter((c) => checked.has(c.id)).length
-                return (
-                  <Box
-                    key={cat}
-                    role='group'
-                    aria-label={cat}
-                    sx={{ borderTop: 1, borderColor: 'divider' }}>
-                    <Typography
-                      sx={{
-                        px: 5,
-                        pt: 3,
-                        pb: 1,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: 'text.secondary',
-                      }}>
-                      {cat}（{doneCount}/{items.length}）
-                    </Typography>
-                    {items.map((item) => {
-                      const done = checked.has(item.id)
-                      return (
-                        <Box
-                          key={item.id}
-                          onClick={() => toggleCheck(item.id)}
-                          role='checkbox'
-                          aria-checked={done}
-                          tabIndex={0}
-                          onKeyDown={(e: React.KeyboardEvent) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              // Space でページが送られるのを止める
-                              e.preventDefault()
-                              toggleCheck(item.id)
-                            }
-                          }}
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 3,
-                            px: 5,
-                            py: 2.5,
-                            minHeight: 44,
-                            cursor: 'pointer',
-                            transition: motionOf(['background-color'], 'short'),
-                            '&:hover': { bgcolor: 'action.hover' },
-                            '&:focus-visible': {
-                              outline: '2px solid',
-                              outlineColor: 'primary.main',
-                              outlineOffset: -2,
-                            },
-                          }}>
-                          {done ? (
-                            <CheckCircleIcon
-                              aria-hidden='true'
-                              sx={{
-                                fontSize: 22,
-                                color: 'success.textContrast',
-                              }}
-                            />
-                          ) : (
-                            <RadioButtonUncheckedIcon
-                              aria-hidden='true'
-                              sx={{ fontSize: 22, color: 'text.secondary' }}
-                            />
-                          )}
-                          <Typography
-                            sx={{
-                              fontSize: 14,
-                              color: done ? 'text.secondary' : 'text.primary',
-                            }}>
-                            {item.label}
-                          </Typography>
-                          {done && (
-                            <Typography
-                              sx={{
-                                ml: 'auto',
-                                fontSize: 12,
-                                color: 'text.secondary',
-                              }}>
-                              確認済み
-                            </Typography>
-                          )}
-                        </Box>
-                      )
-                    })}
-                  </Box>
-                )
-              })}
-            </Panel>
-          )}
-
-          {/* ── Step 3: ドライバー確認 ── */}
-          {activeStep === 2 && (
-            <Panel
               title='ドライバー'
-              meta={`出発可 ${availableDrivers.length}名`}
-              description={STEP_INSTRUCTIONS[2]}
+              meta={`出発 ${departing.length}台・空き ${freeDrivers.length}台`}
+              description={STEP_INSTRUCTIONS[1]}
               flush>
               <Box sx={{ overflowX: 'auto' }}>
-                <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 720 }}>
+                <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 860 }}>
                   <thead>
                     <tr>
                       <th scope='col'>ドライバー</th>
                       <th scope='col'>車両</th>
+                      <th scope='col'>担当荷物</th>
                       <th scope='col'>積載</th>
                       <th scope='col' className='num'>
                         本日の運転
@@ -446,6 +370,9 @@ export const PrepareView = () => {
                         DRIVING_HOURS_NOTE[
                           drivingHoursLevel(d.totalDrivingHours)
                         ]
+                      const cargo =
+                        departing.find((x) => x.driver.id === d.id)
+                          ?.shipments ?? []
                       return (
                         <tr key={d.id}>
                           <td>
@@ -455,8 +382,34 @@ export const PrepareView = () => {
                             <span className='sub'>{d.phone}</span>
                           </td>
                           <td>
-                            {d.vehicle}
-                            <span className='sub'>{d.licensePlate}</span>
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 2.5,
+                              }}>
+                              <VehicleTile vehicle={d.vehicle} />
+                              <Box>
+                                {d.vehicle}
+                                <span className='sub'>{d.licensePlate}</span>
+                              </Box>
+                            </Box>
+                          </td>
+                          <td>
+                            {cargo.length > 0 ? (
+                              <>
+                                {cargo.length}件
+                                <span className='sub'>
+                                  まず {hubCity(cargo[0].destinationHub)} へ
+                                </span>
+                              </>
+                            ) : (
+                              <Box
+                                component='span'
+                                sx={{ color: 'text.secondary' }}>
+                                なし
+                              </Box>
+                            )}
                           </td>
                           <td>
                             <Box
@@ -517,7 +470,9 @@ export const PrepareView = () => {
                             )}
                           </td>
                           <td>
-                            <StatusBadge {...ROSTER_STATUS_META[d.status]} />
+                            <StatusBadge
+                              {...DUTY_STATUS_META[dutyStatus(d, shipments)]}
+                            />
                           </td>
                         </tr>
                       )
@@ -525,6 +480,218 @@ export const PrepareView = () => {
                   </tbody>
                 </Box>
               </Box>
+            </Panel>
+          )}
+
+          {/* ── Step 3: 出発前点検（車両ごと） ── */}
+          {activeStep === 2 && (
+            <Panel
+              title='出発前点検'
+              meta={`${clearedCount}/${departing.length}台`}
+              description={STEP_INSTRUCTIONS[2]}
+              flush>
+              {departing.length === 0 && (
+                <Box
+                  sx={{
+                    px: 5,
+                    py: 8,
+                    borderTop: 1,
+                    borderColor: 'divider',
+                    textAlign: 'center',
+                  }}>
+                  <Typography sx={{ fontWeight: 700, mb: 1 }}>
+                    走らせる車両がありません
+                  </Typography>
+                  <Typography
+                    sx={{ fontSize: 14, color: 'text.secondary', mb: 4 }}>
+                    荷物をドライバーに割り当てると、その車両の点検がここに並びます
+                  </Typography>
+                  <Button variant='outline' onClick={() => setActiveStep(0)}>
+                    荷物と配車へ戻る
+                  </Button>
+                </Box>
+              )}
+              {departing.map(({ driver, shipments: cargo }) => {
+                const done = checkedCount(driver.id, checked)
+                const cleared = done === DEPARTURE_CHECKS.length
+                const cautions = cargoCautions(cargo)
+                const weight = cargo.reduce((sum, c) => sum + c.weight, 0)
+                return (
+                  <Box
+                    key={driver.id}
+                    role='group'
+                    aria-label={`${driver.name} の出発前点検`}
+                    sx={{ borderTop: 1, borderColor: 'divider' }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        columnGap: 3,
+                        rowGap: 1,
+                        px: 5,
+                        pt: 4,
+                        pb: 2,
+                      }}>
+                      <VehicleTile vehicle={driver.vehicle} />
+                      <Box sx={{ minWidth: 0, flex: '1 1 240px' }}>
+                        <Typography
+                          component='h3'
+                          sx={{ fontSize: 15, fontWeight: 700 }}>
+                          {driver.name}
+                          <Box
+                            component='span'
+                            sx={{
+                              ml: 2,
+                              fontSize: 13,
+                              fontWeight: 400,
+                              color: 'text.secondary',
+                            }}>
+                            {driver.vehicle}・{driver.licensePlate}
+                          </Box>
+                        </Typography>
+                        <Typography
+                          sx={{ fontSize: 13, color: 'text.secondary' }}>
+                          {`荷物 ${cargo.length}件・${weight.toLocaleString()} kg・まず ${hubCity(cargo[0].destinationHub)} へ`}
+                        </Typography>
+                        {cautions.length > 0 && (
+                          <Box
+                            component='ul'
+                            aria-label='積荷の注意'
+                            sx={{
+                              listStyle: 'none',
+                              m: 0,
+                              mt: 1.5,
+                              p: 0,
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              gap: 1.5,
+                            }}>
+                            {cautions.map((c) => {
+                              const CautionIcon = CAUTION_ICON[c]
+                              return (
+                                <li key={c}>
+                                  <StatusBadge
+                                    label={c}
+                                    tone='warning'
+                                    icon={<CautionIcon />}
+                                  />
+                                </li>
+                              )
+                            })}
+                          </Box>
+                        )}
+                      </Box>
+                      <StatusBadge
+                        label={
+                          cleared
+                            ? '点検済み'
+                            : `${done}/${DEPARTURE_CHECKS.length}`
+                        }
+                        tone={cleared ? 'success' : 'neutral'}
+                      />
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => toggleVehicle(driver.id)}
+                        aria-label={
+                          cleared
+                            ? `${driver.name} の点検をすべて外す`
+                            : `${driver.name} の点検をすべて済みにする`
+                        }>
+                        {cleared ? 'すべて外す' : 'すべて済みにする'}
+                      </Button>
+                    </Box>
+                    {DEPARTURE_CHECKS.map((item) => {
+                      const checkedItem = checked.has(
+                        checkKey(driver.id, item.id)
+                      )
+                      const ItemIcon = DEPARTURE_CHECK_ICON[item.id]
+                      return (
+                        <Box
+                          key={item.id}
+                          onClick={() => toggleCheck(driver.id, item.id)}
+                          role='checkbox'
+                          aria-checked={checkedItem}
+                          aria-label={`${driver.name}: ${item.label}`}
+                          tabIndex={0}
+                          onKeyDown={(e: React.KeyboardEvent) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              // Space でページが送られるのを止める
+                              e.preventDefault()
+                              toggleCheck(driver.id, item.id)
+                            }
+                          }}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            px: 5,
+                            py: 2.5,
+                            minHeight: 44,
+                            cursor: 'pointer',
+                            transition: motionOf(['background-color'], 'short'),
+                            '&:hover': { bgcolor: 'action.hover' },
+                            '&:focus-visible': {
+                              outline: '2px solid',
+                              outlineColor: 'primary.main',
+                              outlineOffset: -2,
+                            },
+                          }}>
+                          {checkedItem ? (
+                            <CheckCircleIcon
+                              aria-hidden='true'
+                              sx={{
+                                fontSize: 22,
+                                color: 'success.textContrast',
+                              }}
+                            />
+                          ) : (
+                            <RadioButtonUncheckedIcon
+                              aria-hidden='true'
+                              sx={{ fontSize: 22, color: 'text.secondary' }}
+                            />
+                          )}
+                          <ItemIcon
+                            aria-hidden='true'
+                            sx={{
+                              fontSize: ICON_SIZE.control,
+                              color: 'text.secondary',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              sx={{
+                                fontSize: 14,
+                                color: checkedItem
+                                  ? 'text.secondary'
+                                  : 'text.primary',
+                              }}>
+                              {item.label}
+                            </Typography>
+                            <Typography
+                              sx={{ fontSize: 12, color: 'text.secondary' }}>
+                              {item.note}
+                            </Typography>
+                          </Box>
+                          {checkedItem && (
+                            <Typography
+                              sx={{
+                                ml: 'auto',
+                                fontSize: 12,
+                                color: 'text.secondary',
+                                flexShrink: 0,
+                              }}>
+                              確認済み
+                            </Typography>
+                          )}
+                        </Box>
+                      )
+                    })}
+                  </Box>
+                )
+              })}
             </Panel>
           )}
         </Box>
@@ -564,16 +731,15 @@ export const PrepareView = () => {
               color: 'text.secondary',
             }}>
             {isLastStep
-              ? allChecked
-                ? '準備が整いました'
-                : `出発前点検があと ${remainingChecks}項目残っています`
+              ? departing.length === 0
+                ? '走らせる車両がありません'
+                : allChecked
+                  ? `${departing.length}台の準備が整いました`
+                  : `点検があと ${notCleared.length}台残っています（${notCleared
+                      .map((d) => d.driver.name)
+                      .join('、')}）`
               : `ステップ ${activeStep + 1} / ${STEP_LABELS.length}`}
           </Typography>
-          {isLastStep && !allChecked && (
-            <Button variant='outline' onClick={() => setActiveStep(1)}>
-              点検に戻る
-            </Button>
-          )}
           {isLastStep ? (
             <Button onClick={handleStart} disabled={!allChecked}>
               配送を開始

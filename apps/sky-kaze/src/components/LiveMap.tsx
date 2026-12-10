@@ -3,9 +3,9 @@
  *
  * 修正: クロージャ問題(ref化)、flyTo、拠点popup、全6ドライバー表示
  */
-import { Box } from '@mui/material'
+import { Box, useTheme } from '@mui/material'
 import maplibregl from 'maplibre-gl'
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback, useState } from 'react'
 
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -23,6 +23,29 @@ import { HUB_COLORS, LOGI_NAVY } from '~/theme/colors'
 import { selectionChanged } from '~/utils/markerSelection'
 import { isClosed } from '~/utils/shipment'
 
+/** 車両の絵（24px 枠の横向きトラック）。一覧の VehicleTile と同じ形 */
+const TRUCK_PATH =
+  'M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z'
+
+type MapMode = 'light' | 'dark'
+
+/** タイルの下に敷く地の色（それぞれのタイルの陸地に近い色） */
+const MAP_GROUND: Record<MapMode, string> = {
+  light: '#EEF1F4',
+  dark: '#1A1F2B',
+}
+
+const rasterSource = (path: string) => ({
+  type: 'raster' as const,
+  tiles: ['a', 'b', 'c'].map(
+    (sub) => `https://${sub}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}@2x.png`
+  ),
+  tileSize: 256,
+  attribution:
+    '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+  maxzoom: 20,
+})
+
 export const LiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
@@ -35,6 +58,12 @@ export const LiveMap = () => {
   // 前回の選択。selectedRef は描画時に最新へ同期するので「前回」にはならない
   const prevSelectedIdRef = useRef<string | null>(null)
   const selectDriverRef = useRef(useSimulation.getState().selectDriver)
+  // 画面の明暗に地図を合わせる。暗い画面に明るい地図は眩しい
+  const mode: MapMode = useTheme().palette.mode
+  const modeRef = useRef<MapMode>(mode)
+  modeRef.current = mode
+  // 地図を作り直した回数。マーカーは地図に属するので、作り直したら描き直す
+  const [mapEpoch, setMapEpoch] = useState(0)
 
   const positions = useSimulation((s) => s.positions)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
@@ -59,6 +88,25 @@ export const LiveMap = () => {
     })
   }, [selectedDriverId])
 
+  // 明暗の切替: 地の色とタイルの層を入れ替える
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const apply = () => {
+      map.setPaintProperty('ground', 'background-color', MAP_GROUND[mode])
+      for (const m of ['light', 'dark'] as const) {
+        map.setLayoutProperty(
+          `tiles-${m}`,
+          'visibility',
+          m === mode ? 'visible' : 'none'
+        )
+      }
+    }
+    // isStyleLoaded はタイルの読み込み中も false を返すので、層の有無で見る
+    if (map.getLayer('ground')) apply()
+    else map.once('style.load', apply)
+  }, [mode, mapEpoch])
+
   // マップ初期化
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return
@@ -68,20 +116,29 @@ export const LiveMap = () => {
       style: {
         version: 8,
         sources: {
-          cartodb: {
-            type: 'raster',
-            tiles: [
-              'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-              'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-            ],
-            tileSize: 256,
-            attribution:
-              '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
-            maxzoom: 20,
-          },
+          light: rasterSource('rastertiles/voyager'),
+          dark: rasterSource('dark_all'),
         },
-        layers: [{ id: 'cartodb', type: 'raster', source: 'cartodb' }],
+        layers: [
+          // タイルが届かないときも、白一色ではなく地の色の上に路線と車両を出す
+          {
+            id: 'ground',
+            type: 'background',
+            paint: { 'background-color': MAP_GROUND[modeRef.current] },
+          },
+          // 使わない側は隠しておく（隠した層のタイルは取りに行かない）
+          ...(['light', 'dark'] as const).map((mode) => ({
+            id: `tiles-${mode}`,
+            type: 'raster' as const,
+            source: mode,
+            layout: {
+              visibility:
+                mode === modeRef.current
+                  ? ('visible' as const)
+                  : ('none' as const),
+            },
+          })),
+        ],
       },
       center: [136.9, 35.5],
       zoom: 7,
@@ -119,16 +176,26 @@ export const LiveMap = () => {
 
     // 拠点マーカー（固定 + クリックでpopup）
     HUBS.forEach((hub) => {
-      const el = document.createElement('div')
+      // 拠点は「点 + 都市名」。丸の中に略号を詰めると読めない
       const color = HUB_COLORS[hub.type]
+      const el = document.createElement('div')
       el.style.cssText = `
-        width:22px;height:22px;border-radius:50%;
-        background:rgba(15,23,42,0.75);border:2px solid ${color};
-        display:flex;align-items:center;justify-content:center;
-        font-size:12px;font-weight:700;color:${color};
-        font-family:'JetBrains Mono',monospace;cursor:pointer;
+        display:flex;align-items:center;gap:5px;cursor:pointer;
+        padding:2px 8px 2px 5px;border-radius:9999px;
+        background:${LOGI_NAVY};color:#fff;
+        border:1px solid rgba(255,255,255,0.24);
+        font-size:12px;font-weight:700;line-height:18px;white-space:nowrap;
       `
-      el.textContent = hub.code.split('-')[0]
+      const dot = document.createElement('span')
+      dot.style.cssText = `
+        width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;
+      `
+      el.append(dot, hub.city)
+      el.setAttribute('role', 'button')
+      el.setAttribute(
+        'aria-label',
+        `${hub.name}（${HUB_TYPE_LABELS[hub.type]}）`
+      )
 
       // 拠点popup: 名前・タイプ・荷物数
       // 地図を開いた時点の台帳で数える（追加した荷物も含む）
@@ -164,9 +231,13 @@ export const LiveMap = () => {
     })
 
     mapRef.current = map
+    setMapEpoch((n) => n + 1)
     return () => {
       map.remove()
       mapRef.current = null
+      // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
+      driverMarkersRef.current.clear()
+      prevPositionsRef.current.clear()
     }
   }, [])
 
@@ -186,18 +257,22 @@ export const LiveMap = () => {
     `
     el.appendChild(pulseStyle)
 
+    // 車両は横向きの絵のまま回さない（逆さのトラックは読めない）。
+    // 進む向きは縁の外の矢じりだけを回して示す
     el.innerHTML += `
-      <svg viewBox="0 0 44 44" width="44" height="44" class="driver-svg"
-        style="transition:${motionOf(['transform'], 'macro', 'enter')};">
+      <svg viewBox="0 0 44 44" width="44" height="44" class="driver-svg">
         <!-- インシデント時のパルスリング -->
         <circle class="pulse-ring" cx="22" cy="22" r="16"
           fill="none" stroke="#EF4444" stroke-width="2"
           style="display:none;animation:incident-pulse-ring 1.2s ease-out infinite;" />
+        <g class="driver-heading" style="display:none;transform-origin:22px 22px;
+          transition:${motionOf(['transform'], 'macro', 'enter')};">
+          <path class="driver-heading-tip" d="M22 1 L27 8 L17 8 Z" fill="${color}"/>
+        </g>
         <circle class="driver-circle" cx="22" cy="22" r="14"
           fill="${LOGI_NAVY}" stroke="${color}" stroke-width="2.5" opacity="0.95"/>
-        <g class="driver-icon" transform="translate(6, 6)">
-          <path d="M10 19h12M11 19v-3l2-3h6l2 3v3M14 13h4v-2c0-.6-.4-1-1-1h-2c-.6 0-1 .4-1 1v2z"
-            stroke="${color}" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="driver-icon" transform="translate(13, 13) scale(0.75)">
+          <path fill="${color}" d="${TRUCK_PATH}"/>
         </g>
       </svg>
       <div class="driver-label" style="
@@ -268,7 +343,8 @@ export const LiveMap = () => {
               dp.status === 'incident' ? '#1a0000' : LOGI_NAVY
             )
           }
-          paths.forEach((p) => p.setAttribute('stroke', color))
+          paths.forEach((p) => p.setAttribute('fill', color))
+          el.querySelector('.driver-heading-tip')?.setAttribute('fill', color)
           if (label) {
             ;(label as HTMLElement).style.borderColor = color
           }
@@ -279,19 +355,15 @@ export const LiveMap = () => {
           }
         }
 
-        // 走行中: bearing に応じて SVG を回転
-        const bearingChanged = !prev || prev.bearing !== dp.bearing
-        if (bearingChanged && dp.status === 'moving' && dp.bearing !== 0) {
-          const el = marker.getElement()
-          const svg = el.querySelector('.driver-svg') as HTMLElement | null
-          if (svg) {
-            svg.style.transform = `rotate(${Math.round(dp.bearing)}deg)`
-          }
-        } else if (dp.status !== 'moving') {
-          const el = marker.getElement()
-          const svg = el.querySelector('.driver-svg') as HTMLElement | null
-          if (svg) {
-            svg.style.transform = 'rotate(0deg)'
+        // 走行中だけ、進む向きの矢じりを出して回す
+        const heading = marker
+          .getElement()
+          .querySelector('.driver-heading') as SVGGElement | null
+        if (heading) {
+          const moving = dp.status === 'moving'
+          heading.style.display = moving ? 'block' : 'none'
+          if (moving && (!prev || prev.bearing !== dp.bearing)) {
+            heading.style.transform = `rotate(${Math.round(dp.bearing)}deg)`
           }
         }
       }
@@ -322,7 +394,7 @@ export const LiveMap = () => {
         }))
       source.setData({ type: 'FeatureCollection', features })
     }
-  }, [positions, selectedDriverId, createDriverEl])
+  }, [positions, selectedDriverId, createDriverEl, mapEpoch])
 
   return (
     <Box
@@ -343,6 +415,18 @@ export const LiveMap = () => {
           margin: 0,
         },
         '& .maplibregl-ctrl-top-right .maplibregl-ctrl': { margin: 0 },
+        // 地図の部品も画面の明暗に合わせる（既定は白地に黒の絵）
+        '& .maplibregl-ctrl-group, & .maplibregl-ctrl.maplibregl-ctrl-attrib': {
+          bgcolor: 'background.paper',
+          color: 'text.secondary',
+        },
+        '& .maplibregl-ctrl-attrib a': { color: 'inherit' },
+        '& .maplibregl-ctrl-group button + button': {
+          borderTopColor: 'divider',
+        },
+        '& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button': {
+          filter: mode === 'dark' ? 'invert(1)' : 'none',
+        },
         '& .maplibregl-popup-content': {
           borderRadius: '8px',
           padding: '10px 12px',

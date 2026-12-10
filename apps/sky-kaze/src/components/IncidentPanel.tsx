@@ -5,6 +5,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useEffect, useRef } from 'react'
 
+import { ICON_SIZE } from '@/components/ui/icon'
 import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
 
@@ -17,6 +18,7 @@ import {
   INCIDENT_RESOLUTIONS,
 } from '~/data/simulation'
 import { formatShortTime } from '~/utils/format'
+import { INCIDENT_ICON } from '~/utils/iconMeta'
 import {
   INCIDENT_SEVERITY,
   incidentAgeSeconds,
@@ -317,6 +319,7 @@ export const IncidentPanel = () => {
         {unresolvedIncidents.map((incident) => {
           const driver = DRIVERS.find((d) => d.id === incident.driverId)
           const severity = INCIDENT_SEVERITY[incident.type]
+          const TypeIcon = INCIDENT_ICON[incident.type]
           return (
             <Box
               key={incident.id}
@@ -364,6 +367,10 @@ export const IncidentPanel = () => {
                     mb: 1,
                   }}>
                   <StatusBadge {...SEVERITY_META[severity]} />
+                  <TypeIcon
+                    aria-hidden='true'
+                    sx={{ fontSize: ICON_SIZE.inline, flexShrink: 0 }}
+                  />
                   <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>
                     {INCIDENT_LABELS[incident.type]}
                   </Typography>

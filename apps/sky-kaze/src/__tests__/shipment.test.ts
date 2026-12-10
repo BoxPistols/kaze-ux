@@ -7,6 +7,7 @@ import {
   checkAssign,
   deliveredInRun,
   deliveredOnTime,
+  deliveryRecord,
   deliveryRisk,
   driverLoad,
   estimateFee,
@@ -19,6 +20,7 @@ import {
   onTimeRate,
   routeLabel,
   shipmentMilestones,
+  routeStage,
   shipmentStage,
   sortByUrgency,
   unassignedShipments,
@@ -466,5 +468,41 @@ describe('台帳の進行（depart / deliver）', () => {
     expect(done?.deliveredAt).toBe('2026-12-10')
     expect(done?.currentHub).toBe(done?.destinationHub)
     useShipments.getState().reset()
+  })
+})
+
+describe('deliveryRecord', () => {
+  it('届け終えていなければ null', () => {
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: null, estimatedDelivery: '2026-12-10' })
+      )
+    ).toBeNull()
+  })
+
+  it('納期内なら遅れ 0 日、過ぎていれば日数を返す', () => {
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: '2026-12-09', estimatedDelivery: '2026-12-10' })
+      )
+    ).toEqual({ deliveredDay: '2026-12-09', daysLate: 0 })
+    expect(
+      deliveryRecord(
+        make({ deliveredAt: '2027-01-02', estimatedDelivery: '2026-12-30' })
+      )
+    ).toEqual({ deliveredDay: '2027-01-02', daysLate: 3 })
+  })
+})
+
+describe('routeStage', () => {
+  it('返送・取消は、配達完了と分けて返す', () => {
+    expect(routeStage({ status: 'returned' })).toBe('returned')
+    expect(routeStage({ status: 'cancelled' })).toBe('cancelled')
+  })
+
+  it('それ以外は段階と同じ', () => {
+    expect(routeStage({ status: 'delivered' })).toBe('closed')
+    expect(routeStage({ status: 'in_transit' })).toBe('moving')
+    expect(routeStage({ status: 'awaiting_pickup' })).toBe('pending')
   })
 })
