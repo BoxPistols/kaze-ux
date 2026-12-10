@@ -1,24 +1,28 @@
 import { useTheme } from '@mui/material/styles'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import { hookUseTheme } from '@/hooks/useTheme'
+import { mapCamera, mapDuration } from '@/themes/mapTokens'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 interface Map3DProps {
-  latitude: number
-  longitude: number
-  zoom: number
-  pitch: number
-  bearing: number
+  latitude?: number
+  longitude?: number
+  zoom?: number
+  /** 見下ろす角度。既定は地図トークンの立体表示（mapCamera.tilted） */
+  pitch?: number
+  /** 向き。既定は地図トークンの立体表示（mapCamera.tilted） */
+  bearing?: number
 }
 
 export const Map3D = ({
   latitude = 35.6809591,
   longitude = 139.7673068,
   zoom = 9,
-  pitch = 60,
-  bearing = -20,
+  pitch = mapCamera.tilted.pitch,
+  bearing = mapCamera.tilted.bearing,
 }: Map3DProps) => {
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapInstance = useRef<maplibregl.Map | null>(null)
@@ -26,11 +30,16 @@ export const Map3D = ({
     lng: longitude,
     lat: latitude,
     zoom: zoom,
-    pitch: 60,
-    bearing: -20,
+    pitch,
+    bearing,
   })
   const { mode } = hookUseTheme()
   const theme = useTheme()
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // 動きの設定は ref で読む。effect の依存に入れると、設定を変えただけで
+  // 視点を動かし直してしまう（手で動かした視点や、止めた追従が戻る）
+  const reducedMotionRef = useRef(reducedMotion)
+  reducedMotionRef.current = reducedMotion
 
   useEffect(() => {
     if (mapContainer.current && !mapInstance.current) {
@@ -78,8 +87,8 @@ export const Map3D = ({
         },
         center: [longitude, latitude],
         zoom: zoom,
-        pitch: 60,
-        bearing: -20,
+        pitch,
+        bearing,
         antialias: true,
       })
 
@@ -128,6 +137,22 @@ export const Map3D = ({
         mapInstance.current = null
       }
     }
+    // 地図は 1 度だけ作る。視点の変更は下の effect が動かす
+    // （ここに視点を並べると、変えるたびに地図ごと作り直してタイルを読み直す）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 視点の変更は、地図を作り直さずにカメラだけ動かす
+  useEffect(() => {
+    const map = mapInstance.current
+    if (!map) return
+    map.easeTo({
+      center: [longitude, latitude],
+      zoom,
+      pitch,
+      bearing,
+      duration: mapDuration('tilt', reducedMotionRef.current),
+    })
   }, [latitude, longitude, zoom, pitch, bearing])
 
   return (

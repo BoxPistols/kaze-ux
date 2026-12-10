@@ -45,6 +45,11 @@ const activeProjectCount = (member: Pick<TeamMember, 'id'>) => {
 }
 
 const CONTACT_LINK_SX = {
+  // 省略記号を保つため block のまま、上下の余白で押せる高さを 32px にする
+  display: 'block',
+  py: '6px',
+  // 親の間隔（4px）の半分まで。これ以上広げると上下のリンクの押せる範囲が重なる
+  my: '-2px',
   color: 'text.secondary',
   fontSize: 13,
   textDecoration: 'none',

@@ -50,6 +50,10 @@ const SCHEDULE_ROWS = 4
 const ACTIVITY_ROWS = 6
 
 const LINK_SX = {
+  // 文字の高さ（約 16px）しか押せなかったので、見た目を変えずに押せる高さを 32px にする
+  display: 'inline-block',
+  py: '8px',
+  my: '-8px',
   color: 'primary.textContrast',
   fontSize: 13,
   fontWeight: 700,
@@ -231,6 +235,9 @@ export const DashboardPage = () => {
                           component={RouterLink}
                           to={`/projects/${project.id}`}
                           sx={{
+                            display: 'inline-block',
+                            py: '8px',
+                            my: '-8px',
                             color: 'text.primary',
                             fontWeight: 700,
                             textDecoration: 'none',

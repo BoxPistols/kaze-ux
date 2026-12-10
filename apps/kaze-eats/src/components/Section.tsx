@@ -39,6 +39,10 @@ export const Section = ({ title, action, children }: SectionProps) => (
 
 /** 文中に置くテキストリンクの見た目 */
 export const TEXT_LINK_SX = {
+  // 文字の高さしか押せなかったので、見た目を変えずに押せる高さを確保する
+  display: 'inline-block',
+  py: '8px',
+  my: '-8px',
   color: 'primary.textContrast',
   fontSize: 14,
   fontWeight: 700,

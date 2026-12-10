@@ -23,6 +23,15 @@ import {
   createLightThemeColors,
   createDarkThemeColors,
 } from '../src/themes/colorToken'
+import {
+  mapCamera,
+  mapColumn,
+  mapGround,
+  mapMarker,
+  mapMotion,
+  mapRoute,
+  mapZoom,
+} from '../src/themes/mapTokens'
 
 import type { ColorSet, ThemeColors } from '../src/themes/colorToken'
 
@@ -422,6 +431,72 @@ const buildComponentTokens = (): TokenGroup => {
 
 // --- メイン出力 ---
 
+// 地図と立体表示。mapTokens.ts が単一ソース
+const buildMapTokens = (): TokenGroup => {
+  const num = (value: number, description: string): TokenValue => ({
+    $value: value,
+    $type: 'number',
+    $description: description,
+  })
+  const ms = (value: number, description: string): TokenValue => ({
+    $value: `${value}ms`,
+    $type: 'duration',
+    $description: description,
+  })
+  return {
+    ground: {
+      light: colorToken(mapGround.light, 'タイルの下に敷く地の色（light）'),
+      dark: colorToken(mapGround.dark, 'タイルの下に敷く地の色（dark）'),
+    },
+    camera: {
+      flat: {
+        pitch: num(mapCamera.flat.pitch, '真上から。既定の視点'),
+        bearing: num(mapCamera.flat.bearing, '北が上'),
+      },
+      tilted: {
+        pitch: num(mapCamera.tilted.pitch, '立体表示の見下ろす角度'),
+        bearing: num(mapCamera.tilted.bearing, '立体表示の向き'),
+      },
+    },
+    zoom: {
+      region: num(mapZoom.region, '全体を見渡す'),
+      focus: num(mapZoom.focus, '1 つの対象へ寄る'),
+    },
+    motion: {
+      focus: ms(mapMotion.focus, '選んだ対象へ寄る'),
+      tilt: ms(mapMotion.tilt, '真上と立体を切り替える'),
+      follow: ms(mapMotion.follow, '動く対象にカメラが付いていく 1 回分'),
+      rise: ms(mapMotion.rise, '柱が立ち上がる（沈む）'),
+      dashFrame: ms(mapMotion.dashFrame, '残りの経路の破線を 1 コマ進める'),
+    },
+    route: {
+      traveled: {
+        width: num(mapRoute.traveled.width, '進んだ区間の線の太さ'),
+        opacity: num(mapRoute.traveled.opacity, '進んだ区間の濃さ'),
+      },
+      remaining: {
+        width: num(mapRoute.remaining.width, 'これから進む区間の線の太さ'),
+        opacity: num(mapRoute.remaining.opacity, 'これから進む区間の濃さ'),
+      },
+      glow: {
+        width: num(mapRoute.glow.width, '進んだ区間の下に敷くにじみの太さ'),
+        opacity: num(mapRoute.glow.opacity, 'にじみの濃さ'),
+        blur: num(mapRoute.glow.blur, 'にじみのぼかし'),
+      },
+    },
+    column: {
+      opacity: num(mapColumn.opacity, '量を高さで示す柱の濃さ'),
+    },
+    marker: {
+      size: dimensionToken(mapMarker.size, '対象のマーカー。指で押せる大きさ'),
+      stackGap: dimensionToken(
+        mapMarker.stackGap,
+        '同じ場所に重なる対象をずらす間隔'
+      ),
+    },
+  }
+}
+
 const tokens = {
   $schema: 'https://design-tokens.github.io/community-group/format/',
   $description: 'Kaze UX Design System - Design Tokens',
@@ -445,6 +520,7 @@ const tokens = {
       enteringScreen: { $value: '200ms', $type: 'duration' },
     },
   },
+  map: buildMapTokens(),
   component: buildComponentTokens(),
 }
 

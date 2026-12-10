@@ -281,6 +281,9 @@ export const ReportsPage = () => {
                 component={RouterLink}
                 to='/invoices'
                 sx={{
+                  display: 'inline-block',
+                  py: '8px',
+                  my: '-8px',
                   color: 'primary.textContrast',
                   fontSize: 13,
                   fontWeight: 700,
@@ -402,6 +405,9 @@ export const ReportsPage = () => {
                             component={RouterLink}
                             to={`/projects/${p.id}`}
                             sx={{
+                              display: 'inline-block',
+                              py: '6px',
+                              my: '-6px',
                               color: 'text.primary',
                               fontWeight: 700,
                               textDecoration: 'none',

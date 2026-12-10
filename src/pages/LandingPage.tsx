@@ -378,6 +378,7 @@ const ProductCard = ({
         </Box>
 
         <Typography
+          component='h3'
           sx={{
             fontSize: '1.25rem',
             fontWeight: 700,
@@ -458,6 +459,7 @@ const FeatureItem = ({
         </Typography>
         <Box>
           <Typography
+            component='h3'
             sx={{
               fontWeight: 700,
               fontSize: '1.2rem',
@@ -771,6 +773,15 @@ const DISPLAY_SX = {
   mb: 1.5,
 } as const
 
+const FOOTER_NAV_LABEL = 'フッター'
+
+// 文字だけのリンクは行の高さ（約 20px）しか押せないので、指で押せる高さを確保する
+const TEXT_LINK_TAP_SX = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
+} as const
+
 // Kaze 骨格 — section sub-copy (日本語 / 英語 lead)
 const SECTION_LEAD_SX = {
   fontFamily: 'var(--kaze-font-body)',
@@ -912,8 +923,10 @@ export const LandingPage = () => {
     },
     {
       number: '04',
-      title: 'Figma Plugin',
-      desc: 'tokens.json を Figma に読み込むと Variables と Styles が自動で作られます',
+      // DS は Web（Storybook）で完結させる方針なので、外部デザインツールとの
+      // 連携ではなく、実装が DS から外れないことを保証する仕組みを挙げる
+      title: 'DS-First Guard',
+      desc: 'DS に同等品がある部品の直接 import を ESLint が止め、アプリごとの準拠率を計測します',
     },
     {
       number: '05',
@@ -1193,7 +1206,9 @@ export const LandingPage = () => {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}>
             <Typography sx={EYEBROW_SX}>Products</Typography>
-            <Typography sx={DISPLAY_SX}>Built with Kaze</Typography>
+            <Typography component='h2' sx={DISPLAY_SX}>
+              Built with Kaze
+            </Typography>
             {/* 1 行が長いと目が戻れなくなるので、読み物の幅に制限する */}
             <Typography sx={{ ...SECTION_LEAD_SX, mb: 2, maxWidth: '62ch' }}>
               業種の違う 4
@@ -1246,7 +1261,9 @@ export const LandingPage = () => {
                 whileInView={{ opacity: 1 }}
                 viewport={{ once: true }}>
                 <Typography sx={EYEBROW_SX}>Architecture</Typography>
-                <Typography sx={DISPLAY_SX}>Architecture</Typography>
+                <Typography component='h2' sx={DISPLAY_SX}>
+                  Architecture
+                </Typography>
                 <Typography sx={{ ...SECTION_LEAD_SX, mb: 4 }}>
                   トークン・テーマ・AIチャットで構成する設計基盤
                 </Typography>
@@ -1272,7 +1289,9 @@ export const LandingPage = () => {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}>
             <Typography sx={EYEBROW_SX}>Tech Stack</Typography>
-            <Typography sx={DISPLAY_SX}>Tech Stack</Typography>
+            <Typography component='h2' sx={DISPLAY_SX}>
+              Tech Stack
+            </Typography>
             <Typography sx={{ ...SECTION_LEAD_SX, mb: 4 }}>
               使用している技術とツール
             </Typography>
@@ -1313,6 +1332,7 @@ export const LandingPage = () => {
                       : 'rgba(255,255,255,0.5)',
                   }}>
                   <Typography
+                    component='h3'
                     sx={{
                       fontSize: '1rem',
                       fontWeight: 700,
@@ -1345,7 +1365,9 @@ export const LandingPage = () => {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}>
             <Typography sx={EYEBROW_SX}>MCP Server</Typography>
-            <Typography sx={DISPLAY_SX}>AI に設計知識を配る</Typography>
+            <Typography component='h2' sx={DISPLAY_SX}>
+              AI に設計知識を配る
+            </Typography>
             <Typography sx={{ ...SECTION_LEAD_SX, mb: 4 }}>
               トークン・部品仕様・禁止ルールを MCP
               で供給する。別のリポジトリでも AI が Kaze
@@ -1366,7 +1388,9 @@ export const LandingPage = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}>
-              <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
+              <Typography
+                component='h3'
+                sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
                 Claude Code なら 2 コマンド
               </Typography>
               <Box
@@ -1413,7 +1437,9 @@ export const LandingPage = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: 0.1 }}>
-              <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
+              <Typography
+                component='h3'
+                sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
                 エージェントが引けるもの
               </Typography>
               <Box sx={{ display: 'grid', gap: 1.5 }}>
@@ -1462,10 +1488,9 @@ export const LandingPage = () => {
                 component='a'
                 href={`${APP_LINKS.storybook()}?path=/story/guide-mcp-server--overview`}
                 sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
+                  ...TEXT_LINK_TAP_SX,
                   gap: 1,
-                  mt: 3,
+                  mt: 2,
                   fontSize: '0.9rem',
                   fontWeight: 700,
                   color: 'primary.main',
@@ -1491,7 +1516,9 @@ export const LandingPage = () => {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}>
             <Typography sx={EYEBROW_SX}>Getting Started</Typography>
-            <Typography sx={DISPLAY_SX}>Getting Started</Typography>
+            <Typography component='h2' sx={DISPLAY_SX}>
+              Getting Started
+            </Typography>
             <Typography sx={{ ...SECTION_LEAD_SX, mb: 4 }}>
               3ステップではじめる
             </Typography>
@@ -1557,7 +1584,9 @@ export const LandingPage = () => {
                     }}>
                     {item.step}
                   </Typography>
-                  <Typography sx={{ fontSize: '1rem', fontWeight: 700, mb: 1 }}>
+                  <Typography
+                    component='h3'
+                    sx={{ fontSize: '1rem', fontWeight: 700, mb: 1 }}>
                     {item.title}
                   </Typography>
                   <Typography
@@ -1578,6 +1607,7 @@ export const LandingPage = () => {
                         ? { target: '_blank', rel: 'noopener noreferrer' }
                         : {})}
                       sx={{
+                        ...TEXT_LINK_TAP_SX,
                         fontSize: '0.95rem',
                         fontWeight: 700,
                         color: 'primary.textContrast',
@@ -1612,7 +1642,9 @@ export const LandingPage = () => {
               whileInView={{ opacity: 1 }}
               viewport={{ once: true }}>
               <Typography sx={EYEBROW_SX}>Storybook AI Chat</Typography>
-              <Typography sx={DISPLAY_SX}>AI Concierge</Typography>
+              <Typography component='h2' sx={DISPLAY_SX}>
+                AI Concierge
+              </Typography>
               <Typography
                 sx={{
                   fontSize: '1rem',
@@ -1718,6 +1750,7 @@ export const LandingPage = () => {
 
       {/* ===== フッター ===== */}
       <Box
+        component='footer'
         sx={{
           borderTop: '1px solid',
           borderColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
@@ -1738,11 +1771,15 @@ export const LandingPage = () => {
               Kaze Design System
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', gap: 3 }}>
+          <Box
+            component='nav'
+            aria-label={FOOTER_NAV_LABEL}
+            sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3 }}>
             {[
               { label: 'Storybook', href: APP_LINKS.storybook() },
               { label: 'SaaS Demo', href: APP_LINKS.saas() },
               { label: 'KazeEats', href: APP_LINKS.kazeEats() },
+              { label: 'KazeLogistics', href: APP_LINKS.skyKaze() },
               // 公開先が設定されている時だけ出す（既定は出さない）
               ...(repositoryUrl
                 ? [{ label: 'Source', href: repositoryUrl }]
@@ -1756,6 +1793,7 @@ export const LandingPage = () => {
                   ? { target: '_blank', rel: 'noopener noreferrer' }
                   : {})}
                 sx={{
+                  ...TEXT_LINK_TAP_SX,
                   fontSize: '0.9rem',
                   color: 'text.secondary',
                   textDecoration: 'none',
