@@ -11,6 +11,7 @@ import type {
   IncidentType,
   LogEventType,
 } from '~/data/simulation'
+import type { DutyStatus } from '~/utils/departure'
 import type { IncidentSeverity } from '~/utils/incidentPriority'
 
 export type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
@@ -35,6 +36,15 @@ export const DRIVER_STATUS_META: Record<DriverStatus, StatusMeta> = {
 export const ROSTER_STATUS_META: Record<Driver['status'], StatusMeta> = {
   available: { label: '出発可', tone: 'success' },
   on_route: { label: '配送中', tone: 'info' },
+  break: { label: '休憩中', tone: 'neutral' },
+  off_duty: { label: '勤務外', tone: 'neutral' },
+}
+
+/** 出発前の車両の状況（荷物の割当から決めたもの） */
+export const DUTY_STATUS_META: Record<DutyStatus, StatusMeta> = {
+  on_route: { label: '運行中', tone: 'info' },
+  ready: { label: '出発待ち', tone: 'warning' },
+  free: { label: '空き', tone: 'success' },
   break: { label: '休憩中', tone: 'neutral' },
   off_duty: { label: '勤務外', tone: 'neutral' },
 }
