@@ -59,6 +59,8 @@ const FOLLOW_DELAY_MS = mapMotion.focus + 100
 
 /** 拠点の柱の層とデータ源の名前 */
 const HUB_COLUMNS_ID = 'hub-columns'
+// 拠点 popup の件数の表示先を探すための目印
+const HUB_POPUP_COUNT_ATTR = 'data-hub-popup-count'
 const ROUTE_IDS = routeLayerIds()
 
 const rasterSource = (path: string) => ({
@@ -331,12 +333,12 @@ export const LiveMap = () => {
       )
 
       // 拠点popup: 名前・タイプ・荷物数
-      // 地図を開いた時点の台帳で数える（追加した荷物も含む）
-      const shipmentsHere = useShipments
-        .getState()
-        .shipments.filter(
-          (s) => s.currentHub === hub.code && !isClosed(s)
-        ).length
+      // 件数は開くたびに台帳から数え直す（地図を作った時点の数を出し続けない）
+      const countHere = () =>
+        useShipments
+          .getState()
+          .shipments.filter((s) => s.currentHub === hub.code && !isClosed(s))
+          .length
       const popup = new maplibregl.Popup({
         offset: 16,
         closeButton: false,
@@ -347,10 +349,16 @@ export const LiveMap = () => {
           <div style="color:#475569;font-size:13px;">${HUB_TYPE_LABELS[hub.type]}・${hub.city}</div>
           <div style="margin-top:4px;font-size:14px;">
             処理能力 <strong>${hub.capacity.toLocaleString()}</strong> t/日<br/>
-            保管中の荷物 <strong>${shipmentsHere}</strong> 件
+            保管中の荷物 <strong ${HUB_POPUP_COUNT_ATTR}>${countHere()}</strong> 件
           </div>
         </div>
       `)
+      popup.on('open', () => {
+        const target = popup
+          .getElement()
+          ?.querySelector(`[${HUB_POPUP_COUNT_ATTR}]`)
+        if (target) target.textContent = String(countHere())
+      })
 
       // 名札は地点の上に浮かせる。地点そのものには車両が重なるので、
       // 真上に置くと拠点名が車両の下に隠れる
