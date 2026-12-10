@@ -1,26 +1,29 @@
 /**
  * インシデントアラート + 解決パネル
  */
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
-import { Box, Typography, alpha, useMediaQuery } from '@mui/material'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useEffect, useRef } from 'react'
 
+import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
+
+import { StatusBadge } from './StatusBadge'
 
 import { DRIVERS } from '~/data/logistics'
 import {
   useSimulation,
   INCIDENT_LABELS,
-  INCIDENT_COLORS,
   INCIDENT_RESOLUTIONS,
 } from '~/data/simulation'
 import { formatShortTime } from '~/utils/format'
 import {
   INCIDENT_SEVERITY,
-  SEVERITY_LABEL,
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
+import { floatingPanelSx } from '~/utils/panelStyles'
+import { INCIDENT_IMPACT, SEVERITY_META } from '~/utils/statusMeta'
 
 const DIALOG_TITLE_ID = 'incident-dialog-title'
 
@@ -99,8 +102,8 @@ export const IncidentPanel = () => {
   // 解決パネル表示中
   if (activeIncident && !activeIncident.resolved) {
     const driver = DRIVERS.find((d) => d.id === activeIncident.driverId)
-    const color = INCIDENT_COLORS[activeIncident.type]
     const resolutions = INCIDENT_RESOLUTIONS[activeIncident.type]
+    const severity = INCIDENT_SEVERITY[activeIncident.type]
 
     return (
       <>
@@ -127,72 +130,69 @@ export const IncidentPanel = () => {
             left: '50%',
             transform: 'translate(-50%, -50%)',
             zIndex: 30,
-            width: isMobile ? 'calc(100% - 24px)' : 380,
-            borderRadius: 2,
-            backdropFilter: 'blur(20px)',
-            bgcolor: (theme) =>
-              theme.palette.mode === 'dark'
-                ? 'rgba(15, 23, 42, 0.95)'
-                : 'rgba(255,255,255,0.97)',
-            border: '2px solid',
-            borderColor: color,
-            boxShadow: `0 8px 40px ${alpha(color, 0.3)}`,
-            overflow: 'hidden',
+            width: isMobile ? 'calc(100% - 24px)' : 420,
+            maxHeight: 'calc(100% - 24px)',
+            overflowY: 'auto',
+            borderRadius: 3,
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'divider',
+            boxShadow: (theme) => theme.shadows[elevation.overlay],
           }}>
-          {/* ヘッダー */}
-          <Box
-            sx={{
-              px: 2.5,
-              py: 1.5,
-              bgcolor: alpha(color, 0.1),
-              borderBottom: '1px solid',
-              borderColor: alpha(color, 0.2),
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-            }}>
-            <ErrorOutlineIcon sx={{ color, fontSize: 22 }} aria-hidden='true' />
-            <Box>
-              <Typography sx={{ fontWeight: 700, fontSize: '16px', color }}>
-                {INCIDENT_LABELS[activeIncident.type]}
-              </Typography>
-              <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
-                {driver?.name} — {driver?.vehicle}
+          <Box sx={{ px: 5, pt: 5, pb: 4 }}>
+            {/* 重大度・誰が・どれだけ経ったか */}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 2,
+                mb: 3,
+              }}>
+              <StatusBadge {...SEVERITY_META[severity]} />
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  color: 'text.secondary',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                {INCIDENT_LABELS[activeIncident.type]}・発生から{' '}
+                {formatShortTime(
+                  incidentAgeSeconds(activeIncident, elapsedSeconds)
+                )}
               </Typography>
             </Box>
-          </Box>
-
-          {/* 詳細 */}
-          <Box sx={{ px: 2.5, py: 2 }}>
             <Typography
               id={DIALOG_TITLE_ID}
               component='h2'
-              sx={{ fontWeight: 700, fontSize: '16px', mb: 0.5 }}>
+              sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.4, mb: 1 }}>
               {activeIncident.title}
             </Typography>
-            <Typography
-              sx={{
-                fontSize: '15px',
-                color: 'text.secondary',
-                lineHeight: 1.6,
-                mb: 2,
-              }}>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 3 }}>
+              {driver?.name}・{driver?.vehicle}・{driver?.phone}
+            </Typography>
+            <Typography sx={{ fontSize: 14, lineHeight: 1.7, mb: 2 }}>
               {activeIncident.description}
             </Typography>
+            <Typography
+              sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.6 }}>
+              {INCIDENT_IMPACT[activeIncident.type]}
+            </Typography>
+          </Box>
 
-            {/* 対応選択肢 */}
+          {/* 対応選択肢 */}
+          <Box
+            sx={{ px: 5, pt: 4, pb: 3, borderTop: 1, borderColor: 'divider' }}>
             <Typography
               sx={{
-                fontSize: '13px',
+                fontSize: 12,
                 fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
                 color: 'text.secondary',
-                mb: 1,
+                mb: 2,
               }}>
-              対応を選択
+              対応を選ぶ
             </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {resolutions.map((r, index) => (
                 <Box
                   key={r}
@@ -203,10 +203,15 @@ export const IncidentPanel = () => {
                   onClick={() => resolveIncident(activeIncident.id, r)}
                   sx={{
                     ...BUTTON_RESET_SX,
-                    px: 2,
-                    py: 1.25,
-                    borderRadius: 1.5,
-                    border: '1px solid',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    px: 4,
+                    py: 3,
+                    minHeight: 44,
+                    borderRadius: 2,
+                    border: 1,
                     borderColor: 'divider',
                     cursor: 'pointer',
                     transition: motionOf(
@@ -214,18 +219,26 @@ export const IncidentPanel = () => {
                       'micro'
                     ),
                     '&:hover': {
-                      borderColor: color,
-                      bgcolor: alpha(color, 0.05),
+                      borderColor: 'text.secondary',
+                      bgcolor: 'action.hover',
+                    },
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.main',
+                      outlineOffset: 2,
                     },
                   }}>
-                  <Typography sx={{ fontSize: '15px', fontWeight: 400 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
                     {r}
                   </Typography>
+                  <ChevronRightIcon
+                    aria-hidden='true'
+                    sx={{ fontSize: 18, color: 'text.secondary' }}
+                  />
                 </Box>
               ))}
             </Box>
 
-            {/* キャンセル */}
             <Box
               component='button'
               type='button'
@@ -233,13 +246,15 @@ export const IncidentPanel = () => {
               sx={{
                 ...BUTTON_RESET_SX,
                 border: 'none',
-                fontSize: '13px',
+                fontSize: 13,
                 color: 'text.secondary',
                 textAlign: 'center',
-                mt: 1.5,
-                py: 0.5,
+                mt: 2,
+                py: 2,
+                minHeight: 40,
+                borderRadius: 2,
                 cursor: 'pointer',
-                '&:hover': { color: 'text.primary' },
+                '&:hover': { color: 'text.primary', bgcolor: 'action.hover' },
               }}>
               後で対応する
             </Box>
@@ -249,111 +264,142 @@ export const IncidentPanel = () => {
     )
   }
 
-  // アラートバッジリスト（左上）
+  // 要対応リスト（左上）。重大度順に、誰が・何を・どれだけ経ったかを出す
   return (
     <Box
       ref={listRef}
+      component='section'
+      aria-label='要対応のインシデント'
       sx={{
         position: 'absolute',
-        top: 72,
+        top: 12,
         left: 12,
         zIndex: 15,
+        width: isMobile ? 'calc(100% - 24px)' : 320,
+        maxHeight: isMobile ? '40%' : 'calc(100% - 100px)',
         display: 'flex',
         flexDirection: 'column',
-        gap: 0.75,
-        maxWidth: isMobile ? 220 : 320,
+        ...floatingPanelSx,
       }}>
       {/* 件数は読み上げ対象。個々の経過時間は毎秒変わるので live にしない */}
-      <Typography
-        role='status'
-        aria-live='polite'
+      <Box
         sx={{
-          alignSelf: 'flex-start',
-          px: 1,
-          py: 0.25,
-          borderRadius: 1,
-          fontSize: '12px',
-          fontWeight: 700,
-          color: 'error.contrastText',
-          bgcolor: 'error.main',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          px: 4,
+          py: 3,
+          borderBottom: 1,
+          borderColor: 'divider',
         }}>
-        要対応 {unresolvedIncidents.length}件
-      </Typography>
-      {unresolvedIncidents.map((incident) => {
-        const color = INCIDENT_COLORS[incident.type]
-        const driver = DRIVERS.find((d) => d.id === incident.driverId)
-        const severity = INCIDENT_SEVERITY[incident.type]
-        return (
-          <Box
-            key={incident.id}
-            component='button'
-            type='button'
-            data-incident-id={incident.id}
-            onClick={() => {
-              openerIdRef.current = incident.id
-              selectIncident(incident.id)
-            }}
-            sx={{
-              ...BUTTON_RESET_SX,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              px: 1.5,
-              py: 1,
-              borderRadius: 1.5,
-              backdropFilter: 'blur(14px)',
-              bgcolor: (theme) =>
-                theme.palette.mode === 'dark'
-                  ? alpha('#15141e', 0.9)
-                  : 'rgba(255,255,255,0.92)',
-              border: '1px solid',
-              borderColor: alpha(color, 0.4),
-              boxShadow: `0 2px 12px ${alpha(color, 0.2)}`,
-              cursor: 'pointer',
-              transition: motionOf(['border-color', 'box-shadow'], 'micro'),
-              '&:hover': {
-                borderColor: color,
-                boxShadow: `0 2px 16px ${alpha(color, 0.35)}`,
-              },
-              animation: `slideIn ${kazeDuration.macro}ms ${kazeEasing.enter}`,
-              '@keyframes slideIn': {
-                from: { opacity: 0, transform: 'translateX(-16px)' },
-                to: { opacity: 1, transform: 'translateX(0)' },
-              },
-            }}>
+        <Box
+          aria-hidden='true'
+          sx={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            bgcolor: 'error.main',
+            flexShrink: 0,
+          }}
+        />
+        <Typography
+          role='status'
+          aria-live='polite'
+          component='h2'
+          sx={{ fontSize: 14, fontWeight: 700 }}>
+          要対応 {unresolvedIncidents.length}件
+        </Typography>
+        <Typography sx={{ ml: 'auto', fontSize: 12, color: 'text.secondary' }}>
+          重大度順
+        </Typography>
+      </Box>
+      <Box sx={{ overflow: 'auto' }}>
+        {unresolvedIncidents.map((incident) => {
+          const driver = DRIVERS.find((d) => d.id === incident.driverId)
+          const severity = INCIDENT_SEVERITY[incident.type]
+          return (
             <Box
-              aria-hidden='true'
-              sx={{
-                flexShrink: 0,
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                bgcolor: color,
-                // 動かすのは緊急だけ。全部が点滅すると優先度が読めなくなる
-                animation:
-                  severity === 'critical' ? 'pulse-dot 1.5s infinite' : 'none',
+              key={incident.id}
+              component='button'
+              type='button'
+              data-incident-id={incident.id}
+              onClick={() => {
+                openerIdRef.current = incident.id
+                selectIncident(incident.id)
               }}
-            />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontSize: '13px', fontWeight: 700, color }}>
-                {SEVERITY_LABEL[severity]}・{INCIDENT_LABELS[incident.type]}
-              </Typography>
-              <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
-                {driver?.name} — {incident.title}
-              </Typography>
+              sx={{
+                ...BUTTON_RESET_SX,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+                px: 4,
+                py: 3,
+                border: 0,
+                borderBottom: 1,
+                borderColor: 'divider',
+                cursor: 'pointer',
+                transition: motionOf(['background-color'], 'micro'),
+                '&:last-of-type': { borderBottom: 0 },
+                '&:hover': { bgcolor: 'action.hover' },
+                '&:focus-visible': {
+                  outline: '2px solid',
+                  outlineColor: 'primary.main',
+                  outlineOffset: -2,
+                },
+                animation: `slideIn ${kazeDuration.macro}ms ${kazeEasing.enter}`,
+                '@keyframes slideIn': {
+                  from: { opacity: 0, transform: 'translateX(-16px)' },
+                  to: { opacity: 1, transform: 'translateX(0)' },
+                },
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                },
+              }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    mb: 1,
+                  }}>
+                  <StatusBadge {...SEVERITY_META[severity]} />
+                  <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>
+                    {INCIDENT_LABELS[incident.type]}
+                  </Typography>
+                </Box>
+                <Typography
+                  sx={{ fontSize: 13, color: 'text.secondary' }}
+                  noWrap>
+                  {driver?.name}・{driver?.vehicle}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: 12,
+                    color: 'text.secondary',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}>
+                  発生から{' '}
+                  {formatShortTime(
+                    incidentAgeSeconds(incident, elapsedSeconds)
+                  )}
+                </Typography>
+              </Box>
               <Typography
                 sx={{
-                  fontSize: '12px',
-                  color: 'text.secondary',
-                  fontVariantNumeric: 'tabular-nums',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  flexShrink: 0,
                 }}>
-                発生から{' '}
-                {formatShortTime(incidentAgeSeconds(incident, elapsedSeconds))}
+                対応する
+                <ChevronRightIcon aria-hidden='true' sx={{ fontSize: 18 }} />
               </Typography>
             </Box>
-          </Box>
-        )
-      })}
+          )
+        })}
+      </Box>
     </Box>
   )
 }

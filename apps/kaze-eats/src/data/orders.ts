@@ -1,4 +1,9 @@
-export type OrderStatus = 'preparing' | 'on-the-way' | 'delivered' | 'cancelled'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+
+import { restaurants } from './restaurants'
+
+import { calcTotals } from '~/utils/pricing'
 
 export type OrderItem = {
   id: string
@@ -7,22 +12,53 @@ export type OrderItem = {
   price: number
 }
 
+export type DropOff = 'door' | 'meet'
+
 export type Order = {
   id: string
   restaurantId: string
   restaurantName: string
   items: OrderItem[]
-  total: number
+  subtotal: number
   deliveryFee: number
-  status: OrderStatus
-  orderDate: string
+  serviceFee: number
+  tip: number
+  total: number
+  /** 注文時刻（ISO） */
+  placedAt: string
+  /** 到着予定、または到着した時刻（ISO） */
   estimatedDelivery: string
   deliveryAddress: string
-  driverName?: string
-  driverPhone?: string
+  dropOff: DropOff
+  paymentLabel: string
+  note?: string
+  courierName?: string
+  cancelled?: boolean
 }
 
-export const orders: Order[] = [
+export const DEFAULT_ADDRESS = '1-2-3 Jingumae, Shibuya-ku, Tokyo'
+export const DEFAULT_PAYMENT_LABEL = 'Visa ···· 4242'
+
+type SeedOrder = Pick<
+  Order,
+  'id' | 'restaurantId' | 'restaurantName' | 'items' | 'cancelled'
+> & {
+  /** 進行中の注文: 「いま」から何分前に注文したか */
+  placedMinutesAgo?: number
+  /** 過去の注文: 何日前の何時（HH:mm）に注文したか */
+  daysAgo?: number
+  at?: string
+  /** 注文から到着までの分数 */
+  durationMinutes: number
+  courierName?: string
+  tip?: number
+}
+
+// 注文時刻は「いま」からの相対で持つ。日付を固定で書くと、開いた日に
+// 関係なく同じ日の注文が並び、進行中の注文が何か月も配達中のままになる。
+// 過去の注文は日数だけ相対にして時刻は固定する（分単位で相対にすると、
+// 夜に開いたとき「昨日の午前 3 時に寿司を注文」になる）
+const SEED_ORDERS: SeedOrder[] = [
   {
     id: 'o1',
     restaurantId: 'r1',
@@ -32,13 +68,11 @@ export const orders: Order[] = [
       { id: 'i2', name: 'Dragon Roll', quantity: 1, price: 1280 },
       { id: 'i3', name: 'Miso Soup', quantity: 2, price: 280 },
     ],
-    total: 3720,
-    deliveryFee: 300,
-    status: 'delivered',
-    orderDate: '2026-03-07T12:30:00',
-    estimatedDelivery: '2026-03-07T13:05:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Kenji Tanaka',
+    daysAgo: 1,
+    at: '12:30',
+    durationMinutes: 35,
+    courierName: 'Kenji Tanaka',
+    tip: 100,
   },
   {
     id: 'o2',
@@ -48,14 +82,9 @@ export const orders: Order[] = [
       { id: 'i4', name: 'Bibimbap', quantity: 2, price: 1080 },
       { id: 'i5', name: 'Korean Fried Chicken', quantity: 1, price: 1280 },
     ],
-    total: 3740,
-    deliveryFee: 300,
-    status: 'on-the-way',
-    orderDate: '2026-03-08T11:45:00',
-    estimatedDelivery: '2026-03-08T12:20:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Yuki Sato',
-    driverPhone: '090-1234-5678',
+    placedMinutesAgo: 23,
+    durationMinutes: 35,
+    courierName: 'Yuki Sato',
   },
   {
     id: 'o3',
@@ -66,12 +95,8 @@ export const orders: Order[] = [
       { id: 'i7', name: 'Carbonara', quantity: 1, price: 1280 },
       { id: 'i8', name: 'Tiramisu', quantity: 1, price: 680 },
     ],
-    total: 3690,
-    deliveryFee: 350,
-    status: 'preparing',
-    orderDate: '2026-03-08T12:00:00',
-    estimatedDelivery: '2026-03-08T12:40:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
+    placedMinutesAgo: 6,
+    durationMinutes: 35,
   },
   {
     id: 'o4',
@@ -82,13 +107,11 @@ export const orders: Order[] = [
       { id: 'i10', name: 'Truffle Fries', quantity: 1, price: 580 },
       { id: 'i11', name: 'Milkshake', quantity: 2, price: 580 },
     ],
-    total: 4500,
-    deliveryFee: 200,
-    status: 'delivered',
-    orderDate: '2026-03-06T19:00:00',
-    estimatedDelivery: '2026-03-06T19:20:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Haruto Ito',
+    daysAgo: 3,
+    at: '19:00',
+    durationMinutes: 20,
+    courierName: 'Haruto Ito',
+    tip: 100,
   },
   {
     id: 'o5',
@@ -98,13 +121,10 @@ export const orders: Order[] = [
       { id: 'i12', name: 'Matcha Cheesecake', quantity: 2, price: 680 },
       { id: 'i13', name: 'Strawberry Shortcake', quantity: 1, price: 780 },
     ],
-    total: 2490,
-    deliveryFee: 350,
-    status: 'delivered',
-    orderDate: '2026-03-05T15:30:00',
-    estimatedDelivery: '2026-03-05T16:05:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Mika Watanabe',
+    daysAgo: 4,
+    at: '15:30',
+    durationMinutes: 35,
+    courierName: 'Mika Watanabe',
   },
   {
     id: 'o6',
@@ -114,12 +134,10 @@ export const orders: Order[] = [
       { id: 'i14', name: 'Peking Duck', quantity: 1, price: 2480 },
       { id: 'i15', name: 'Xiaolongbao (6pc)', quantity: 2, price: 980 },
     ],
-    total: 4690,
-    deliveryFee: 250,
-    status: 'cancelled',
-    orderDate: '2026-03-04T18:15:00',
-    estimatedDelivery: '2026-03-04T18:45:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
+    daysAgo: 5,
+    at: '18:15',
+    durationMinutes: 30,
+    cancelled: true,
   },
   {
     id: 'o7',
@@ -130,13 +148,10 @@ export const orders: Order[] = [
       { id: 'i17', name: 'Gyoza (6pc)', quantity: 1, price: 480 },
       { id: 'i18', name: 'Karaage', quantity: 1, price: 580 },
     ],
-    total: 2390,
-    deliveryFee: 250,
-    status: 'delivered',
-    orderDate: '2026-03-03T12:00:00',
-    estimatedDelivery: '2026-03-03T12:25:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Aoi Nakamura',
+    daysAgo: 6,
+    at: '12:00',
+    durationMinutes: 25,
+    courierName: 'Aoi Nakamura',
   },
   {
     id: 'o8',
@@ -146,12 +161,122 @@ export const orders: Order[] = [
       { id: 'i19', name: 'Acai Bowl', quantity: 1, price: 980 },
       { id: 'i20', name: 'Matcha Latte', quantity: 1, price: 480 },
     ],
-    total: 1760,
-    deliveryFee: 300,
-    status: 'delivered',
-    orderDate: '2026-03-02T08:30:00',
-    estimatedDelivery: '2026-03-02T09:00:00',
-    deliveryAddress: '東京都渋谷区神宮前 1-2-3',
-    driverName: 'Sakura Yoshida',
+    daysAgo: 7,
+    at: '08:30',
+    durationMinutes: 30,
+    courierName: 'Sakura Yoshida',
   },
 ]
+
+const MS_PER_MINUTE = 60_000
+
+const sumItems = (items: OrderItem[]) =>
+  items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+const seedPlacedAt = (seed: SeedOrder, now: Date) => {
+  if (seed.daysAgo === undefined || seed.at === undefined) {
+    return now.getTime() - (seed.placedMinutesAgo ?? 0) * MS_PER_MINUTE
+  }
+  const [hours, minutes] = seed.at.split(':').map(Number)
+  return new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - seed.daysAgo,
+    hours,
+    minutes
+  ).getTime()
+}
+
+const buildSeedOrder = (seed: SeedOrder, now: Date): Order => {
+  const restaurant = restaurants.find((r) => r.id === seed.restaurantId)
+  const totals = calcTotals({
+    subtotal: sumItems(seed.items),
+    baseDeliveryFee: restaurant?.deliveryFee ?? 0,
+    // 済んだ注文に最低注文額の判定は要らない
+    minOrder: 0,
+    tip: seed.tip,
+  })
+  const placed = seedPlacedAt(seed, now)
+  return {
+    id: seed.id,
+    restaurantId: seed.restaurantId,
+    restaurantName: seed.restaurantName,
+    items: seed.items,
+    subtotal: totals.subtotal,
+    deliveryFee: totals.deliveryFee,
+    serviceFee: totals.serviceFee,
+    tip: totals.tip,
+    total: totals.total,
+    placedAt: new Date(placed).toISOString(),
+    estimatedDelivery: new Date(
+      placed + seed.durationMinutes * MS_PER_MINUTE
+    ).toISOString(),
+    deliveryAddress: DEFAULT_ADDRESS,
+    dropOff: 'door',
+    paymentLabel: DEFAULT_PAYMENT_LABEL,
+    courierName: seed.courierName,
+    cancelled: seed.cancelled,
+  }
+}
+
+/** 見本の注文履歴を、渡した時刻を基準に組み立てる */
+export const buildSeedOrders = (now: Date): Order[] =>
+  SEED_ORDERS.map((seed) => buildSeedOrder(seed, now))
+
+const seedOrders = buildSeedOrders(new Date())
+
+/** この端末で入れる注文の最初の番号。見本の注文（o1…）と重ならない形にする */
+const FIRST_ORDER_NUMBER = 1042
+
+const COURIER_NAMES = ['Ren Kobayashi', 'Hina Mori', 'Sota Ishii', 'Mei Ogawa']
+
+export type NewOrderInput = Omit<
+  Order,
+  'id' | 'placedAt' | 'estimatedDelivery' | 'courierName' | 'cancelled'
+> & {
+  /** 到着までの見込み分数 */
+  etaMinutes: number
+}
+
+type OrderStore = {
+  /** この端末で入れた注文（新しい順） */
+  placed: Order[]
+  placeOrder: (input: NewOrderInput, now?: Date) => Order
+}
+
+export const useOrderStore = create<OrderStore>()(
+  persist(
+    (set, get) => ({
+      placed: [],
+      placeOrder: ({ etaMinutes, ...input }, now = new Date()) => {
+        const count = get().placed.length
+        const order: Order = {
+          ...input,
+          id: `ke${FIRST_ORDER_NUMBER + count}`,
+          placedAt: now.toISOString(),
+          estimatedDelivery: new Date(
+            now.getTime() + etaMinutes * MS_PER_MINUTE
+          ).toISOString(),
+          courierName: COURIER_NAMES[count % COURIER_NAMES.length],
+        }
+        set({ placed: [order, ...get().placed] })
+        return order
+      },
+    }),
+    { name: 'kaze-eats-orders' }
+  )
+)
+
+/** 入れた注文と見本の履歴を合わせ、新しい順に並べる */
+export const mergeOrders = (placed: Order[]): Order[] =>
+  [...placed, ...seedOrders].sort(
+    (a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()
+  )
+
+export const useOrders = (): Order[] => {
+  const placed = useOrderStore((s) => s.placed)
+  return mergeOrders(placed)
+}
+
+/** 注文番号の表示（#O1）。内部 ID をそのまま見せず大文字にそろえる */
+export const formatOrderNumber = (id: string) => `#${id.toUpperCase()}`

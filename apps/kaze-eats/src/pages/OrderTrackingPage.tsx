@@ -1,295 +1,364 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import PhoneIcon from '@mui/icons-material/Phone'
-import {
-  Box,
-  Typography,
-  Stepper,
-  Step,
-  StepLabel,
-  Divider,
-} from '@mui/material'
-import { useParams, useNavigate } from 'react-router-dom'
+import CheckIcon from '@mui/icons-material/Check'
+import { Box, Typography } from '@mui/material'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { UserAvatar } from '@/components/ui/avatar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
 import { NotFoundView } from '@/components/ui/feedback'
-import { IconButton } from '@/components/ui/icon-button'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
 import { toast } from '@/components/ui/toast'
 
-import type { OrderStatus } from '~/data/orders'
+import { PriceBreakdown } from '~/components/PriceBreakdown'
+import { Section } from '~/components/Section'
+import { StatusBadge } from '~/components/StatusBadge'
+import { useCartStore } from '~/data/cart'
+import { formatOrderNumber, useOrders, type Order } from '~/data/orders'
+import { restaurants } from '~/data/restaurants'
+import { formatOrderDateTime, formatPrice, formatTime } from '~/utils/format'
+import {
+  ORDER_STATUS_META,
+  getOrderStatus,
+  getTrackingSteps,
+  isActiveStatus,
+  minutesUntil,
+  type OrderStatus,
+  type TrackingStep,
+} from '~/utils/orderStatus'
+import { buildReorder } from '~/utils/reorder'
+import { useNow } from '~/utils/useNow'
+import { VISUALLY_HIDDEN_SX } from '~/utils/visuallyHidden'
 
-import { orders } from '~/data/orders'
-import { KE_GREEN, KE_GREEN_DARK, KE_ON_GREEN } from '~/theme/colors'
-import { formatPrice } from '~/utils/format'
-
-const statusMap: Record<OrderStatus, StatusType> = {
-  preparing: 'pending',
-  'on-the-way': 'active',
-  delivered: 'approved',
-  cancelled: 'rejected',
+const DROP_OFF_LABEL: Record<Order['dropOff'], string> = {
+  door: 'Leave at door',
+  meet: 'Meet at door',
 }
 
-const steps = ['Order Placed', 'Preparing', 'On the Way', 'Delivered']
+const headlineFor = (order: Order, status: OrderStatus, now: Date) => {
+  const eta = new Date(order.estimatedDelivery)
+  if (status === 'cancelled') return 'Order cancelled'
+  if (status === 'delivered') return `Delivered at ${formatTime(eta)}`
+  return `Arriving in ${minutesUntil(order.estimatedDelivery, now)} min`
+}
 
-const getActiveStep = (status: OrderStatus) => {
-  switch (status) {
-    case 'preparing':
-      return 1
-    case 'on-the-way':
-      return 2
-    case 'delivered':
-      return 4
-    case 'cancelled':
-      return -1
-    default:
-      return 0
+const sublineFor = (order: Order, status: OrderStatus) => {
+  if (status === 'cancelled') {
+    return 'You were not charged for this order.'
   }
+  if (status === 'delivered') return 'Enjoy your meal.'
+  const eta = formatTime(new Date(order.estimatedDelivery))
+  return status === 'preparing'
+    ? `${order.restaurantName} is preparing your order. Estimated arrival ${eta}.`
+    : `Your courier is on the way. Estimated arrival ${eta}.`
 }
+
+const StepMarker = ({ state }: { state: TrackingStep['state'] }) => (
+  <Box
+    aria-hidden='true'
+    sx={{
+      width: 24,
+      height: 24,
+      borderRadius: '50%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      border: '2px solid',
+      borderColor: state === 'upcoming' ? 'divider' : 'primary.main',
+      bgcolor: state === 'done' ? 'primary.main' : 'background.default',
+      color: 'primary.contrastText',
+    }}>
+    {state === 'done' && <CheckIcon sx={{ fontSize: 16 }} />}
+    {state === 'current' && (
+      <Box
+        sx={{
+          width: 10,
+          height: 10,
+          borderRadius: '50%',
+          bgcolor: 'primary.main',
+        }}
+      />
+    )}
+  </Box>
+)
+
+/**
+ * 進み具合。縦に並べ、いまの工程だけ太字にする。
+ * 済み・進行中・これからは印の形でも区別する（色だけに頼らない）
+ */
+const TrackingSteps = ({ steps }: { steps: TrackingStep[] }) => (
+  <Box component='ol' sx={{ listStyle: 'none', p: 0, m: 0 }}>
+    {steps.map((step, index) => (
+      <Box
+        component='li'
+        key={step.id}
+        aria-current={step.state === 'current' ? 'step' : undefined}
+        sx={{ display: 'flex', gap: 3 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+          }}>
+          <StepMarker state={step.state} />
+          {index < steps.length - 1 && (
+            <Box
+              aria-hidden='true'
+              sx={{
+                width: 2,
+                flex: 1,
+                minHeight: 20,
+                bgcolor: step.state === 'done' ? 'primary.main' : 'divider',
+              }}
+            />
+          )}
+        </Box>
+        <Typography
+          sx={{
+            pb: index < steps.length - 1 ? 4 : 0,
+            fontSize: 15,
+            lineHeight: '24px',
+            fontWeight: step.state === 'current' ? 700 : 400,
+            color:
+              step.state === 'upcoming' ? 'text.secondary' : 'text.primary',
+          }}>
+          {step.label}
+          <Box component='span' sx={VISUALLY_HIDDEN_SX}>
+            {step.state === 'done'
+              ? ' (completed)'
+              : step.state === 'current'
+                ? ' (in progress)'
+                : ' (upcoming)'}
+          </Box>
+        </Typography>
+      </Box>
+    ))}
+  </Box>
+)
+
+const DetailRow = ({ label, value }: { label: string; value: string }) => (
+  <Box sx={{ display: 'flex', gap: 4, justifyContent: 'space-between' }}>
+    <Typography component='dt' variant='body2' color='text.secondary'>
+      {label}
+    </Typography>
+    <Typography
+      component='dd'
+      variant='body2'
+      sx={{ m: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
+      {value}
+    </Typography>
+  </Box>
+)
 
 export const OrderTrackingPage = () => {
-  const { id } = useParams<{ id: string }>()
+  const { id } = useParams()
   const navigate = useNavigate()
+  const now = useNow()
+  const orders = useOrders()
+  const setCartItems = useCartStore((s) => s.setItems)
   const order = orders.find((o) => o.id === id)
 
-  if (!order) return <NotFoundView homePath='/orders' />
+  if (!order) return <NotFoundView homePath='/' />
 
-  const activeStep = getActiveStep(order.status)
+  const status = getOrderStatus(order, now)
+  const isActive = isActiveStatus(status)
+  const steps = getTrackingSteps(status)
+  const hasCourier = Boolean(order.courierName) && status !== 'preparing'
+
+  const handleReorder = () => {
+    const reorder = buildReorder(order, restaurants)
+    if (!reorder || reorder.items.length === 0) {
+      toast.error('These items are no longer available')
+      return
+    }
+    setCartItems(reorder.items, reorder.restaurant)
+    if (reorder.missing.length > 0) {
+      toast.warning(`No longer available: ${reorder.missing.join(', ')}`)
+    }
+    navigate('/cart')
+  }
 
   return (
-    <Box sx={{ maxWidth: 800, mx: 'auto', px: 3, pt: 3, pb: 6 }}>
-      <Box sx={{ mb: 3 }}>
-        <IconButton
-          onClick={() => navigate('/orders')}
-          tooltip='Back to orders'
-          aria-label='Back to orders'>
-          <ArrowBackIcon />
-        </IconButton>
+    <Box
+      sx={{
+        maxWidth: 1040,
+        mx: 'auto',
+        px: { xs: 4, md: 6 },
+        pt: { xs: 3, md: 5 },
+        pb: 10,
+      }}>
+      <Box
+        component={Link}
+        to='/orders'
+        sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 1,
+          mb: 3,
+          color: 'text.secondary',
+          fontSize: 14,
+          textDecoration: 'none',
+          '&:hover': { color: 'text.primary' },
+        }}>
+        <ArrowBackIcon aria-hidden='true' sx={{ fontSize: 18 }} />
+        All orders
       </Box>
 
       <Box
         sx={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          mb: 4,
+          gap: 2,
+          mb: 1,
         }}>
-        <Box>
-          <Typography
-            variant='h4'
-            component='h1'
-            sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            Order #{order.id.toUpperCase()}
-          </Typography>
-          <Typography variant='body1' color='text.secondary' sx={{ mt: 0.5 }}>
-            {order.restaurantName}
-          </Typography>
-        </Box>
-        <StatusTag text={order.status} status={statusMap[order.status]} />
+        <Typography variant='body2' color='text.secondary'>
+          Order {formatOrderNumber(order.id)} · {order.restaurantName}
+        </Typography>
+        <StatusBadge {...ORDER_STATUS_META[status]} />
       </Box>
+      {/* 残り時間が変わったら読み上げる。分単位でしか変わらないので煩くならない */}
+      <Typography
+        component='h1'
+        aria-live='polite'
+        sx={{
+          fontSize: { xs: 28, md: 36 },
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+          lineHeight: 1.2,
+        }}>
+        {headlineFor(order, status, now)}
+      </Typography>
+      <Typography color='text.secondary' sx={{ mt: 1, mb: 6 }}>
+        {sublineFor(order, status)}
+      </Typography>
 
-      {order.status !== 'cancelled' && (
-        <Card sx={{ mb: 3 }}>
-          <CardContent className='p-8'>
-            <Stepper activeStep={activeStep} alternativeLabel>
-              {steps.map((label) => (
-                <Step key={label}>
-                  <StepLabel>{label}</StepLabel>
-                </Step>
-              ))}
-            </Stepper>
-          </CardContent>
-        </Card>
-      )}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            md: 'minmax(0, 1fr) 360px',
+          },
+          gap: { xs: 4, md: 8 },
+          alignItems: 'start',
+        }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {steps.length > 0 && (
+            <Section title={isActive ? 'Progress' : 'Timeline'}>
+              <TrackingSteps steps={steps} />
+            </Section>
+          )}
 
-      {order.status === 'cancelled' && (
-        <Card
-          sx={{
-            mb: 3,
-            overflow: 'hidden',
-            // 角丸カードの一辺だけを太くするアクセントは使わない。
-            // キャンセルであることは地色と文言で伝わる
-            border: 1,
-            borderColor: 'error.main',
-            bgcolor: (theme) =>
-              theme.palette.mode === 'dark'
-                ? 'rgba(218, 55, 55, 0.06)'
-                : 'rgba(218, 55, 55, 0.04)',
-          }}>
-          <CardContent className='p-8'>
-            <Typography
-              variant='body1'
-              color='error.main'
-              sx={{ fontWeight: 700, textAlign: 'center' }}>
-              This order has been cancelled
-            </Typography>
-          </CardContent>
-        </Card>
-      )}
-
-      {order.driverName && order.status === 'on-the-way' && (
-        <Card sx={{ mb: 3, overflow: 'hidden' }}>
-          <Box
-            sx={{
-              height: 4,
-              background: `linear-gradient(90deg, ${KE_GREEN} 0%, ${KE_GREEN_DARK} 100%)`,
-            }}
-          />
-          <CardHeader>
-            <CardTitle>Your Driver</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                p: 2,
-                borderRadius: 2,
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'rgba(70, 171, 74, 0.06)'
-                    : 'rgba(70, 171, 74, 0.04)',
-              }}>
-              <UserAvatar
-                name={order.driverName}
-                size='medium'
-                color='primary'
-              />
-              <Box sx={{ flex: 1 }}>
-                <Typography variant='subtitle1' sx={{ fontWeight: 700 }}>
-                  {order.driverName}
-                </Typography>
-                {order.driverPhone && (
-                  <Typography variant='body2' color='text.secondary'>
-                    {order.driverPhone}
+          {hasCourier && order.courierName && (
+            <Section title='Your courier'>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                <UserAvatar name={order.courierName} size='medium' />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 15, fontWeight: 700 }}>
+                    {order.courierName}
                   </Typography>
+                  <Typography variant='body2' color='text.secondary'>
+                    {isActive
+                      ? 'Delivering by scooter'
+                      : 'Delivered your order'}
+                  </Typography>
+                </Box>
+                {isActive && (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    onClick={() =>
+                      toast.info('Calling is not available in this demo')
+                    }>
+                    Call
+                  </Button>
                 )}
               </Box>
-              {order.driverPhone && (
-                <IconButton
-                  onClick={() => toast.info(`Calling ${order.driverName}...`)}
-                  tooltip='Call driver'
-                  aria-label={`Call driver ${order.driverName}`}
-                  sx={{
-                    bgcolor: KE_GREEN,
-                    color: KE_ON_GREEN,
-                    '&:hover': { bgcolor: KE_GREEN_DARK },
-                  }}>
-                  <PhoneIcon aria-hidden='true' />
-                </IconButton>
-              )}
-            </Box>
-          </CardContent>
-        </Card>
-      )}
+            </Section>
+          )}
 
-      <Card sx={{ mb: 3 }}>
-        <CardHeader>
-          <CardTitle>Delivery Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Typography variant='body2' color='text.secondary'>
-                Delivery Address
-              </Typography>
-              <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                {order.deliveryAddress}
-              </Typography>
+          <Section title='Delivery details'>
+            <Box
+              component='dl'
+              sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <DetailRow label='Address' value={order.deliveryAddress} />
+              <DetailRow
+                label='Drop-off'
+                value={DROP_OFF_LABEL[order.dropOff]}
+              />
+              {order.note && <DetailRow label='Note' value={order.note} />}
+              <DetailRow
+                label='Ordered'
+                value={formatOrderDateTime(new Date(order.placedAt), now)}
+              />
+              <DetailRow label='Payment' value={order.paymentLabel} />
             </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Typography variant='body2' color='text.secondary'>
-                Estimated Delivery
-              </Typography>
-              <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                {new Date(order.estimatedDelivery).toLocaleTimeString('ja-JP', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-              <Typography variant='body2' color='text.secondary'>
-                Order Time
-              </Typography>
-              <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                {new Date(order.orderDate).toLocaleString('ja-JP', {
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Typography>
-            </Box>
-          </Box>
-        </CardContent>
-      </Card>
+          </Section>
+        </Box>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Order Items</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {order.items.map((item, idx) => (
-            <Box key={item.id}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  py: 1.5,
-                }}>
-                <Typography variant='body1'>
-                  {item.quantity}x {item.name}
-                </Typography>
-                <Typography variant='body1' sx={{ fontWeight: 700 }}>
-                  {formatPrice(item.price * item.quantity)}
-                </Typography>
-              </Box>
-              {idx < order.items.length - 1 && <Divider />}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Section title='Receipt'>
+            <Box
+              component='ul'
+              sx={{
+                listStyle: 'none',
+                p: 0,
+                m: 0,
+                mb: 4,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}>
+              {order.items.map((item) => (
+                <Box
+                  component='li'
+                  key={item.id}
+                  sx={{ display: 'flex', gap: 3, fontSize: 14 }}>
+                  <Box
+                    component='span'
+                    sx={{
+                      color: 'text.secondary',
+                      minWidth: 24,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}>
+                    {item.quantity} ×
+                  </Box>
+                  <Box component='span' sx={{ flex: 1 }}>
+                    {item.name}
+                  </Box>
+                  <Box
+                    component='span'
+                    sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {formatPrice(item.price * item.quantity)}
+                  </Box>
+                </Box>
+              ))}
             </Box>
-          ))}
-          <Divider sx={{ my: 2 }} />
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              mb: 1,
-            }}>
-            <Typography variant='body2' color='text.secondary'>
-              Subtotal
-            </Typography>
-            <Typography variant='body2' sx={{ fontWeight: 400 }}>
-              {formatPrice(order.total)}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              mb: 1,
-            }}>
-            <Typography variant='body2' color='text.secondary'>
-              Delivery Fee
-            </Typography>
-            <Typography variant='body2' sx={{ fontWeight: 400 }}>
-              {formatPrice(order.deliveryFee)}
-            </Typography>
-          </Box>
-          <Divider sx={{ my: 1.5 }} />
-          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Typography variant='subtitle1' sx={{ fontWeight: 700 }}>
-              Total
-            </Typography>
-            <Typography
-              variant='subtitle1'
-              sx={{ fontWeight: 700, color: 'primary.textContrast' }}>
-              {formatPrice(order.total + order.deliveryFee)}
-            </Typography>
-          </Box>
-        </CardContent>
-      </Card>
+            <PriceBreakdown
+              subtotal={order.subtotal}
+              deliveryFee={order.deliveryFee}
+              serviceFee={order.serviceFee}
+              tip={order.tip}
+              total={status === 'cancelled' ? 0 : order.total}
+              totalLabel={status === 'cancelled' ? 'Charged' : 'Total'}
+            />
+          </Section>
+
+          {!isActive && (
+            <Button className='w-full' size='lg' onClick={handleReorder}>
+              Reorder
+            </Button>
+          )}
+          <Button
+            className='w-full'
+            variant='outline'
+            onClick={() =>
+              toast.info('Support chat is not available in this demo')
+            }>
+            Get help with this order
+          </Button>
+        </Box>
+      </Box>
     </Box>
   )
 }

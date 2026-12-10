@@ -1,3 +1,5 @@
+import { shiftDemoDate } from '~/utils/demoClock'
+
 export type ProjectStatus =
   'active' | 'draft' | 'completed' | 'on-hold' | 'cancelled'
 export type ProjectPriority = 'high' | 'medium' | 'low' | 'critical'
@@ -28,7 +30,8 @@ export type Project = {
   tasks: Task[]
 }
 
-export const projects: Project[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_PROJECTS: Project[] = [
   {
     id: 'p1',
     name: 'Website Redesign',
@@ -229,7 +232,7 @@ export const projects: Project[] = [
     tags: ['data', 'backend'],
     startDate: '2025-01-01',
     dueDate: '2025-05-31',
-    progress: 50,
+    progress: 35,
     budget: 3500000,
     spent: 1750000,
     tasks: [
@@ -261,7 +264,7 @@ export const projects: Project[] = [
     team: ['Ryo Ito'],
     tags: ['design', 'frontend'],
     startDate: '2024-11-01',
-    dueDate: '2025-04-30',
+    dueDate: '2025-03-17',
     progress: 80,
     budget: 2500000,
     spent: 2000000,
@@ -377,7 +380,7 @@ export const projects: Project[] = [
     tags: ['devops', 'infrastructure'],
     startDate: '2025-01-15',
     dueDate: '2025-07-31',
-    progress: 45,
+    progress: 20,
     budget: 10000000,
     spent: 4500000,
     tasks: [
@@ -671,3 +674,10 @@ export const projects: Project[] = [
     ],
   },
 ]
+
+export const projects: Project[] = RAW_PROJECTS.map((p) => ({
+  ...p,
+  startDate: shiftDemoDate(p.startDate),
+  dueDate: shiftDemoDate(p.dueDate),
+  tasks: p.tasks.map((t) => ({ ...t, dueDate: shiftDemoDate(t.dueDate) })),
+}))

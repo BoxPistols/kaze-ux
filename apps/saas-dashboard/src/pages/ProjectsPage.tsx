@@ -11,30 +11,37 @@ import { CustomChip } from '@/components/ui/chip'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
 import { ActionMenu } from '@/components/ui/menu'
 import { ResourceTable } from '@/components/ui/table'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
 import { PageHeader } from '@/components/ui/text'
 import { toast } from '@/components/ui/toast'
 
 import type { GridColDef, GridRowParams } from '@mui/x-data-grid'
 import type { Project, ProjectStatus, ProjectPriority } from '~/data/projects'
 
+import { StatusBadge } from '~/components/StatusBadge'
+import {
+  PRIORITY_META,
+  PROJECT_HEALTH_META,
+  PROJECT_STATUS_META,
+} from '~/components/statusMeta'
 import { projects as initialProjects } from '~/data/projects'
-
-const statusMap: Record<ProjectStatus, StatusType> = {
-  active: 'active',
-  draft: 'draft',
-  completed: 'approved',
-  'on-hold': 'pending',
-  cancelled: 'rejected',
-}
+import { daysFromToday, formatDate, formatRelativeDay } from '~/utils/format'
+import { getProjectHealth } from '~/utils/projectHealth'
 
 const filterOptions: { value: ProjectStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
+  { value: 'on-hold', label: 'On hold' },
   { value: 'draft', label: 'Draft' },
-  { value: 'completed', label: 'Done' },
+  { value: 'completed', label: 'Completed' },
 ]
+
+// 優先度は重い順に並べる。文字列のまま並べると critical < high < low < medium になる
+const PRIORITY_RANK: Record<ProjectPriority, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
 
 const statusOptions: { value: ProjectStatus; label: string }[] = [
   { value: 'active', label: 'Active' },
@@ -74,6 +81,11 @@ export const ProjectsPage = () => {
     if (filter === 'all') return projectList
     return projectList.filter((p) => p.status === filter)
   }, [filter, projectList])
+
+  const behindCount = projectList.filter((p) => {
+    const health = getProjectHealth(p)
+    return health === 'at-risk' || health === 'off-track'
+  }).length
 
   const openEdit = (project: Project) => {
     setEditTarget(project)
@@ -120,40 +132,47 @@ export const ProjectsPage = () => {
   const columns: GridColDef<Project>[] = [
     {
       field: 'name',
-      headerName: 'Name',
+      headerName: 'Project',
       flex: 1.5,
-      minWidth: 180,
+      minWidth: 200,
+      renderCell: (params) => (
+        <Box component='span' sx={{ fontWeight: 700 }}>
+          {params.value}
+        </Box>
+      ),
     },
     {
       field: 'status',
       headerName: 'Status',
       width: 120,
       renderCell: (params) => (
-        <StatusTag
-          text={params.value}
-          status={statusMap[params.value as ProjectStatus]}
-        />
+        <StatusBadge {...PROJECT_STATUS_META[params.row.status]} />
       ),
+    },
+    {
+      field: 'health',
+      headerName: 'Health',
+      width: 120,
+      sortable: false,
+      // 進行中の案件だけに付く。期間に対する進捗の遅れから導く。
+      // 行に health の値は無いので、絞り込みと検索が表示名を見られるよう値も返す
+      valueGetter: (_value, row) => {
+        const health = getProjectHealth(row)
+        return health ? PROJECT_HEALTH_META[health].label : ''
+      },
+      renderCell: (params) => {
+        const health = getProjectHealth(params.row)
+        return health ? <StatusBadge {...PROJECT_HEALTH_META[health]} /> : null
+      },
     },
     {
       field: 'priority',
       headerName: 'Priority',
       width: 110,
+      sortComparator: (a: ProjectPriority, b: ProjectPriority) =>
+        PRIORITY_RANK[a] - PRIORITY_RANK[b],
       renderCell: (params) => (
-        <CustomChip
-          label={params.value}
-          size='small'
-          color={
-            params.value === 'critical'
-              ? 'error'
-              : params.value === 'high'
-                ? 'warning'
-                : params.value === 'medium'
-                  ? 'info'
-                  : 'default'
-          }
-          variant='outlined'
-        />
+        <StatusBadge {...PRIORITY_META[params.row.priority]} plain />
       ),
     },
     {
@@ -161,7 +180,7 @@ export const ProjectsPage = () => {
       headerName: 'Owner',
       width: 180,
       renderCell: (params) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <UserAvatar name={params.value} size='small' />
           {params.value}
         </Box>
@@ -169,8 +188,30 @@ export const ProjectsPage = () => {
     },
     {
       field: 'dueDate',
-      headerName: 'Due Date',
-      width: 120,
+      headerName: 'Due',
+      width: 150,
+      renderCell: (params) => {
+        const done =
+          params.row.status === 'completed' || params.row.status === 'cancelled'
+        const late = !done && daysFromToday(params.row.dueDate) < 0
+        return (
+          <Box sx={{ lineHeight: 1.35 }}>
+            <Box>{formatDate(params.row.dueDate)}</Box>
+            {/* 終わった案件に「3 か月前」と出しても遅延に見えるだけなので出さない */}
+            {!done && (
+              <Box
+                sx={{
+                  fontSize: 12,
+                  color: late ? 'error.textContrast' : 'text.secondary',
+                }}>
+                {late
+                  ? `Overdue · ${formatRelativeDay(params.row.dueDate)}`
+                  : formatRelativeDay(params.row.dueDate)}
+              </Box>
+            )}
+          </Box>
+        )
+      },
     },
     {
       field: 'progress',
@@ -182,11 +223,19 @@ export const ProjectsPage = () => {
           <LinearProgress
             variant='determinate'
             value={params.value}
+            aria-label={`${params.row.name} progress`}
             sx={{ flex: 1, height: 6, borderRadius: 3 }}
           />
-          <span style={{ fontSize: '0.86rem', minWidth: 32 }}>
+          <Box
+            component='span'
+            sx={{
+              fontSize: 13,
+              minWidth: 36,
+              textAlign: 'right',
+              fontVariantNumeric: 'tabular-nums',
+            }}>
             {params.value}%
-          </span>
+          </Box>
         </Box>
       ),
     },
@@ -226,18 +275,28 @@ export const ProjectsPage = () => {
     <Box sx={{ p: 3 }}>
       <PageHeader
         title='Projects'
-        subtitle='Manage and track all your projects.'>
-        <Button variant='default' onClick={() => navigate('/projects/new')}>
-          <AddIcon sx={{ fontSize: 18, mr: 0.5 }} aria-hidden='true' /> New
-          Project
-        </Button>
-      </PageHeader>
+        subtitle={`${projectList.length} projects · ${behindCount} behind schedule`}
+        actions={
+          <Button variant='default' onClick={() => navigate('/projects/new')}>
+            <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+            New project
+          </Button>
+        }
+      />
 
-      <Box sx={{ display: 'flex', gap: 1, mb: 2.5, flexWrap: 'wrap' }}>
+      <Box
+        role='group'
+        aria-label='Filter by status'
+        sx={{ display: 'flex', gap: 2, mb: 4, flexWrap: 'wrap' }}>
         {filterOptions.map((opt) => (
           <CustomChip
             key={opt.value}
-            label={opt.label}
+            label={`${opt.label} ${
+              opt.value === 'all'
+                ? projectList.length
+                : projectList.filter((p) => p.status === opt.value).length
+            }`}
+            aria-pressed={filter === opt.value}
             onClick={() => setFilter(opt.value)}
             variant={filter === opt.value ? 'filled' : 'outlined'}
             color={filter === opt.value ? 'primary' : 'default'}
@@ -250,6 +309,7 @@ export const ProjectsPage = () => {
       </Box>
 
       <ResourceTable
+        searchPlaceholder='Search…'
         columns={columns}
         rows={filteredProjects}
         showQuickFilter

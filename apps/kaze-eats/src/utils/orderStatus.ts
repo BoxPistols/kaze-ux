@@ -1,0 +1,91 @@
+import type { Order } from '~/data/orders'
+
+export type OrderStatus = 'preparing' | 'on-the-way' | 'delivered' | 'cancelled'
+
+export type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+
+export interface StatusMeta {
+  label: string
+  tone: Tone
+}
+
+/**
+ * 状態の表示名と色調。画面ごとに書かず、ここだけを見る。
+ * 配達済みは「終わったこと」なので目立たせない（neutral）。
+ * 色を使うのは、いま動いている注文と、うまくいかなかった注文だけ
+ */
+export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
+  preparing: { label: 'Preparing', tone: 'warning' },
+  'on-the-way': { label: 'On the way', tone: 'info' },
+  delivered: { label: 'Delivered', tone: 'neutral' },
+  cancelled: { label: 'Cancelled', tone: 'error' },
+}
+
+/** 注文から到着までのうち、調理に充てる割合。これを過ぎたら配達中とみなす */
+export const PREPARING_SHARE = 0.45
+
+/**
+ * 注文の現在の状態を時刻から決める。
+ *
+ * 状態をデータに固定で持つと、開いた時刻に関係なく「配達中」のまま
+ * 止まった注文になる。注文時刻と到着予定から求めれば、時間が経つと
+ * 調理中 → 配達中 → 配達済みへ自然に進む
+ */
+export const getOrderStatus = (order: Order, now: Date): OrderStatus => {
+  if (order.cancelled) return 'cancelled'
+  const placed = new Date(order.placedAt).getTime()
+  const eta = new Date(order.estimatedDelivery).getTime()
+  const current = now.getTime()
+  if (current >= eta) return 'delivered'
+  const span = eta - placed
+  if (span <= 0) return 'delivered'
+  return (current - placed) / span >= PREPARING_SHARE
+    ? 'on-the-way'
+    : 'preparing'
+}
+
+export const isActiveStatus = (status: OrderStatus) =>
+  status === 'preparing' || status === 'on-the-way'
+
+/** 到着までの残り分。端数は切り上げる（「あと 0 分」と出さない） */
+export const minutesUntil = (iso: string, now: Date) =>
+  Math.max(1, Math.ceil((new Date(iso).getTime() - now.getTime()) / 60_000))
+
+export interface TrackingStep {
+  id: 'placed' | 'preparing' | 'on-the-way' | 'delivered'
+  label: string
+  state: 'done' | 'current' | 'upcoming'
+}
+
+const STEP_ORDER: TrackingStep['id'][] = [
+  'placed',
+  'preparing',
+  'on-the-way',
+  'delivered',
+]
+
+const STEP_LABELS: Record<TrackingStep['id'], string> = {
+  placed: 'Order placed',
+  preparing: 'Preparing your order',
+  'on-the-way': 'On the way',
+  delivered: 'Delivered',
+}
+
+/**
+ * 追跡画面に出す工程。
+ * 配達済みは全工程が済み。キャンセルは工程を出さないので空を返す
+ */
+export const getTrackingSteps = (status: OrderStatus): TrackingStep[] => {
+  if (status === 'cancelled') return []
+  const currentIndex = STEP_ORDER.indexOf(status)
+  return STEP_ORDER.map((id, index) => ({
+    id,
+    label: STEP_LABELS[id],
+    state:
+      status === 'delivered' || index < currentIndex
+        ? 'done'
+        : index === currentIndex
+          ? 'current'
+          : 'upcoming',
+  }))
+}

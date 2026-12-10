@@ -1,313 +1,283 @@
-import EditIcon from '@mui/icons-material/Edit'
-import LocalShippingIcon from '@mui/icons-material/LocalShipping'
-import NotificationsIcon from '@mui/icons-material/Notifications'
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
-import StarIcon from '@mui/icons-material/Star'
-import { Box, Divider, Grid, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { UserAvatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/Button'
-import { SaveButton } from '@/components/ui/button/saveButton'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { CustomChip } from '@/components/ui/chip'
-import { IconButton } from '@/components/ui/icon-button'
 import { toast } from '@/components/ui/toast'
 
-import { KE_GREEN, KE_GREEN_DARK } from '~/theme/colors'
+import { Section } from '~/components/Section'
+import { account, paymentMethods, savedAddresses } from '~/data/account'
 
-const orderStats = [
-  {
-    label: 'Total Orders',
-    value: '47',
-    icon: <ReceiptLongIcon aria-hidden='true' />,
-    color: 'primary.textContrast',
-  },
-  {
-    label: 'Deliveries',
-    value: '42',
-    icon: <LocalShippingIcon aria-hidden='true' />,
-    color: 'success.textContrast',
-  },
-  {
-    label: 'Avg Rating',
-    value: '4.8',
-    icon: <StarIcon aria-hidden='true' />,
-    color: 'warning.textContrast',
-  },
+const NOTIFICATION_OPTIONS = [
+  { value: 'all', label: 'Order updates and offers' },
+  { value: 'orders', label: 'Order updates only' },
+  { value: 'none', label: 'Off' },
 ]
 
-const notificationOptions = [
-  { value: 'all', label: 'All notifications' },
-  { value: 'important', label: 'Important only' },
-  { value: 'none', label: 'None' },
-]
-
-const languageOptions = [
-  { value: 'ja', label: '日本語' },
+const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
+  { value: 'ja', label: '日本語' },
 ]
+
+type Details = Pick<typeof account, 'name' | 'email' | 'phone'>
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const validate = (details: Details) => ({
+  name: details.name.trim() ? '' : 'Enter your name',
+  email: EMAIL_PATTERN.test(details.email.trim())
+    ? ''
+    : 'Enter a valid email address',
+})
+
+/** 一覧の 1 行。左に内容、右に補足（既定の印など） */
+const ListRow = ({
+  title,
+  detail,
+  note,
+  trailing,
+}: {
+  title: string
+  detail: string
+  note?: string
+  trailing?: string
+}) => (
+  <Box
+    component='li'
+    sx={{ display: 'flex', alignItems: 'flex-start', gap: 3, py: 3 }}>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{title}</Typography>
+      <Typography variant='body2' color='text.secondary'>
+        {detail}
+      </Typography>
+      {note && (
+        <Typography variant='body2' color='text.secondary'>
+          {note}
+        </Typography>
+      )}
+    </Box>
+    {trailing && (
+      <Typography variant='body2' color='text.secondary' sx={{ flexShrink: 0 }}>
+        {trailing}
+      </Typography>
+    )}
+  </Box>
+)
+
+const LIST_SX = {
+  listStyle: 'none',
+  p: 0,
+  m: 0,
+  '& > li:first-of-type': { pt: 0 },
+  '& > li:last-of-type': { pb: 0 },
+  '& > li + li': { borderTop: '1px solid', borderColor: 'divider' },
+} as const
 
 export const ProfilePage = () => {
-  const [name, setName] = useState('Taro Yamada')
-  const [email, setEmail] = useState('taro@example.com')
-  const [phone, setPhone] = useState('090-1234-5678')
-  const [address, setAddress] = useState('Shibuya, Tokyo 150-0001')
-  const [notifications, setNotifications] = useState('all')
-  const [language, setLanguage] = useState('ja')
+  const [saved, setSaved] = useState<Details>({
+    name: account.name,
+    email: account.email,
+    phone: account.phone,
+  })
+  const [draft, setDraft] = useState<Details>(saved)
   const [isEditing, setIsEditing] = useState(false)
+  const [showErrors, setShowErrors] = useState(false)
+  const [notifications, setNotifications] = useState('all')
+  const [language, setLanguage] = useState('en')
+
+  const errors = validate(draft)
+
+  const startEditing = () => {
+    setDraft(saved)
+    setShowErrors(false)
+    setIsEditing(true)
+  }
 
   const handleSave = () => {
+    if (errors.name || errors.email) {
+      setShowErrors(true)
+      return
+    }
+    setSaved({
+      name: draft.name.trim(),
+      email: draft.email.trim(),
+      phone: draft.phone.trim(),
+    })
     setIsEditing(false)
-    toast.success('Profile updated successfully')
+    toast.success('Details updated')
   }
 
   return (
-    <Box sx={{ maxWidth: 960, mx: 'auto', px: 3, pt: 3, pb: 6 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography
-          variant='h4'
-          component='h1'
-          sx={{ fontWeight: 700, mb: 0.5, letterSpacing: '-0.02em' }}>
-          Profile
-        </Typography>
-        <Typography variant='body1' color='text.secondary'>
-          Manage your account settings and preferences.
-        </Typography>
+    <Box
+      sx={{
+        maxWidth: 720,
+        mx: 'auto',
+        px: { xs: 4, md: 6 },
+        pt: { xs: 4, md: 6 },
+        pb: 10,
+      }}>
+      <Typography
+        component='h1'
+        sx={{
+          fontSize: { xs: 26, md: 32 },
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+          mb: 5,
+        }}>
+        Account
+      </Typography>
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 4, mb: 6 }}>
+        <UserAvatar name={saved.name} size='large' />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 18, fontWeight: 700 }}>
+            {saved.name}
+          </Typography>
+          <Typography variant='body2' color='text.secondary' noWrap>
+            {saved.email} · Member since {account.memberSince}
+          </Typography>
+        </Box>
       </Box>
 
-      {/* Profile Card + Stats */}
-      <Card sx={{ mb: 3, overflow: 'hidden' }}>
-        <Box
-          sx={{
-            height: 100,
-            background: `linear-gradient(135deg, ${KE_GREEN} 0%, ${KE_GREEN_DARK} 100%)`,
-          }}
-        />
-        <CardContent>
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: { xs: 'column', sm: 'row' },
-              alignItems: { xs: 'center', sm: 'flex-end' },
-              gap: 2,
-              mt: -5,
-            }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <Section
+          title='Personal details'
+          action={
+            !isEditing && (
+              <Button variant='outline' size='sm' onClick={startEditing}>
+                Edit
+              </Button>
+            )
+          }>
+          {isEditing ? (
             <Box
-              sx={{
-                border: '4px solid',
-                borderColor: 'background.paper',
-                borderRadius: '50%',
-              }}>
-              <UserAvatar name={name} size='large' color='primary' />
-            </Box>
-            <Box
-              sx={{
-                flex: 1,
-                textAlign: { xs: 'center', sm: 'left' },
-                pb: 0.5,
-              }}>
-              <Typography variant='h6' sx={{ fontWeight: 700 }}>
-                {name}
-              </Typography>
-              <Typography variant='body2' color='text.secondary'>
-                {email}
-              </Typography>
-            </Box>
-            <Box sx={{ pb: 0.5 }}>
-              <CustomChip label='Premium Member' color='success' size='small' />
-            </Box>
-          </Box>
-
-          <Divider sx={{ my: 2 }} />
-
-          {/* Order Stats */}
-          <Grid container spacing={2}>
-            {orderStats.map((stat) => (
-              <Grid key={stat.label} size={{ xs: 4 }}>
-                <Box
-                  sx={{
-                    textAlign: 'center',
-                    py: 1.5,
-                  }}>
-                  <Box sx={{ color: stat.color, mb: 0.5 }}>{stat.icon}</Box>
-                  <Typography variant='h5' sx={{ fontWeight: 700 }}>
-                    {stat.value}
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    color='text.secondary'
-                    sx={{ fontWeight: 400 }}>
-                    {stat.label}
-                  </Typography>
-                </Box>
-              </Grid>
-            ))}
-          </Grid>
-        </CardContent>
-      </Card>
-
-      <Grid container spacing={3}>
-        {/* Personal Information */}
-        <Grid size={{ xs: 12, md: 7 }}>
-          <Card>
-            <CardHeader>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}>
-                <CardTitle>Personal Information</CardTitle>
-                {!isEditing && (
-                  <IconButton
-                    onClick={() => setIsEditing(true)}
-                    tooltip='Edit profile'
-                    aria-label='Edit profile'
-                    size='small'>
-                    <EditIcon />
-                  </IconButton>
-                )}
-              </Box>
-            </CardHeader>
-            <CardContent>
-              <Grid container spacing={2}>
-                <Grid size={12}>
-                  <CustomTextField
-                    label='Full Name'
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    fullWidth
-                    disabled={!isEditing}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CustomTextField
-                    label='Email'
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    fullWidth
-                    type='email'
-                    disabled={!isEditing}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CustomTextField
-                    label='Phone'
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    fullWidth
-                    disabled={!isEditing}
-                  />
-                </Grid>
-                <Grid size={12}>
-                  <CustomTextField
-                    label='Default Address'
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    fullWidth
-                    disabled={!isEditing}
-                  />
-                </Grid>
-                {isEditing && (
-                  <Grid size={12}>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 1,
-                      }}>
-                      <Button
-                        variant='outline'
-                        onClick={() => setIsEditing(false)}>
-                        Cancel
-                      </Button>
-                      <SaveButton onClick={handleSave} label='Save Changes' />
-                    </Box>
-                  </Grid>
-                )}
-              </Grid>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Preferences */}
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Card sx={{ mb: 3 }}>
-            <CardHeader>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <NotificationsIcon
-                  sx={{ fontSize: 20, color: 'primary.textContrast' }}
-                  aria-hidden='true'
-                />
-                <CardTitle>Preferences</CardTitle>
-              </Box>
-            </CardHeader>
-            <CardContent>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <CustomSelect
-                  label='Notifications'
-                  value={notifications}
-                  onChange={(e) => setNotifications(e.target.value as string)}
-                  options={notificationOptions}
-                  fullWidth
-                />
-                <CustomSelect
-                  label='Language'
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as string)}
-                  options={languageOptions}
-                  fullWidth
-                />
-              </Box>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Account</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant='body2' color='text.secondary'>
-                    Member since
-                  </Typography>
-                  <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                    March 2025
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant='body2' color='text.secondary'>
-                    Account type
-                  </Typography>
-                  <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                    Premium
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <Typography variant='body2' color='text.secondary'>
-                    Payment method
-                  </Typography>
-                  <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                    Visa •••• 4242
-                  </Typography>
-                </Box>
-                <Divider sx={{ my: 1 }} />
+              component='form'
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleSave()
+              }}
+              sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <CustomTextField
+                label='Full name'
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                error={showErrors && Boolean(errors.name)}
+                helperText={showErrors ? errors.name : undefined}
+                autoComplete='name'
+                required
+                fullWidth
+              />
+              <CustomTextField
+                label='Email'
+                type='email'
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                error={showErrors && Boolean(errors.email)}
+                helperText={showErrors ? errors.email : undefined}
+                autoComplete='email'
+                required
+                fullWidth
+              />
+              <CustomTextField
+                label='Phone'
+                type='tel'
+                value={draft.phone}
+                onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+                autoComplete='tel'
+                fullWidth
+              />
+              <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
                 <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => toast.info('Logging out...')}>
-                  Log Out
+                  type='button'
+                  variant='ghost'
+                  onClick={() => setIsEditing(false)}>
+                  Cancel
                 </Button>
+                <Button type='submit'>Save changes</Button>
               </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+            </Box>
+          ) : (
+            <Box
+              component='dl'
+              sx={{
+                m: 0,
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '160px 1fr' },
+                rowGap: { xs: 0, sm: 2 },
+                '& dt': { color: 'text.secondary', fontSize: 14 },
+                '& dd': { m: 0, mb: { xs: 2, sm: 0 }, fontSize: 14 },
+              }}>
+              <dt>Full name</dt>
+              <dd>{saved.name}</dd>
+              <dt>Email</dt>
+              <dd>{saved.email}</dd>
+              <dt>Phone</dt>
+              <dd>{saved.phone || 'Not set'}</dd>
+            </Box>
+          )}
+        </Section>
+
+        <Section title='Saved addresses'>
+          <Box component='ul' sx={LIST_SX}>
+            {savedAddresses.map((address, index) => (
+              <ListRow
+                key={address.id}
+                title={address.label}
+                detail={address.line}
+                note={address.note}
+                trailing={index === 0 ? 'Default' : undefined}
+              />
+            ))}
+          </Box>
+        </Section>
+
+        <Section title='Payment methods'>
+          <Box component='ul' sx={LIST_SX}>
+            {paymentMethods.map((method, index) => (
+              <ListRow
+                key={method.id}
+                title={method.label}
+                detail={method.detail}
+                trailing={index === 0 ? 'Default' : undefined}
+              />
+            ))}
+          </Box>
+        </Section>
+
+        <Section title='Preferences'>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <CustomSelect
+              clearable={false}
+              label='Notifications'
+              value={notifications}
+              onChange={(e) => setNotifications(e.target.value as string)}
+              options={NOTIFICATION_OPTIONS}
+              fullWidth
+            />
+            <CustomSelect
+              clearable={false}
+              label='Language'
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as string)}
+              options={LANGUAGE_OPTIONS}
+              fullWidth
+            />
+          </Box>
+        </Section>
+
+        <Box>
+          <Button
+            variant='outline'
+            onClick={() =>
+              toast.info('Signing out is not available in this demo')
+            }>
+            Log out
+          </Button>
+        </Box>
+      </Box>
     </Box>
   )
 }

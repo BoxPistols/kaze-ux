@@ -37,32 +37,28 @@ export const WelcomeOverlay = () => {
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 1,
-          px: 3,
-          py: 1.5,
+          gap: 2,
+          px: 5,
+          py: 3,
+          mx: 3,
           borderRadius: 3,
-          backdropFilter: 'blur(12px)',
-          bgcolor: 'rgba(15, 23, 42, 0.6)',
-          border: '1px solid rgba(255,255,255,0.1)',
+          bgcolor: 'background.paper',
+          border: 1,
+          borderColor: 'divider',
           boxShadow: (theme) => theme.shadows[elevation.overlay],
           animation: `fadeIn ${kazeDuration.scene}ms ${kazeEasing.enter}`,
           '@keyframes fadeIn': {
             from: { opacity: 0, transform: 'translateY(8px)' },
             to: { opacity: 1, transform: 'translateY(0)' },
           },
+          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         }}>
         <PlayArrowIcon
-          sx={{ color: '#22C55E', fontSize: 22 }}
+          sx={{ color: 'text.secondary', fontSize: 22 }}
           aria-hidden='true'
         />
-        <Typography
-          sx={{
-            color: '#fff',
-            fontSize: '14px',
-            fontWeight: 700,
-            letterSpacing: '0.01em',
-          }}>
-          再生ボタンを押すとシミュレーション開始
+        <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+          下の再生ボタンで配送を開始します
         </Typography>
       </Box>
     </Box>

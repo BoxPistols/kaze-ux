@@ -1,307 +1,204 @@
-import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
-import { Box, Grid, Typography } from '@mui/material'
-import { alpha } from '@mui/material/styles'
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Box, Typography } from '@mui/material'
+import { Link, useNavigate } from 'react-router-dom'
 
-import { Card, CardContent } from '@/components/ui/Card'
-import { CustomChip } from '@/components/ui/chip'
-import { ActionMenu } from '@/components/ui/menu'
-import { ResourceTable } from '@/components/ui/table'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/feedback'
 import { toast } from '@/components/ui/toast'
 
-import type { GridColDef, GridRowParams } from '@mui/x-data-grid'
-import type { Order, OrderStatus } from '~/data/orders'
+import { ActiveOrderCard } from '~/components/ActiveOrderCard'
+import { TEXT_LINK_SX } from '~/components/Section'
+import { StatusBadge } from '~/components/StatusBadge'
+import { useCartStore } from '~/data/cart'
+import { formatOrderNumber, useOrders, type Order } from '~/data/orders'
+import { restaurants } from '~/data/restaurants'
+import { formatOrderDateTime, formatPrice, pluralize } from '~/utils/format'
+import {
+  ORDER_STATUS_META,
+  getOrderStatus,
+  isActiveStatus,
+  type OrderStatus,
+} from '~/utils/orderStatus'
+import { buildReorder } from '~/utils/reorder'
+import { useNow } from '~/utils/useNow'
 
-import { orders } from '~/data/orders'
-import { KE_GREEN_LIGHT } from '~/theme/colors'
-import { formatPrice } from '~/utils/format'
+const itemCount = (order: Order) =>
+  order.items.reduce((sum, item) => sum + item.quantity, 0)
 
-const statusMap: Record<OrderStatus, StatusType> = {
-  preparing: 'pending',
-  'on-the-way': 'active',
-  delivered: 'approved',
-  cancelled: 'rejected',
-}
-
-const statusFilters: { value: OrderStatus | 'all'; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'preparing', label: 'Preparing' },
-  { value: 'on-the-way', label: 'On the Way' },
-  { value: 'delivered', label: 'Delivered' },
-  { value: 'cancelled', label: 'Cancelled' },
-]
+const PastOrderRow = ({
+  order,
+  status,
+  now,
+  onReorder,
+}: {
+  order: Order
+  status: OrderStatus
+  now: Date
+  onReorder: (order: Order) => void
+}) => (
+  <Box
+    component='li'
+    sx={{
+      display: 'flex',
+      flexDirection: { xs: 'column', sm: 'row' },
+      alignItems: { sm: 'center' },
+      gap: { xs: 3, sm: 4 },
+      py: 4,
+    }}>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 2,
+          rowGap: 1,
+        }}>
+        <Typography component='h3' sx={{ fontSize: 16, fontWeight: 700 }}>
+          {order.restaurantName}
+        </Typography>
+        {status === 'cancelled' && (
+          <StatusBadge {...ORDER_STATUS_META[status]} />
+        )}
+      </Box>
+      <Typography variant='body2' color='text.secondary'>
+        {formatOrderDateTime(new Date(order.placedAt), now)} ·{' '}
+        {pluralize(itemCount(order), 'item')} · {formatPrice(order.total)}
+      </Typography>
+      <Typography
+        variant='body2'
+        color='text.secondary'
+        sx={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: { sm: 'nowrap' },
+        }}>
+        {order.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
+      </Typography>
+    </Box>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      <Box
+        component={Link}
+        to={`/orders/${order.id}`}
+        aria-label={`View receipt for order ${formatOrderNumber(order.id)} from ${order.restaurantName}`}
+        sx={TEXT_LINK_SX}>
+        View receipt
+      </Box>
+      <Button
+        variant='outline'
+        size='sm'
+        onClick={() => onReorder(order)}
+        aria-label={`Reorder from ${order.restaurantName}`}>
+        Reorder
+      </Button>
+    </Box>
+  </Box>
+)
 
 export const OrderHistoryPage = () => {
   const navigate = useNavigate()
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all')
+  const now = useNow()
+  const orders = useOrders()
+  const setCartItems = useCartStore((s) => s.setItems)
 
-  const filteredOrders = useMemo(
-    () =>
-      statusFilter === 'all'
-        ? orders
-        : orders.filter((o) => o.status === statusFilter),
-    [statusFilter]
-  )
+  const withStatus = orders.map((order) => ({
+    order,
+    status: getOrderStatus(order, now),
+  }))
+  const active = withStatus.filter(({ status }) => isActiveStatus(status))
+  const past = withStatus.filter(({ status }) => !isActiveStatus(status))
 
-  const totalSpent = useMemo(
-    () =>
-      orders
-        .filter((o) => o.status === 'delivered')
-        .reduce((sum, o) => sum + o.total + o.deliveryFee, 0),
-    []
-  )
-
-  const activeOrders = orders.filter(
-    (o) => o.status === 'preparing' || o.status === 'on-the-way'
-  ).length
-
-  const columns: GridColDef<Order>[] = [
-    {
-      field: 'id',
-      headerName: 'Order #',
-      width: 100,
-      renderCell: (params) => (
-        <Typography variant='body2' sx={{ fontWeight: 700 }}>
-          {params.value.toUpperCase()}
-        </Typography>
-      ),
-    },
-    {
-      field: 'restaurantName',
-      headerName: 'Restaurant',
-      flex: 1,
-      minWidth: 150,
-    },
-    {
-      field: 'items',
-      headerName: 'Items',
-      flex: 1,
-      minWidth: 200,
-      renderCell: (params) => (
-        <Typography
-          variant='body2'
-          color='text.secondary'
-          sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {params.value
-            .map((i: Order['items'][0]) => `${i.quantity}x ${i.name}`)
-            .join(', ')}
-        </Typography>
-      ),
-    },
-    {
-      field: 'total',
-      headerName: 'Total',
-      width: 120,
-      renderCell: (params) => (
-        <Typography variant='body2' sx={{ fontWeight: 700 }}>
-          {formatPrice(params.value + params.row.deliveryFee)}
-        </Typography>
-      ),
-    },
-    {
-      field: 'status',
-      headerName: 'Status',
-      width: 130,
-      renderCell: (params) => (
-        <StatusTag
-          text={params.value}
-          status={statusMap[params.value as OrderStatus]}
-        />
-      ),
-    },
-    {
-      field: 'orderDate',
-      headerName: 'Date',
-      width: 160,
-      renderCell: (params) =>
-        new Date(params.value).toLocaleString('ja-JP', {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-    },
-    {
-      field: 'actions',
-      headerName: '',
-      width: 60,
-      sortable: false,
-      filterable: false,
-      renderCell: (params) => (
-        <ActionMenu
-          items={[
-            {
-              id: 'track',
-              label: 'Track Order',
-              onClick: () => navigate(`/orders/${params.row.id}`),
-            },
-            {
-              id: 'reorder',
-              label: 'Reorder',
-              onClick: () =>
-                toast.info(`Reordering from ${params.row.restaurantName}...`),
-            },
-            {
-              id: 'help',
-              label: 'Get Help',
-              onClick: () => toast.info('Opening help...'),
-            },
-          ]}
-          size='small'
-        />
-      ),
-    },
-  ]
+  const handleReorder = (order: Order) => {
+    const reorder = buildReorder(order, restaurants)
+    if (!reorder || reorder.items.length === 0) {
+      toast.error('These items are no longer available')
+      return
+    }
+    setCartItems(reorder.items, reorder.restaurant)
+    if (reorder.missing.length > 0) {
+      toast.warning(`No longer available: ${reorder.missing.join(', ')}`)
+    }
+    navigate('/cart')
+  }
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, pt: 3, pb: 6 }}>
-      <Box sx={{ mb: 4 }}>
-        <Typography
-          variant='h4'
-          component='h1'
-          sx={{
-            fontWeight: 700,
-            mb: 0.5,
-            letterSpacing: '-0.02em',
-          }}>
-          Order History
-        </Typography>
-        <Typography variant='body1' color='text.secondary'>
-          View your past and current orders.
-        </Typography>
-      </Box>
+    <Box
+      sx={{
+        maxWidth: 880,
+        mx: 'auto',
+        px: { xs: 4, md: 6 },
+        pt: { xs: 4, md: 6 },
+        pb: 10,
+      }}>
+      <Typography
+        component='h1'
+        sx={{
+          fontSize: { xs: 26, md: 32 },
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+          mb: 6,
+        }}>
+        Orders
+      </Typography>
 
-      {/* Summary Stats */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent className='flex items-center gap-4 py-4 px-6'>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: KE_GREEN_LIGHT,
-                  color: 'primary.textContrast',
-                  flexShrink: 0,
-                }}>
-                <ReceiptLongIcon fontSize='small' aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography
-                  variant='h5'
-                  sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                  {orders.length}
-                </Typography>
-                <Typography variant='caption' color='text.secondary'>
-                  Total Orders
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent className='flex items-center gap-4 py-4 px-6'>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: (theme) => alpha(theme.palette.success.main, 0.08),
-                  color: 'success.textContrast',
-                  flexShrink: 0,
-                }}>
-                <Typography
-                  sx={{ fontWeight: 700, fontSize: '1.1rem' }}
-                  aria-hidden='true'>
-                  ¥
-                </Typography>
-              </Box>
-              <Box>
-                <Typography
-                  variant='h5'
-                  sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                  {formatPrice(totalSpent)}
-                </Typography>
-                <Typography variant='caption' color='text.secondary'>
-                  Total Spent
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent className='flex items-center gap-4 py-4 px-6'>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: (theme) => alpha(theme.palette.warning.main, 0.08),
-                  color: 'warning.textContrast',
-                  flexShrink: 0,
-                }}>
-                <LocalShippingIcon fontSize='small' aria-hidden='true' />
-              </Box>
-              <Box>
-                <Typography
-                  variant='h5'
-                  sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                  {activeOrders}
-                </Typography>
-                <Typography variant='caption' color='text.secondary'>
-                  Active Orders
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      {orders.length === 0 && (
+        <EmptyState
+          icon={<ReceiptLongIcon />}
+          title='No orders yet'
+          description='When you place an order, it will show up here.'
+          action={
+            <Button onClick={() => navigate('/')}>Browse restaurants</Button>
+          }
+        />
+      )}
 
-      {/* Status Filter */}
-      <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-        {statusFilters.map((filter) => (
-          <CustomChip
-            key={filter.value}
-            label={filter.label}
-            onClick={() => setStatusFilter(filter.value)}
-            variant={statusFilter === filter.value ? 'filled' : 'outlined'}
-            color={statusFilter === filter.value ? 'success' : 'default'}
+      {active.length > 0 && (
+        <Box component='section' sx={{ mb: 8 }}>
+          <Typography
+            component='h2'
+            sx={{ fontSize: 18, fontWeight: 700, mb: 3 }}>
+            In progress
+          </Typography>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {active.map(({ order, status }) => (
+              <ActiveOrderCard
+                key={order.id}
+                order={order}
+                status={status}
+                now={now}
+              />
+            ))}
+          </Box>
+        </Box>
+      )}
+
+      {past.length > 0 && (
+        <Box component='section'>
+          <Typography
+            component='h2'
+            sx={{ fontSize: 18, fontWeight: 700, mb: 1 }}>
+            Past orders
+          </Typography>
+          <Box
+            component='ul'
             sx={{
-              cursor: 'pointer',
-              fontWeight: statusFilter === filter.value ? 700 : 400,
-            }}
-          />
-        ))}
-      </Box>
-
-      <ResourceTable
-        columns={columns}
-        rows={filteredOrders}
-        showQuickFilter
-        onRowClick={(params: GridRowParams<Order>) =>
-          navigate(`/orders/${params.row.id}`)
-        }
-        pageSizeOptions={[5, 10]}
-        initialPageSize={10}
-        density='standard'
-        autoHeight
-      />
+              listStyle: 'none',
+              p: 0,
+              m: 0,
+              '& > li + li': { borderTop: '1px solid', borderColor: 'divider' },
+            }}>
+            {past.map(({ order, status }) => (
+              <PastOrderRow
+                key={order.id}
+                order={order}
+                status={status}
+                now={now}
+                onReorder={handleReorder}
+              />
+            ))}
+          </Box>
+        </Box>
+      )}
     </Box>
   )
 }

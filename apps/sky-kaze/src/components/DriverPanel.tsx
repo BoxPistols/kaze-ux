@@ -1,193 +1,233 @@
 /**
  * ドライバー監視パネル — 右側フローティング
- * 修正: ETA表示、shared定数使用、全6ドライバー表示
+ *
+ * 一覧は「対応が要る車両 → 動いている車両 → 動かせない車両」の順に並べ、
+ * 行ごとに行き先と到着までの残りを出す
  */
-import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import CloseIcon from '@mui/icons-material/Close'
-import SpeedIcon from '@mui/icons-material/Speed'
-import { Box, Typography, alpha, keyframes, useMediaQuery } from '@mui/material'
+import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useMemo } from 'react'
 
-// インシデント行の赤パルスアニメーション
-const incidentPulse = keyframes`
-  0%, 100% { background-color: transparent; }
-  50% { background-color: rgba(239, 68, 68, 0.08); }
-`
-
-// 進捗バーのシマーアニメーション
-const shimmer = keyframes`
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-`
-
-import { CustomChip } from '@/components/ui/chip'
+import { Button } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/icon-button'
 import { motionOf } from '@/themes/motion'
 
-import {
-  SHIPMENTS,
-  DRIVERS,
-  findHub,
-  STATUS_LABELS,
-  STATUS_COLORS,
-} from '~/data/logistics'
+import { StatusBadge } from './StatusBadge'
+
+import { SHIPMENTS, DRIVERS, findHub } from '~/data/logistics'
 import {
   useSimulation,
-  DRIVER_STATUS_LABEL,
   DRIVER_STATUS_COLOR,
+  INCIDENT_LABELS,
 } from '~/data/simulation'
-import { LOGI_ORANGE } from '~/theme/colors'
+import { formatEta, loadRate, sortForDispatch } from '~/utils/dispatch'
 import { floatingPanelSx, floatingPanelEmphasizedSx } from '~/utils/panelStyles'
-import { readableOnTint } from '~/utils/readableStatusColor'
-
-const formatEta = (seconds: number | null): string => {
-  if (seconds === null) return '--:--'
-  if (seconds <= 0) return '到着'
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${m}:${String(s).padStart(2, '0')}`
-}
+import { DRIVER_STATUS_META } from '~/utils/statusMeta'
 
 /** DRIVERS 配列をIDで引ける Map に変換（O(1)ルックアップ） */
 const DRIVER_MAP = new Map(DRIVERS.map((d) => [d.id, d]))
+const SHIPMENT_MAP = new Map(SHIPMENTS.map((s) => [s.id, s]))
+
+const BUTTON_RESET_SX = {
+  appearance: 'none',
+  font: 'inherit',
+  color: 'inherit',
+  textAlign: 'left',
+  bgcolor: 'transparent',
+  border: 0,
+  width: '100%',
+} as const
+
+/** 詳細パネルの「ラベル: 値」1 行 */
+const DetailRow = ({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
+      gap: 3,
+      py: 1.5,
+    }}>
+    <Typography
+      component='dt'
+      sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0 }}>
+      {label}
+    </Typography>
+    <Typography
+      component='dd'
+      sx={{
+        m: 0,
+        fontSize: 14,
+        textAlign: 'right',
+        fontVariantNumeric: 'tabular-nums',
+      }}>
+      {children}
+    </Typography>
+  </Box>
+)
 
 export const DriverPanel = () => {
   const positions = useSimulation((s) => s.positions)
+  const incidents = useSimulation((s) => s.incidents)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
   const selectDriver = useSimulation((s) => s.selectDriver)
+  const selectIncident = useSimulation((s) => s.selectIncident)
   const isMobile = useMediaQuery('(max-width:768px)')
 
-  /** 配送IDで引ける Map（positions 変更時のみ再構築） */
-  const shipmentMap = useMemo(
-    () => new Map(SHIPMENTS.map((s) => [s.id, s])),
-    []
+  /** 未解決のインシデントを抱えるドライバー */
+  const attentionIds = useMemo(
+    () => new Set(incidents.filter((i) => !i.resolved).map((i) => i.driverId)),
+    [incidents]
+  )
+  const sorted = useMemo(
+    () => sortForDispatch(positions, attentionIds),
+    [positions, attentionIds]
   )
 
   const selected = positions.find((p) => p.driverId === selectedDriverId)
   const driver = selectedDriverId ? DRIVER_MAP.get(selectedDriverId) : undefined
   const shipment = selected?.shipmentId
-    ? (shipmentMap.get(selected.shipmentId) ?? null)
+    ? (SHIPMENT_MAP.get(selected.shipmentId) ?? null)
     : null
 
   if (!selected || !driver) {
-    // モバイル: ドライバー未選択時はパネル非表示
+    // モバイル: 地図を塞がないよう、未選択時は一覧を出さない
+    // （車両はマーカーから選べる）
     if (isMobile) return null
 
-    // 全ドライバーリスト（6名全員）
+    const movingCount = positions.filter((p) => p.status === 'moving').length
+    const incidentCount = attentionIds.size
+
     return (
       <Box
+        component='section'
+        aria-label='ドライバー一覧'
         sx={{
           position: 'absolute',
-          top: 72,
+          top: 12,
           right: 12,
           zIndex: 15,
-          width: 270,
+          width: 300,
+          maxHeight: 'calc(100% - 100px)',
+          display: 'flex',
+          flexDirection: 'column',
           ...floatingPanelSx,
         }}>
         <Box
           sx={{
-            px: 2,
-            py: 1.25,
-            borderBottom: '1px solid',
+            px: 4,
+            py: 3,
+            borderBottom: 1,
             borderColor: 'divider',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'baseline',
             justifyContent: 'space-between',
+            gap: 2,
           }}>
-          <Typography
-            sx={{
-              fontWeight: 700,
-              fontSize: '14px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-            }}>
-            Drivers ({positions.length})
+          <Typography component='h2' sx={{ fontWeight: 700, fontSize: 14 }}>
+            ドライバー {positions.length}名
           </Typography>
           <Typography
             sx={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '13px',
+              fontSize: 13,
               color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
             }}>
-            {positions.filter((p) => p.status === 'moving').length} active
+            走行中 {movingCount}
+            {incidentCount > 0 && `・要対応 ${incidentCount}`}
           </Typography>
         </Box>
-        <Box sx={{ maxHeight: 420, overflow: 'auto' }}>
-          {positions.map((dp) => {
+        <Box
+          component='ul'
+          sx={{ listStyle: 'none', m: 0, p: 0, overflow: 'auto' }}>
+          {sorted.map((dp) => {
             const d = DRIVER_MAP.get(dp.driverId)
-            const color = DRIVER_STATUS_COLOR[dp.status]
+            const s = dp.shipmentId ? SHIPMENT_MAP.get(dp.shipmentId) : null
+            const dest = s ? findHub(s.destinationHub) : null
+            const needsAttention = attentionIds.has(dp.driverId)
+            const eta = dp.status === 'moving' ? formatEta(dp.eta) : null
             return (
               <Box
+                component='li'
                 key={dp.driverId}
-                role='button'
-                tabIndex={0}
-                aria-label={`${d?.name ?? dp.driverId} — ${DRIVER_STATUS_LABEL[dp.status]}`}
-                onClick={() => selectDriver(dp.driverId)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    selectDriver(dp.driverId)
-                  }
-                }}
                 sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  px: 2,
-                  py: 1,
-                  cursor: 'pointer',
-                  '&:hover': { bgcolor: 'action.hover' },
-                  borderBottom: '1px solid',
+                  borderBottom: 1,
                   borderColor: 'divider',
-                  opacity: ['off_duty', 'break'].includes(dp.status) ? 0.55 : 1,
-                  ...(dp.status === 'incident' && {
-                    animation: `${incidentPulse} 1s ease-in-out infinite`,
-                  }),
+                  '&:last-of-type': { borderBottom: 0 },
                 }}>
                 <Box
+                  component='button'
+                  type='button'
+                  aria-label={`${d?.name ?? dp.driverId} — ${DRIVER_STATUS_META[dp.status].label}${needsAttention ? '・インシデント対応待ち' : ''}`}
+                  onClick={() => selectDriver(dp.driverId)}
                   sx={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    bgcolor: color,
-                    flexShrink: 0,
-                    ...(dp.status === 'incident' && {
-                      animation: 'pulse-dot 1.5s infinite',
-                    }),
-                  }}
-                />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '15px', fontWeight: 700 }}>
-                    {d?.name ?? dp.driverId}
-                  </Typography>
-                  <Typography
-                    sx={{ fontSize: '14px', color: 'text.secondary' }}>
-                    {d?.vehicle}
-                  </Typography>
-                </Box>
-                <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                  <CustomChip
-                    label={DRIVER_STATUS_LABEL[dp.status]}
-                    size='small'
-                    sx={{
-                      height: 20,
-                      fontSize: '13px',
-                      fontWeight: 700,
-                      bgcolor: alpha(color, 0.12),
-                      color,
-                    }}
-                  />
-                  {dp.eta !== null && dp.status === 'moving' && (
-                    <Typography
-                      sx={{
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontSize: '14px',
-                        color: 'text.secondary',
-                        mt: 0.25,
-                      }}>
-                      ETA {formatEta(dp.eta)}
+                    ...BUTTON_RESET_SX,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    px: 4,
+                    py: 2.5,
+                    cursor: 'pointer',
+                    transition: motionOf(['background-color'], 'micro'),
+                    '&:hover': { bgcolor: 'action.hover' },
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.main',
+                      outlineOffset: -2,
+                    },
+                  }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 700 }} noWrap>
+                      {d?.name ?? dp.driverId}
                     </Typography>
-                  )}
+                    <Typography
+                      sx={{ fontSize: 13, color: 'text.secondary' }}
+                      noWrap>
+                      {d?.vehicle}
+                      {dest && ` → ${dest.city}`}
+                    </Typography>
+                  </Box>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-end',
+                      gap: 1,
+                      flexShrink: 0,
+                    }}>
+                    <StatusBadge
+                      {...DRIVER_STATUS_META[dp.status]}
+                      // 点は地図のマーカーと同じ色。行と車両を目で対応づける
+                      dotColor={DRIVER_STATUS_COLOR[dp.status]}
+                    />
+                    {needsAttention ? (
+                      <Typography
+                        sx={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: 'error.textContrast',
+                        }}>
+                        対応待ち
+                      </Typography>
+                    ) : (
+                      eta && (
+                        <Typography
+                          sx={{
+                            fontSize: 12,
+                            color: 'text.secondary',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}>
+                          {eta}
+                        </Typography>
+                      )
+                    )}
+                  </Box>
                 </Box>
               </Box>
             )
@@ -200,171 +240,161 @@ export const DriverPanel = () => {
   // 選択中ドライバー詳細
   const originHub = shipment ? findHub(shipment.originHub) : null
   const destHub = shipment ? findHub(shipment.destinationHub) : null
-  const color = DRIVER_STATUS_COLOR[selected.status]
+  const openIncident = incidents.find(
+    (i) => i.driverId === driver.id && !i.resolved
+  )
+  const progress = Math.round(selected.routeProgress * 100)
+  const eta = formatEta(selected.eta)
 
   return (
     <Box
+      component='section'
+      aria-label={`${driver.name} の詳細`}
       sx={{
         position: 'absolute',
         zIndex: 15,
         ...floatingPanelEmphasizedSx,
+        overflowY: 'auto',
         // モバイル: 下からスライドアップ
         ...(isMobile
           ? {
-              bottom: 72,
+              // 狭い幅ではコントロールバーが 2 段になる
+              bottom: 124,
               left: 12,
               right: 12,
               top: 'auto',
               width: 'auto',
-              maxHeight: 360,
-              overflowY: 'auto',
+              maxHeight: '55%',
               animation: 'slideUp 0.25s ease',
               '@keyframes slideUp': {
                 from: { opacity: 0, transform: 'translateY(24px)' },
                 to: { opacity: 1, transform: 'translateY(0)' },
               },
+              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
             }
           : {
-              top: 72,
+              top: 12,
               right: 12,
-              width: 310,
+              width: 320,
+              maxHeight: 'calc(100% - 100px)',
             }),
       }}>
       {/* ヘッダー */}
       <Box
         sx={{
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'space-between',
-          px: 2,
-          py: 1.25,
-          borderBottom: '1px solid',
+          gap: 2,
+          px: 4,
+          py: 3,
+          borderBottom: 1,
           borderColor: 'divider',
         }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box
-            sx={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              bgcolor: color,
-            }}
-          />
-          <Typography sx={{ fontWeight: 700, fontSize: '15px' }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component='h2' sx={{ fontWeight: 700, fontSize: 15 }}>
             {driver.name}
+          </Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            {driver.vehicle}・{driver.licensePlate}
           </Typography>
         </Box>
         <IconButton
           onClick={() => selectDriver(null)}
-          tooltip='閉じる'
+          tooltip='一覧に戻る'
           size='small'>
-          <CloseIcon sx={{ fontSize: 16 }} />
+          <CloseIcon sx={{ fontSize: 18 }} />
         </IconButton>
       </Box>
 
-      <Box sx={{ px: 2, py: 1.5 }}>
-        {/* ステータス + 速度 + ETA */}
-        <Box sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
-          <CustomChip
-            label={DRIVER_STATUS_LABEL[selected.status]}
-            size='small'
-            sx={{
-              height: 22,
-              fontWeight: 700,
-              fontSize: '13px',
-              bgcolor: alpha(color, 0.12),
-              color,
-            }}
-          />
-          {selected.speed > 0 && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <SpeedIcon
-                sx={{ fontSize: 14, color: 'text.secondary' }}
-                aria-hidden='true'
-              />
-              <Typography
-                sx={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '14px',
-                  fontWeight: 700,
-                }}>
-                {Math.round(selected.speed)} km/h
-              </Typography>
-            </Box>
-          )}
-          {selected.eta !== null && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <AccessTimeIcon
-                sx={{ fontSize: 14, color: LOGI_ORANGE }}
-                aria-hidden='true'
-              />
-              <Typography
-                sx={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  color: LOGI_ORANGE,
-                }}>
-                ETA {formatEta(selected.eta)}
-              </Typography>
-            </Box>
-          )}
-        </Box>
-
-        {/* 車両 */}
+      <Box sx={{ px: 4, py: 3 }}>
         <Box
           sx={{
-            p: 1.25,
-            borderRadius: 1.5,
-            bgcolor: 'action.hover',
-            mb: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+            mb: 2,
           }}>
-          <Typography sx={{ fontSize: '14px', color: 'text.secondary' }}>
-            {driver.vehicle} — {driver.licensePlate}
-          </Typography>
-          <Typography
-            sx={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '13px',
-              color: 'text.disabled',
-              mt: 0.25,
-            }}>
-            {selected.position.lat.toFixed(4)},{' '}
-            {selected.position.lng.toFixed(4)}
-          </Typography>
+          <StatusBadge
+            {...DRIVER_STATUS_META[selected.status]}
+            dotColor={DRIVER_STATUS_COLOR[selected.status]}
+          />
+          {eta && selected.status === 'moving' && (
+            <Typography
+              sx={{
+                fontSize: 14,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
+              }}>
+              {eta}
+            </Typography>
+          )}
         </Box>
 
-        {/* 進捗バー */}
-        {selected.status === 'moving' && (
-          <Box sx={{ mb: 1.5 }}>
+        {/* 例外があれば、詳細より先に次の一手を出す */}
+        {openIncident && (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 3,
+              p: 3,
+              mb: 3,
+              borderRadius: 2,
+              bgcolor: 'error.lighter',
+            }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: 'error.textContrast',
+                }}>
+                {INCIDENT_LABELS[openIncident.type]}
+              </Typography>
+              <Typography sx={{ fontSize: 13, color: 'text.primary' }}>
+                {openIncident.title}
+              </Typography>
+            </Box>
+            <Button size='sm' onClick={() => selectIncident(openIncident.id)}>
+              対応する
+            </Button>
+          </Box>
+        )}
+
+        {/* 区間と進捗 */}
+        {shipment && (
+          <Box sx={{ mb: 2 }}>
             <Box
               sx={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                mb: 0.5,
+                alignItems: 'baseline',
+                gap: 2,
+                mb: 1.5,
               }}>
-              <Typography
-                sx={{
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  color: 'text.secondary',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}>
-                Progress
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+                {originHub?.city ?? shipment.originHub} →{' '}
+                {destHub?.city ?? shipment.destinationHub}
               </Typography>
               <Typography
                 sx={{
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '14px',
-                  fontWeight: 700,
+                  fontSize: 13,
+                  color: 'text.secondary',
+                  fontVariantNumeric: 'tabular-nums',
                 }}>
-                {Math.round(selected.routeProgress * 100)}%
+                {progress}%
               </Typography>
             </Box>
             <Box
+              role='progressbar'
+              aria-label='区間の進捗'
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
               sx={{
-                height: 5,
+                height: 6,
                 borderRadius: 3,
                 bgcolor: 'action.hover',
                 overflow: 'hidden',
@@ -372,148 +402,58 @@ export const DriverPanel = () => {
               <Box
                 sx={{
                   height: '100%',
-                  width: `${selected.routeProgress * 100}%`,
+                  width: `${progress}%`,
                   borderRadius: 3,
-                  bgcolor: color,
+                  bgcolor: 'text.secondary',
                   transition: motionOf(['width'], 'scene', 'enter'),
-                  position: 'relative',
-                  overflow: 'hidden',
-                  '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    background:
-                      'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%)',
-                    animation: `${shimmer} 1.5s ease-in-out infinite`,
-                  },
                 }}
               />
             </Box>
           </Box>
         )}
 
-        {/* 配送情報 */}
+        <Box
+          component='dl'
+          sx={{
+            m: 0,
+            '& > div + div': { borderTop: 1, borderColor: 'divider' },
+          }}>
+          <DetailRow label='速度'>{Math.round(selected.speed)} km/h</DetailRow>
+          <DetailRow label='積載'>
+            {driver.currentLoadWeight.toLocaleString()} /{' '}
+            {driver.maxLoadWeight.toLocaleString()} kg（{loadRate(driver)}%）
+          </DetailRow>
+          <DetailRow label='本日の運転'>
+            {driver.totalDrivingHours.toFixed(1)} 時間
+          </DetailRow>
+          <DetailRow label='連絡先'>{driver.phone}</DetailRow>
+        </Box>
+
+        {/* 積荷 */}
         {shipment && (
           <Box
             sx={{
-              p: 1.25,
-              borderRadius: 1.5,
-              border: '1px solid',
+              mt: 3,
+              p: 3,
+              borderRadius: 2,
+              border: 1,
               borderColor: 'divider',
             }}>
+            {/* 荷物の状態は出さない。車両の状態（上のバッジ）と食い違って見える */}
             <Typography
               sx={{
-                fontFamily: "'JetBrains Mono', monospace",
                 fontWeight: 700,
-                fontSize: '14px',
-                color: LOGI_ORANGE,
-                mb: 0.5,
+                fontSize: 13,
+                fontVariantNumeric: 'tabular-nums',
+                mb: 1,
               }}>
               {shipment.trackingNo}
             </Typography>
-            <Typography sx={{ fontSize: '14px', fontWeight: 400 }}>
-              {shipment.contents}
+            <Typography sx={{ fontSize: 14 }}>{shipment.contents}</Typography>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
+              {shipment.weight.toLocaleString()} kg・
+              {shipment.sender.company} → {shipment.receiver.company}
             </Typography>
-            <Typography
-              sx={{ fontSize: '14px', color: 'text.secondary', mt: 0.25 }}>
-              {shipment.weight}kg — {shipment.dimensions}cm
-            </Typography>
-
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                mt: 1,
-              }}>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography
-                  sx={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontWeight: 700,
-                    fontSize: '13px',
-                  }}>
-                  {shipment.originHub}
-                </Typography>
-                <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
-                  {originHub?.city}
-                </Typography>
-              </Box>
-              <Box
-                sx={{
-                  flex: 1,
-                  height: 1,
-                  bgcolor: 'divider',
-                  position: 'relative',
-                }}>
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: `${selected.routeProgress * 100}%`,
-                    transform: 'translate(-50%, -50%)',
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    bgcolor: LOGI_ORANGE,
-                  }}
-                />
-              </Box>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography
-                  sx={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontWeight: 700,
-                    fontSize: '13px',
-                  }}>
-                  {shipment.destinationHub}
-                </Typography>
-                <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
-                  {destHub?.city}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box
-              sx={{
-                mt: 1,
-                pt: 0.75,
-                borderTop: '1px solid',
-                borderColor: 'divider',
-              }}>
-              <Typography
-                sx={{
-                  fontSize: '13px',
-                  color: 'text.secondary',
-                  mb: 0.25,
-                }}>
-                送: {shipment.sender.company}
-              </Typography>
-              <Typography sx={{ fontSize: '13px', color: 'text.secondary' }}>
-                届: {shipment.receiver.company}
-              </Typography>
-            </Box>
-
-            <CustomChip
-              label={STATUS_LABELS[shipment.status]}
-              size='small'
-              sx={{
-                mt: 0.75,
-                height: 20,
-                fontSize: '13px',
-                fontWeight: 700,
-                bgcolor: alpha(STATUS_COLORS[shipment.status], 0.12),
-                // Chip は面に自身の色を 12% 敷く。実際に描かれる面で測る
-                color: (theme) =>
-                  readableOnTint(
-                    STATUS_COLORS[shipment.status],
-                    theme.palette.background.paper
-                  ),
-              }}
-            />
           </Box>
         )}
       </Box>

@@ -3,7 +3,8 @@ import { useState } from 'react'
 
 export interface RestaurantImageProps {
   src: string
-  height: number
+  /** 高さを固定する場合に渡す。比率で決めるなら sx の aspectRatio を使う */
+  height?: number
   /**
    * 画面に入る前から読むか。最初の表示に入る画像だけ true にする。
    * それ以外は遅延させ、スクロールして近づいたときに取得する

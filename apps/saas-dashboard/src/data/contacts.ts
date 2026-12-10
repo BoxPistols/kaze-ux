@@ -1,3 +1,5 @@
+import { shiftDemoDate } from '~/utils/demoClock'
+
 export type ContactStatus = 'active' | 'inactive' | 'lead' | 'prospect'
 
 export type Contact = {
@@ -13,7 +15,8 @@ export type Contact = {
   tags: string[]
 }
 
-export const contacts: Contact[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_CONTACTS: Contact[] = [
   {
     id: 'c1',
     name: 'Taro Sato',
@@ -375,3 +378,8 @@ export const contacts: Contact[] = [
     tags: ['creative', 'media'],
   },
 ]
+
+export const contacts: Contact[] = RAW_CONTACTS.map((c) => ({
+  ...c,
+  lastContact: shiftDemoDate(c.lastContact),
+}))

@@ -22,6 +22,7 @@ import {
   HashRouter,
   Routes,
   Route,
+  Link,
   Navigate,
   useLocation,
   useNavigate,
@@ -32,15 +33,13 @@ import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
 import { CustomToaster } from '@/components/ui/toast'
 
-import { useCartStore } from '~/data/cart'
+import { CartBar } from '~/components/CartBar'
+import { selectItemCount, useCartStore } from '~/data/cart'
 import { HomePage } from '~/pages/HomePage'
-import {
-  KE_GREEN,
-  KE_GREEN_LIGHT,
-  KE_ON_GREEN,
-  keWordmarkColor,
-} from '~/theme/colors'
+import { KE_GREEN, KE_ON_GREEN, keWordmarkColor } from '~/theme/colors'
 import { keDarkTheme, keLightTheme } from '~/theme/keTheme'
+import { BOTTOM_NAV_HEIGHT, HEADER_HEIGHT } from '~/theme/layout'
+import { pluralize } from '~/utils/format'
 
 type ThemeMode = 'light' | 'dark'
 
@@ -98,11 +97,17 @@ const navItems = [
     icon: <ShoppingCartIcon aria-hidden='true' />,
   },
   {
-    label: 'Profile',
+    label: 'Account',
     path: '/profile',
     icon: <PersonIcon aria-hidden='true' />,
   },
 ]
+
+const isNavActive = (path: string, pathname: string) =>
+  path === '/' ? pathname === '/' : pathname.startsWith(path)
+
+const showsCartBar = (pathname: string) =>
+  pathname === '/' || pathname.startsWith('/restaurant/')
 
 const BADGE_SX = {
   '& .MuiBadge-badge': {
@@ -130,13 +135,12 @@ const AppContent = ({
   const location = useLocation()
   const navigate = useNavigate()
   const isDarkMode = mode === 'dark'
-  const cartCount = useCartStore((s) => s.totalItems())
+  const cartCount = useCartStore(selectItemCount)
   const isMobile = useMediaQuery('(max-width:768px)')
 
-  const currentTab = navItems.findIndex((item) => {
-    if (item.path === '/') return location.pathname === '/'
-    return location.pathname.startsWith(item.path)
-  })
+  const currentTab = navItems.findIndex((item) =>
+    isNavActive(item.path, location.pathname)
+  )
 
   return (
     <Box
@@ -149,16 +153,21 @@ const AppContent = ({
       <AppBar
         position='sticky'
         elevation={0}
+        // テーマは AppBar の高さを 44px に固定している。ロゴと操作が収まる高さに
+        // 広げ、下に貼り付く要素（店舗ページのカテゴリ列）と同じ定数を使う
         sx={{
+          height: HEADER_HEIGHT,
           bgcolor: 'background.paper',
           borderBottom: '1px solid',
           borderColor: 'divider',
         }}>
         <Toolbar
           disableGutters
+          // テーマの Toolbar はメディアクエリ付きで minHeight を決めているので、
+          // 同じ形で上書きしないと効かない
           sx={{
-            height: 64,
-            minHeight: 64,
+            height: HEADER_HEIGHT,
+            '@media(min-width:0px)': { minHeight: HEADER_HEIGHT },
           }}>
           <Box
             sx={{
@@ -171,23 +180,14 @@ const AppContent = ({
             }}>
             {/* Logo */}
             <Box
-              component='a'
-              onClick={() => navigate('/')}
-              role='link'
-              tabIndex={0}
-              aria-label='KazeEats Home'
-              onKeyDown={(e: React.KeyboardEvent) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  navigate('/')
-                }
-              }}
+              component={Link}
+              to='/'
+              aria-label='KazeEats home'
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 1.5,
-                flex: 1,
-                cursor: 'pointer',
+                gap: 2,
+                mr: 'auto',
                 textDecoration: 'none',
                 color: 'inherit',
                 outline: 'none',
@@ -203,21 +203,22 @@ const AppContent = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  width: 42,
-                  height: 42,
-                  borderRadius: 2.5,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 2,
                   bgcolor: KE_GREEN,
                   flexShrink: 0,
                 }}>
                 <RestaurantMenuIcon
-                  sx={{ color: KE_ON_GREEN, fontSize: 26 }}
+                  sx={{ color: KE_ON_GREEN, fontSize: 22 }}
                   aria-hidden='true'
                 />
               </Box>
               <Typography
                 sx={{
                   fontWeight: 700,
-                  fontSize: { xs: '1.25rem', md: '1.4rem' },
+                  // 3:1 で足りる「大きい文字」の下限は太字 18.66px。全幅でそれ以上にする
+                  fontSize: '1.4rem',
                   letterSpacing: '-0.03em',
                   color: 'text.primary',
                   lineHeight: 1,
@@ -240,33 +241,75 @@ const AppContent = ({
               <Box
                 component='nav'
                 aria-label='Main navigation'
-                sx={{ display: 'flex', gap: 0.5, mr: 1 }}>
-                {navItems.map((item) => {
-                  const isActive =
-                    item.path === '/'
-                      ? location.pathname === '/'
-                      : location.pathname.startsWith(item.path)
-                  return (
-                    <IconButton
-                      key={item.label}
-                      onClick={() => navigate(item.path)}
-                      tooltip={item.label}
-                      aria-label={item.label}
-                      size='medium'
-                      sx={{
-                        color: isActive
-                          ? 'primary.textContrast'
-                          : 'text.secondary',
-                        bgcolor: isActive ? KE_GREEN_LIGHT : 'transparent',
-                        '&:hover': {
-                          color: 'primary.textContrast',
-                          bgcolor: 'action.hover',
-                        },
-                      }}>
-                      {renderNavIcon(item, cartCount)}
-                    </IconButton>
-                  )
-                })}
+                sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 2 }}>
+                {navItems
+                  .filter((item) => item.path !== '/cart')
+                  .map((item) => {
+                    const isActive = isNavActive(item.path, location.pathname)
+                    return (
+                      <Box
+                        key={item.label}
+                        component={Link}
+                        to={item.path}
+                        aria-current={isActive ? 'page' : undefined}
+                        sx={{
+                          px: 3,
+                          py: 2,
+                          borderRadius: 1,
+                          fontSize: 14,
+                          fontWeight: isActive ? 700 : 400,
+                          color: isActive ? 'text.primary' : 'text.secondary',
+                          textDecoration: 'none',
+                          '&:hover': {
+                            color: 'text.primary',
+                            bgcolor: 'action.hover',
+                          },
+                          '&:focus-visible': {
+                            outline: '2px solid',
+                            outlineColor: 'primary.main',
+                            outlineOffset: 2,
+                          },
+                        }}>
+                        {item.label}
+                      </Box>
+                    )
+                  })}
+                {/* カートは点数が見えるボタンにする。空のときも位置は変えない */}
+                <Box
+                  component={Link}
+                  to='/cart'
+                  aria-label={
+                    cartCount > 0
+                      ? `Cart, ${pluralize(cartCount, 'item')}`
+                      : 'Cart, empty'
+                  }
+                  aria-current={
+                    location.pathname === '/cart' ? 'page' : undefined
+                  }
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    ml: 2,
+                    px: 4,
+                    height: 40,
+                    borderRadius: 999,
+                    fontSize: 14,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    fontVariantNumeric: 'tabular-nums',
+                    bgcolor: cartCount > 0 ? 'primary.main' : 'action.hover',
+                    color:
+                      cartCount > 0 ? 'primary.contrastText' : 'text.primary',
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'text.primary',
+                      outlineOffset: 2,
+                    },
+                  }}>
+                  <ShoppingCartIcon aria-hidden='true' sx={{ fontSize: 20 }} />
+                  {cartCount > 0 ? `Cart · ${cartCount}` : 'Cart'}
+                </Box>
               </Box>
             )}
 
@@ -320,7 +363,7 @@ const AppContent = ({
             bottom: 0,
             left: 0,
             right: 0,
-            height: 64,
+            height: BOTTOM_NAV_HEIGHT,
             borderTop: '1px solid',
             borderColor: 'divider',
             zIndex: 1200,
@@ -344,7 +387,11 @@ const AppContent = ({
         </BottomNavigation>
       )}
 
-      <CustomToaster />
+      {/* 選んでいる最中の画面でだけ出す。カート画面自身や注文の追跡では出さない */}
+      {isMobile && showsCartBar(location.pathname) && <CartBar />}
+
+      {/* 下に出すとモバイルの下部ナビとカートバーに重なるので上に出す */}
+      <CustomToaster position='top-center' />
     </Box>
   )
 }

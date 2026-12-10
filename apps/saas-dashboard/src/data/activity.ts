@@ -1,3 +1,7 @@
+import { invoices } from './invoices'
+
+import { shiftDemoTimeline } from '~/utils/demoClock'
+
 export type ActivityType =
   'project' | 'contact' | 'task' | 'invoice' | 'team' | 'system'
 
@@ -9,7 +13,8 @@ export type Activity = {
   timestamp: string
 }
 
-export const activities: Activity[] = [
+// 日付は 2025-03-24 を現在として書く。表示前に今日基準へずらす
+const RAW_ACTIVITIES: Activity[] = [
   {
     id: 'a1',
     type: 'project',
@@ -151,3 +156,28 @@ export const activities: Activity[] = [
     timestamp: '2025-03-19T09:00:00',
   },
 ]
+
+const INVOICE_NUMBER_PATTERN = /INV-\d{4}-(\d+)/g
+
+/**
+ * 文中の請求番号を、請求一覧に出ている番号へ置き換える。
+ * 一覧側は発行日の年に合わせて番号を振り直すので、履歴だけ元の年のままだと
+ * 同じ請求を番号で探せなくなる
+ */
+const withCurrentInvoiceNumbers = (message: string) =>
+  message.replace(INVOICE_NUMBER_PATTERN, (original, sequence: string) => {
+    const match = invoices.find((i) => i.number.endsWith(`-${sequence}`))
+    return match ? match.number : original
+  })
+
+// 履歴は全件を同じ日数だけずらす（個別にずらすと前後が入れ替わる）。
+// 元データの順に依存しないよう、ずらした後の時刻で新しい順に並べる
+const SHIFTED_TIMESTAMPS = shiftDemoTimeline(
+  RAW_ACTIVITIES.map((a) => a.timestamp)
+)
+
+export const activities: Activity[] = RAW_ACTIVITIES.map((a, index) => ({
+  ...a,
+  message: withCurrentInvoiceNumbers(a.message),
+  timestamp: SHIFTED_TIMESTAMPS[index],
+})).sort((a, b) => b.timestamp.localeCompare(a.timestamp))

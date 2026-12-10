@@ -1,485 +1,481 @@
 import AddIcon from '@mui/icons-material/Add'
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
-import ContactsIcon from '@mui/icons-material/Contacts'
-import FolderIcon from '@mui/icons-material/Folder'
-import TaskAltIcon from '@mui/icons-material/TaskAlt'
-import { Box, Grid, Typography, LinearProgress } from '@mui/material'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
+import WarningAmberIcon from '@mui/icons-material/WarningAmber'
+import { Box, LinearProgress, Skeleton, Typography } from '@mui/material'
 import dayjs from 'dayjs'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
 
 import { UserAvatar } from '@/components/ui/avatar'
-import { MiniCalendar } from '@/components/ui/calendar'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { CustomChip } from '@/components/ui/chip'
-import { Fab } from '@/components/ui/fab'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/feedback'
 import { StatCard } from '@/components/ui/stat-card'
-import { StatusTag } from '@/components/ui/tag'
-import type { StatusType } from '@/components/ui/tag'
 import { PageHeader } from '@/components/ui/text'
-import { motionOf } from '@/themes/motion'
 
+import { Panel } from '~/components/Panel'
+import { SIMPLE_TABLE_SX } from '~/components/simpleTableSx'
+import { StatusBadge } from '~/components/StatusBadge'
+import { PROJECT_HEALTH_META } from '~/components/statusMeta'
 import { activities } from '~/data/activity'
-import { kpiCards } from '~/data/kpi'
+import { invoices } from '~/data/invoices'
 import { projects } from '~/data/projects'
-import { teamMembers } from '~/data/team'
+import { revenueSeries } from '~/data/revenue'
+import { scheduleEvents } from '~/data/schedules'
+import { getAttentionItems } from '~/utils/attention'
+import {
+  formatCurrencyCompact,
+  formatDate,
+  formatRelativeDay,
+  formatRelativeTime,
+} from '~/utils/format'
+import {
+  getOpenTasks,
+  getProjectHealth,
+  isTaskOverdue,
+} from '~/utils/projectHealth'
+import { summarizeReceivables } from '~/utils/receivables'
 
-const kpiIconConfig: Record<
-  string,
-  { icon: React.ReactNode; bgColor: string; color: string }
-> = {
-  projects: {
-    icon: <FolderIcon fontSize='small' aria-hidden='true' />,
-    bgColor: 'rgba(38, 66, 190, 0.08)',
-    color: 'primary.textContrast',
-  },
-  contacts: {
-    icon: <ContactsIcon fontSize='small' aria-hidden='true' />,
-    bgColor: 'rgba(29, 175, 194, 0.08)',
-    color: 'info.textContrast',
-  },
-  revenue: {
-    icon: <AttachMoneyIcon fontSize='small' aria-hidden='true' />,
-    bgColor: 'rgba(70, 171, 74, 0.08)',
-    color: 'success.textContrast',
-  },
-  tasks: {
-    icon: <TaskAltIcon fontSize='small' aria-hidden='true' />,
-    bgColor: 'rgba(235, 129, 23, 0.08)',
-    color: 'warning.textContrast',
-  },
+// チャートは別チャンクにする。KPI と要対応の一覧を先に出し、
+// チャートのコードは届いてから差し込む
+const RevenueChart = lazy(() =>
+  import('~/components/RevenueChart').then((m) => ({ default: m.RevenueChart }))
+)
+
+const CHART_HEIGHT = 280
+const CHART_MONTHS = 6
+const ATTENTION_LIMIT = 6
+const PROJECT_ROWS = 6
+const SCHEDULE_ROWS = 4
+const ACTIVITY_ROWS = 6
+
+const LINK_SX = {
+  color: 'primary.textContrast',
+  fontSize: 13,
+  fontWeight: 700,
+  textDecoration: 'none',
+  '&:hover': { textDecoration: 'underline' },
+} as const
+
+/** 締切のように開始と終了が同じ予定は、時刻を 1 つだけ出す */
+const formatTimeRange = (start: string, end: string) => {
+  const from = dayjs(start).format('HH:mm')
+  const to = dayjs(end).format('HH:mm')
+  return from === to ? from : `${from}–${to}`
 }
 
-const statusMap: Record<string, StatusType> = {
-  active: 'active',
-  draft: 'draft',
-  completed: 'approved',
-  'on-hold': 'pending',
-  cancelled: 'rejected',
-}
-
-const activityTypeColors: Record<string, string> = {
-  project: 'primary',
-  task: 'success',
-  contact: 'info',
-  invoice: 'warning',
-  team: 'secondary',
-  system: 'default',
-}
-
-// ドットは非テキストの UI 部品なので 3:1 が要る。main は面のための色で、
-// 淡い背景に置くと届かない（success #46ab4a は 2.71:1）
-const activityDotColors: Record<string, string> = {
-  project: 'primary.textContrast',
-  task: 'success.textContrast',
-  contact: 'info.textContrast',
-  invoice: 'warning.textContrast',
-  team: 'secondary.textContrast',
-  system: 'text.disabled',
-}
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
 
 export const DashboardPage = () => {
   const navigate = useNavigate()
-  const [calendarDate, setCalendarDate] = useState(dayjs())
-  const recentProjects = projects
-    .filter((p) => p.status === 'active')
-    .slice(0, 5)
-  const recentActivities = activities.slice(0, 8)
-  const onlineTeam = teamMembers.filter((m) => m.status === 'online')
+  const now = dayjs()
+
+  const activeProjects = projects.filter((p) => p.status === 'active')
+  const withHealth = activeProjects.map((project) => ({
+    project,
+    health: getProjectHealth(project, now),
+  }))
+  const troubled = withHealth.filter((p) => p.health !== 'on-track').length
+  // 遅れているものを上に。同じ健全性なら期限が近い順
+  const HEALTH_ORDER = { 'off-track': 0, 'at-risk': 1, 'on-track': 2 }
+  const projectRows = [...withHealth]
+    .sort(
+      (a, b) =>
+        HEALTH_ORDER[a.health ?? 'on-track'] -
+          HEALTH_ORDER[b.health ?? 'on-track'] ||
+        a.project.dueDate.localeCompare(b.project.dueDate)
+    )
+    .slice(0, PROJECT_ROWS)
+
+  const openTasks = getOpenTasks(projects)
+  const overdueTasks = openTasks.filter((t) => isTaskOverdue(t, now)).length
+
+  const receivables = summarizeReceivables(invoices, now)
+  const attention = getAttentionItems(projects, invoices, now)
+  const thisMonth = revenueSeries[revenueSeries.length - 1]
+  const chartPoints = revenueSeries.slice(-CHART_MONTHS)
+
+  const upcoming = scheduleEvents
+    .filter((e) => dayjs(e.end).isAfter(now))
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, SCHEDULE_ROWS)
+
+  const recentActivities = activities.slice(0, ACTIVITY_ROWS)
 
   return (
     <Box sx={{ p: 3 }}>
       <PageHeader
         title='Dashboard'
-        subtitle='Welcome back! Here is an overview of your workspace.'
+        subtitle={`${now.format('dddd, MMMM D')} · ${
+          attention.length > 0
+            ? `${plural(attention.length, 'item')} ${attention.length === 1 ? 'needs' : 'need'} your attention`
+            : 'Nothing needs your attention'
+        }`}
+        actions={
+          <Button onClick={() => navigate('/projects/new')}>
+            <AddIcon sx={{ fontSize: 18, mr: 1 }} aria-hidden='true' />
+            New project
+          </Button>
+        }
       />
 
-      {/* KPI Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        {kpiCards.map((kpi) => {
-          const iconConfig = kpiIconConfig[kpi.icon]
-          return (
-            <Grid size={{ xs: 12, sm: 6, md: 3 }} key={kpi.id}>
-              <StatCard
-                interactive
-                label={kpi.title}
-                value={kpi.value}
-                trend={{
-                  direction: kpi.change > 0 ? 'up' : 'down',
-                  value: `${kpi.change > 0 ? '+' : ''}${kpi.change}%`,
-                }}
-                caption={kpi.changeLabel}
-                icon={
-                  <Box
-                    sx={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 2,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      bgcolor: iconConfig.bgColor,
-                      color: iconConfig.color,
-                    }}>
-                    {iconConfig.icon}
-                  </Box>
-                }
-              />
-            </Grid>
-          )
-        })}
-      </Grid>
+      {/* KPI: 件数ではなく、判断に使う数字を置く */}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 4,
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(4, minmax(0, 1fr))',
+          },
+          mb: 4,
+        }}>
+        <StatCard
+          label={`Revenue · ${thisMonth.label}`}
+          value={formatCurrencyCompact(thisMonth.revenue)}
+          progress={{ value: thisMonth.revenue, max: thisMonth.target }}
+          caption={`of ${formatCurrencyCompact(thisMonth.target)} target`}
+        />
+        <StatCard
+          label='Outstanding'
+          value={formatCurrencyCompact(receivables.outstanding)}
+          caption={
+            receivables.overdueCount > 0
+              ? `${formatCurrencyCompact(receivables.overdue)} overdue (${plural(receivables.overdueCount, 'invoice')})`
+              : `${plural(receivables.outstandingCount, 'invoice')}, none overdue`
+          }
+        />
+        <StatCard
+          label='Active projects'
+          value={activeProjects.length}
+          caption={
+            troubled > 0 ? `${troubled} behind schedule` : 'All on track'
+          }
+        />
+        <StatCard
+          label='Open tasks'
+          value={openTasks.length}
+          caption={
+            overdueTasks > 0 ? `${overdueTasks} overdue` : 'None overdue'
+          }
+        />
+      </Box>
 
-      <Grid container spacing={2.5}>
-        {/* Recent Projects */}
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Card>
-            <CardHeader>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}>
-                <CardTitle>Recent Projects</CardTitle>
-                <Typography
-                  component='a'
-                  href='/projects'
-                  variant='caption'
-                  sx={{
-                    color: 'primary.textContrast',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textDecoration: 'none',
-                    '&:hover': { textDecoration: 'underline' },
-                  }}
-                  onClick={(e: React.MouseEvent) => {
-                    e.preventDefault()
-                    navigate('/projects')
-                  }}>
-                  View all
-                </Typography>
+      {/*
+        2 本の列を独立に積む。行で揃えると、片方が短い行に空白ができる。
+        狭い幅では列をほどき（display: contents）、order で「要対応」を
+        KPI の直後へ上げる
+      */}
+      <Box
+        sx={{
+          display: { xs: 'flex', lg: 'grid' },
+          flexDirection: 'column',
+          gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+          gap: 4,
+          alignItems: { xs: 'stretch', lg: 'start' },
+        }}>
+        <Box
+          sx={{
+            display: { xs: 'contents', lg: 'flex' },
+            flexDirection: 'column',
+            gap: 4,
+            minWidth: 0,
+          }}>
+          <Panel
+            title='Revenue'
+            meta={`Last ${CHART_MONTHS} months`}
+            action={
+              <Box component={RouterLink} to='/reports' sx={LINK_SX}>
+                View report
               </Box>
-            </CardHeader>
-            <CardContent className='p-0'>
-              <Box sx={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      {['Name', 'Status', 'Priority', 'Progress', 'Owner'].map(
-                        (h) => (
-                          <th
-                            key={h}
-                            style={{
-                              textAlign: 'left',
-                              padding: '10px 16px',
-                              borderBottom: '1px solid var(--color-border)',
-                              fontSize: '0.86rem',
-                              fontWeight: 700,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.05em',
-                              color: 'var(--color-muted)',
-                            }}>
-                            {h}
-                          </th>
-                        )
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentProjects.map((project) => (
-                      <tr
-                        key={project.id}
-                        style={{
-                          cursor: 'pointer',
-                          transition: motionOf(['background-color'], 'short'),
-                        }}
-                        onMouseEnter={(e) =>
-                          (e.currentTarget.style.backgroundColor =
-                            'var(--color-hover, rgba(0,0,0,0.02))')
-                        }
-                        onMouseLeave={(e) =>
-                          (e.currentTarget.style.backgroundColor = '')
-                        }
-                        onClick={() => navigate(`/projects/${project.id}`)}>
-                        <td
-                          style={{
-                            padding: '12px 16px',
-                            borderBottom: '1px solid var(--color-border)',
-                          }}>
-                          <Typography variant='body2' sx={{ fontWeight: 700 }}>
-                            {project.name}
-                          </Typography>
-                        </td>
-                        <td
-                          style={{
-                            padding: '12px 16px',
-                            borderBottom: '1px solid var(--color-border)',
-                          }}>
-                          <StatusTag
-                            text={project.status}
-                            status={statusMap[project.status]}
-                          />
-                        </td>
-                        <td
-                          style={{
-                            padding: '12px 16px',
-                            borderBottom: '1px solid var(--color-border)',
-                          }}>
-                          <CustomChip
-                            label={project.priority}
-                            size='small'
-                            color={
-                              project.priority === 'critical'
-                                ? 'error'
-                                : project.priority === 'high'
-                                  ? 'warning'
-                                  : 'default'
-                            }
-                            variant='outlined'
-                          />
-                        </td>
-                        <td
-                          style={{
-                            padding: '12px 16px',
-                            borderBottom: '1px solid var(--color-border)',
-                            minWidth: 120,
-                          }}>
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 1,
-                            }}>
-                            <LinearProgress
-                              variant='determinate'
-                              value={project.progress}
-                              sx={{ flex: 1, height: 6, borderRadius: 3 }}
-                            />
-                            <Typography
-                              variant='caption'
-                              sx={{ fontWeight: 400, minWidth: 28 }}>
-                              {project.progress}%
-                            </Typography>
-                          </Box>
-                        </td>
-                        <td
-                          style={{
-                            padding: '12px 16px',
-                            borderBottom: '1px solid var(--color-border)',
-                          }}>
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 1,
-                            }}>
-                            <UserAvatar name={project.owner} size='small' />
-                            <Typography variant='body2'>
-                              {project.owner}
-                            </Typography>
-                          </Box>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            }
+            sx={{ order: { xs: 2, lg: 0 } }}>
+            <Suspense
+              fallback={
+                <Skeleton
+                  variant='rounded'
+                  height={CHART_HEIGHT + 20}
+                  aria-label='Loading chart'
+                />
+              }>
+              <RevenueChart points={chartPoints} height={CHART_HEIGHT} />
+            </Suspense>
+          </Panel>
+
+          <Panel
+            title='Active projects'
+            meta={`${projectRows.length} of ${activeProjects.length}`}
+            action={
+              <Box component={RouterLink} to='/projects' sx={LINK_SX}>
+                View all
               </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Mini Calendar */}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Calendar</CardTitle>
-            </CardHeader>
-            <CardContent sx={{ pt: 0 }}>
-              <MiniCalendar
-                currentDate={calendarDate}
-                onDateChange={setCalendarDate}
-              />
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Activity Feed */}
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent Activity</CardTitle>
-            </CardHeader>
-            <CardContent sx={{ pt: 0 }}>
-              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                {recentActivities.map((activity, idx) => (
-                  <Box
-                    key={activity.id}
-                    sx={{
-                      display: 'flex',
-                      gap: 2,
-                      py: 1.5,
-                      borderBottom:
-                        idx < recentActivities.length - 1
-                          ? '1px solid'
-                          : 'none',
-                      borderColor: 'divider',
-                    }}>
-                    {/* Timeline dot */}
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        pt: 0.5,
-                      }}>
-                      <Box
-                        sx={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          bgcolor:
-                            activityDotColors[activity.type] || 'text.disabled',
-                          flexShrink: 0,
-                        }}
-                      />
-                      {idx < recentActivities.length - 1 && (
+            }
+            flush
+            sx={{ order: { xs: 3, lg: 0 } }}>
+            <Box sx={{ overflowX: 'auto' }}>
+              <Box component='table' sx={SIMPLE_TABLE_SX}>
+                <thead>
+                  <tr>
+                    <th scope='col'>Project</th>
+                    <th scope='col'>Health</th>
+                    <th scope='col'>Progress</th>
+                    <th scope='col'>Due</th>
+                    <th scope='col'>Owner</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {projectRows.map(({ project, health }) => (
+                    <tr key={project.id}>
+                      <td>
+                        <Box
+                          component={RouterLink}
+                          to={`/projects/${project.id}`}
+                          sx={{
+                            color: 'text.primary',
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                            whiteSpace: 'nowrap',
+                            '&:hover': { textDecoration: 'underline' },
+                          }}>
+                          {project.name}
+                        </Box>
+                      </td>
+                      <td>
+                        {health && (
+                          <StatusBadge {...PROJECT_HEALTH_META[health]} />
+                        )}
+                      </td>
+                      <td>
                         <Box
                           sx={{
-                            width: 1,
-                            flex: 1,
-                            bgcolor: 'divider',
-                            mt: 0.5,
-                          }}
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 2,
+                            minWidth: 104,
+                          }}>
+                          <LinearProgress
+                            variant='determinate'
+                            value={project.progress}
+                            aria-label={`${project.name} progress`}
+                            sx={{ flex: 1, height: 6, borderRadius: 3 }}
+                          />
+                          <Box
+                            component='span'
+                            className='num'
+                            sx={{ minWidth: 36, color: 'text.secondary' }}>
+                            {project.progress}%
+                          </Box>
+                        </Box>
+                      </td>
+                      <td>
+                        <Box sx={{ whiteSpace: 'nowrap' }}>
+                          {formatDate(project.dueDate, now)}
+                        </Box>
+                        <Box
+                          sx={{
+                            fontSize: 12,
+                            whiteSpace: 'nowrap',
+                            color:
+                              health === 'off-track'
+                                ? 'error.textContrast'
+                                : 'text.secondary',
+                          }}>
+                          {formatRelativeDay(project.dueDate, now)}
+                        </Box>
+                      </td>
+                      <td>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 2,
+                            whiteSpace: 'nowrap',
+                          }}>
+                          <UserAvatar name={project.owner} size='small' />
+                          {project.owner}
+                        </Box>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Box>
+            </Box>
+          </Panel>
+        </Box>
+
+        <Box
+          sx={{
+            display: { xs: 'contents', lg: 'flex' },
+            flexDirection: 'column',
+            gap: 4,
+            minWidth: 0,
+          }}>
+          <Panel
+            title='Needs attention'
+            meta={attention.length > 0 ? attention.length : undefined}
+            flush
+            sx={{ order: { xs: 1, lg: 0 } }}>
+            {attention.length === 0 ? (
+              <EmptyState
+                size='compact'
+                title='You are all caught up'
+                description='No overdue invoices, late projects or overdue tasks.'
+              />
+            ) : (
+              <Box component='ul' sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                {attention.slice(0, ATTENTION_LIMIT).map((item) => (
+                  <Box
+                    component='li'
+                    key={item.id}
+                    sx={{ borderTop: 1, borderColor: 'divider' }}>
+                    <Box
+                      component={RouterLink}
+                      to={item.href}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        px: 5,
+                        py: 3,
+                        color: 'text.primary',
+                        textDecoration: 'none',
+                        '&:hover': { bgcolor: 'action.hover' },
+                      }}>
+                      {/* 深刻度は形でも分ける（丸に ! / 三角）。色だけにしない */}
+                      {item.severity === 'critical' ? (
+                        <ErrorOutlineIcon
+                          titleAccess='Critical'
+                          sx={{ fontSize: 20, color: 'error.textContrast' }}
+                        />
+                      ) : (
+                        <WarningAmberIcon
+                          titleAccess='Warning'
+                          sx={{ fontSize: 20, color: 'warning.textContrast' }}
                         />
                       )}
-                    </Box>
-
-                    {/* Content */}
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                          mb: 0.25,
-                        }}>
-                        <UserAvatar name={activity.user} size='small' />
-                        <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                          {activity.user}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                          variant='body2'
+                          noWrap
+                          sx={{ fontWeight: 700 }}>
+                          {item.title}
                         </Typography>
-                        <CustomChip
-                          label={activity.type}
-                          size='small'
-                          color={
-                            activityTypeColors[activity.type] as
-                              | 'primary'
-                              | 'success'
-                              | 'info'
-                              | 'warning'
-                              | 'secondary'
-                              | 'default'
-                          }
-                          variant='outlined'
-                          sx={{ height: 18, fontSize: '0.86rem' }}
-                        />
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          component='p'
+                          noWrap>
+                          {item.detail}
+                        </Typography>
                       </Box>
-                      <Typography
-                        variant='body2'
-                        color='text.secondary'
-                        sx={{ mb: 0.25 }}>
-                        {activity.message}
+                      <ChevronRightIcon
+                        aria-hidden='true'
+                        sx={{ fontSize: 18, color: 'text.secondary' }}
+                      />
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            )}
+            {attention.length > ATTENTION_LIMIT && (
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                component='p'
+                sx={{ px: 5, py: 3, borderTop: 1, borderColor: 'divider' }}>
+                +{attention.length - ATTENTION_LIMIT} more
+              </Typography>
+            )}
+          </Panel>
+
+          <Panel
+            title='Schedule'
+            action={
+              <Box component={RouterLink} to='/calendar' sx={LINK_SX}>
+                Open calendar
+              </Box>
+            }
+            flush
+            sx={{ order: { xs: 4, lg: 0 } }}>
+            {upcoming.length === 0 ? (
+              <EmptyState
+                size='compact'
+                title='Nothing scheduled'
+                description='No upcoming events this month.'
+              />
+            ) : (
+              <Box component='ul' sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                {upcoming.map((event) => (
+                  <Box
+                    component='li'
+                    key={event.id}
+                    sx={{
+                      display: 'flex',
+                      gap: 4,
+                      px: 5,
+                      py: 3,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                    }}>
+                    <Box sx={{ width: 76, flexShrink: 0 }}>
+                      <Typography variant='body2' sx={{ fontWeight: 700 }}>
+                        {formatRelativeDay(event.start, now).startsWith('in ')
+                          ? formatDate(event.start, now)
+                          : formatRelativeDay(event.start, now)}
                       </Typography>
                       <Typography
                         variant='caption'
                         color='text.secondary'
-                        sx={{ fontSize: '0.86rem' }}>
-                        {dayjs(activity.timestamp).format('MMM D, HH:mm')}
+                        sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {formatTimeRange(event.start, event.end)}
                       </Typography>
                     </Box>
-                  </Box>
-                ))}
-              </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Team Online */}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card>
-            <CardHeader>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                }}>
-                <CardTitle>Team Online</CardTitle>
-                <Box
-                  sx={{
-                    bgcolor: 'success.main',
-                    // ダークでは success.main が明るく、白文字は 1.96:1 になる
-                    color: 'success.contrastText',
-                    px: 1,
-                    py: 0.25,
-                    borderRadius: 1,
-                    fontSize: '0.86rem',
-                    fontWeight: 700,
-                  }}>
-                  {onlineTeam.length}
-                </Box>
-              </Box>
-            </CardHeader>
-            <CardContent>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {onlineTeam.map((member) => (
-                  <Box
-                    key={member.id}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      p: 1,
-                      borderRadius: 1.5,
-                      transition: motionOf(['background-color'], 'short'),
-                      '&:hover': { bgcolor: 'action.hover' },
-                    }}>
-                    <UserAvatar
-                      name={member.name}
-                      size='small'
-                      color='primary'
-                    />
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant='body2' sx={{ fontWeight: 400 }}>
-                        {member.name}
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant='body2' noWrap>
+                        {event.title}
                       </Typography>
                       <Typography variant='caption' color='text.secondary'>
-                        {member.role}
+                        {event.type.charAt(0).toUpperCase() +
+                          event.type.slice(1)}
+                        {event.attendees?.length
+                          ? ` · ${plural(event.attendees.length, 'attendee')}`
+                          : ''}
                       </Typography>
                     </Box>
-                    <Box
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        bgcolor: 'success.main',
-                      }}
-                    />
                   </Box>
                 ))}
               </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+            )}
+          </Panel>
 
-      <Fab
-        icon={<AddIcon />}
-        tooltip='New Project'
-        onClick={() => navigate('/projects/new')}
-      />
+          <Panel title='Recent activity' flush sx={{ order: { xs: 5, lg: 0 } }}>
+            <Box component='ul' sx={{ m: 0, p: 0, listStyle: 'none' }}>
+              {recentActivities.map((activity) => (
+                <Box
+                  component='li'
+                  key={activity.id}
+                  sx={{
+                    display: 'flex',
+                    gap: 3,
+                    px: 5,
+                    py: 3,
+                    borderTop: 1,
+                    borderColor: 'divider',
+                  }}>
+                  <UserAvatar name={activity.user} size='small' />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant='body2'>{activity.message}</Typography>
+                    <Typography variant='caption' color='text.secondary'>
+                      {activity.user} ·{' '}
+                      {formatRelativeTime(activity.timestamp, now)}
+                    </Typography>
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Panel>
+        </Box>
+      </Box>
     </Box>
   )
 }

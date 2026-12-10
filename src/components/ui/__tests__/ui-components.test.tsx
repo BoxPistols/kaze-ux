@@ -156,6 +156,26 @@ describe('UI コンポーネント スモークテスト', () => {
       expect(screen.getByText('Header')).toBeInTheDocument()
       expect(screen.getByText('Sub')).toBeInTheDocument()
     })
+
+    it('actions は見出しと同じ行に、children はその下に出す', () => {
+      render(
+        <Wrapper>
+          <PageHeader
+            title='Header'
+            subtitle='Sub'
+            actions={<button type='button'>Create</button>}>
+            <span>Filters</span>
+          </PageHeader>
+        </Wrapper>
+      )
+      const action = screen.getByRole('button', { name: 'Create' })
+      const heading = screen.getByRole('heading', { name: 'Header' })
+      // 操作は見出しと同じ行（共通の親）に入り、children はその行の外に出る
+      const row = heading.parentElement?.parentElement
+      expect(row).not.toBeNull()
+      expect(row?.contains(action)).toBe(true)
+      expect(row?.contains(screen.getByText('Filters'))).toBe(false)
+    })
   })
 
   describe('SectionTitle', () => {

@@ -40,7 +40,7 @@ const renderPage = (page: React.ReactNode, path = '/', route = '/') => {
 describe('KazeEats Pages - Smoke Tests', () => {
   it('renders HomePage without crashing', () => {
     renderPage(<HomePage />)
-    expect(screen.getByText(/Delicious food/)).toBeTruthy()
+    expect(screen.getByText('What would you like to eat?')).toBeTruthy()
   })
 
   it('renders RestaurantPage for existing restaurant', () => {
@@ -60,12 +60,12 @@ describe('KazeEats Pages - Smoke Tests', () => {
 
   it('renders OrderHistoryPage without crashing', () => {
     renderPage(<OrderHistoryPage />)
-    expect(screen.getByText('Order History')).toBeTruthy()
+    expect(screen.getByText('Orders')).toBeTruthy()
   })
 
   it('renders OrderTrackingPage for existing order', () => {
     renderPage(<OrderTrackingPage />, '/orders/o1', '/orders/:id')
-    expect(screen.getByText(/Order #O1/i)).toBeTruthy()
+    expect(screen.getByText(/Order #O1/)).toBeTruthy()
   })
 
   it('renders OrderTrackingPage 404 for missing order', () => {
@@ -75,6 +75,6 @@ describe('KazeEats Pages - Smoke Tests', () => {
 
   it('renders ProfilePage without crashing', () => {
     renderPage(<ProfilePage />)
-    expect(screen.getByText('Profile')).toBeTruthy()
+    expect(screen.getByText('Account')).toBeTruthy()
   })
 })
