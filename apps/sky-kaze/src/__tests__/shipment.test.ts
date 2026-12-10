@@ -663,6 +663,7 @@ describe('受け取り方法の希望', () => {
     const before = useShipments.getState().shipments
     useShipments.getState().requestHandover(done.id, 'doorstep')
     expect(useShipments.getState().shipments).toBe(before)
+    useShipments.getState().reset()
   })
 
   it('選んだ方法で渡した記録になり、対面でなければ受取人は付かない', () => {
