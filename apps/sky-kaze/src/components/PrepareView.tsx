@@ -95,6 +95,7 @@ const EMPTY_NEW_SHIPMENT = {
   contents: '',
   senderCompany: '',
   receiverCompany: '',
+  receiverPhone: '',
   originHub: '',
   destinationHub: '',
   weight: '',
@@ -811,6 +812,17 @@ export const PrepareView = () => {
               }
             />
           </Box>
+          <CustomTextField
+            label='届け先の電話番号'
+            placeholder='例: 052-3456-7890'
+            helperText='受け取る方が追跡ページで受け取り方法を変えるときの確認（下4桁）に使います'
+            fullWidth
+            value={newShipment.receiverPhone}
+            onChange={(e) =>
+              setNewShipment((p) => ({ ...p, receiverPhone: e.target.value }))
+            }
+            inputProps={{ inputMode: 'tel', autoComplete: 'off' }}
+          />
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
             <CustomSelect
               label='出発拠点'

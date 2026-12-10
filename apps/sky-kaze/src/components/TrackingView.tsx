@@ -38,6 +38,7 @@ import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
   RECEIVER_CHECK_DIGITS,
   RECEIVER_CHECK_MAX_ATTEMPTS,
+  hasReceiverPhone,
   isReceiverVerified,
   matchesReceiverPhone,
   phoneLast4,
@@ -92,6 +93,8 @@ const RECEIVER_CHECK_LABEL = 'お届け先の電話番号（下4桁）'
 const RECEIVER_CHECK_MISMATCH = '番号が一致しません。もう一度お確かめください。'
 const RECEIVER_CHECK_LOCKED =
   '確認できませんでした。受け取り方法の変更は、追跡番号を添えて発送元へお問い合わせください。'
+const RECEIVER_CHECK_UNAVAILABLE =
+  'お届け先の電話番号が登録されていないため、この画面からは変更できません。追跡番号を添えて発送元へお問い合わせください。'
 /** デモでは届け先の番号を知る手段が無いので、答えを添える（本番では出さない） */
 const SHOWS_DEMO_ANSWER = true
 
@@ -428,7 +431,12 @@ const ReceiverCheck = ({
           {current?.label}
         </Box>
       </Typography>
-      {locked ? (
+      {!hasReceiverPhone(shipment) ? (
+        // 照合する番号が無い荷物で入力欄を出すと、何を入れても通らない行き止まりになる
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          {RECEIVER_CHECK_UNAVAILABLE}
+        </Typography>
+      ) : locked ? (
         <Typography role='alert' sx={{ fontSize: 14 }}>
           {RECEIVER_CHECK_LOCKED}
         </Typography>

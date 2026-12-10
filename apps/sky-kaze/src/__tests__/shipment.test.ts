@@ -608,6 +608,27 @@ describe('deliver の受け取りの記録', () => {
     useShipments.getState().reset()
   })
 
+  it('届け先の電話番号を入れると、受け取る人の確認に使える形で台帳に入る', () => {
+    useShipments.getState().reset()
+    const input = {
+      contents: '部品',
+      senderCompany: 'A社',
+      receiverCompany: 'B社',
+      originHub: 'TKY-C',
+      destinationHub: 'NGY-C',
+      weight: 10,
+      priority: 'standard' as const,
+      specialInstructions: '',
+    }
+    const withPhone = useShipments
+      .getState()
+      .add({ ...input, receiverPhone: ' 052-3456-7890 ' })
+    expect(withPhone.receiver.phone).toBe('052-3456-7890')
+    // 入れなければ空のまま（追跡ページは問い合わせを案内する）
+    expect(useShipments.getState().add(input).receiver.phone).toBe('')
+    useShipments.getState().reset()
+  })
+
   it('担当者名の無い届け先は、空文字でなく null で持つ', () => {
     useShipments.getState().reset()
     const added = useShipments.getState().add({

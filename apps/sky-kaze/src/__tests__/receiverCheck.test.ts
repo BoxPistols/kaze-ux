@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SHIPMENTS } from '~/data/logistics'
 import {
   digitsOf,
+  hasReceiverPhone,
   matchesReceiverPhone,
   phoneLast4,
   receiverAttemptsOf,
@@ -39,6 +40,8 @@ describe('受け取る人の確認', () => {
     const noPhone = { receiver: { ...shipment.receiver, phone: '' } }
     expect(matchesReceiverPhone(noPhone, '')).toBe(false)
     expect(matchesReceiverPhone(noPhone, '0000')).toBe(false)
+    expect(hasReceiverPhone(noPhone)).toBe(false)
+    expect(hasReceiverPhone(shipment)).toBe(true)
   })
 })
 

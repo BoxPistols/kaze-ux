@@ -26,6 +26,12 @@ export const digitsOf = (value: string): string =>
 export const phoneLast4 = (phone: string): string =>
   digitsOf(phone).slice(-RECEIVER_CHECK_DIGITS)
 
+/** 照合に使える電話番号が届け先に登録されているか */
+export const hasReceiverPhone = (
+  shipment: Pick<Shipment, 'receiver'>
+): boolean =>
+  phoneLast4(shipment.receiver.phone).length === RECEIVER_CHECK_DIGITS
+
 /** 入力が届け先の電話番号の下 4 桁と合うか。桁が足りない入力は合わない */
 export const matchesReceiverPhone = (
   shipment: Pick<Shipment, 'receiver'>,
