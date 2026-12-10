@@ -1,9 +1,10 @@
 import { useTheme } from '@mui/material/styles'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import { hookUseTheme } from '@/hooks/useTheme'
-import { mapCamera } from '@/themes/mapTokens'
+import { mapCamera, mapDuration } from '@/themes/mapTokens'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 interface Map3DProps {
@@ -34,6 +35,7 @@ export const Map3D = ({
   })
   const { mode } = hookUseTheme()
   const theme = useTheme()
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
   useEffect(() => {
     if (mapContainer.current && !mapInstance.current) {
@@ -131,7 +133,23 @@ export const Map3D = ({
         mapInstance.current = null
       }
     }
-  }, [latitude, longitude, zoom, pitch, bearing])
+    // 地図は 1 度だけ作る。視点の変更は下の effect が動かす
+    // （ここに視点を並べると、変えるたびに地図ごと作り直してタイルを読み直す）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 視点の変更は、地図を作り直さずにカメラだけ動かす
+  useEffect(() => {
+    const map = mapInstance.current
+    if (!map) return
+    map.easeTo({
+      center: [longitude, latitude],
+      zoom,
+      pitch,
+      bearing,
+      duration: mapDuration('tilt', reducedMotion),
+    })
+  }, [latitude, longitude, zoom, pitch, bearing, reducedMotion])
 
   return (
     <div style={{ position: 'relative' }}>
