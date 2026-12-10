@@ -6,7 +6,7 @@ import { Box, Typography, useMediaQuery } from '@mui/material'
 
 import { useSimulation } from '~/data/simulation'
 import { formatShortTime } from '~/utils/format'
-import { floatingPanelSx } from '~/utils/panelStyles'
+import { floatingPanelSx, MONITOR_LAYER } from '~/utils/panelStyles'
 import { LOG_TYPE_META, TONE_SX } from '~/utils/statusMeta'
 
 const MAX_VISIBLE = 15
@@ -29,7 +29,7 @@ export const EventLog = () => {
         // 狭い幅ではコントロールバーが 2 段になる
         bottom: isMobile ? 124 : 84,
         left: 12,
-        zIndex: 16,
+        zIndex: MONITOR_LAYER.log,
         width: isMobile ? 'calc(100% - 24px)' : 340,
         maxHeight: isMobile ? '40%' : 300,
         ...floatingPanelSx,

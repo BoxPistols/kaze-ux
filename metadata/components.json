@@ -67,6 +67,15 @@
         }
       }
     },
+    "animatedNumber": {
+      "name": "AnimatedNumber",
+      "category": "UI",
+      "story": "Components/UI/AnimatedNumber",
+      "storyFile": "src/stories/04-Components/UI/AnimatedNumber/AnimatedNumber.stories.tsx",
+      "import": "@/components/ui/animated-number",
+      "description": "値が変わったことを、数字の送りで伝える数値表示。\n\n数字が瞬時に入れ替わると、どの数字が変わったのかを見落とす。\n前の値から新しい値へ短く送ることで「いま変わった」を目に入れる。\n\n初回の表示では動かさない（0 からの数え上げは状態を表さない）。\n`prefers-reduced-motion` のときは即時に替える。\n\nKazeLogistics の集計表示で必要になり、DS に取り込んだ。\nStatCard は、整数の `value` を渡すとこの部品で数字を送る。",
+      "props": {}
+    },
     "badge": {
       "name": "Badge",
       "category": "UI",

@@ -78,6 +78,7 @@ export {
   kazeDuration,
   kazeTransitions,
   motionOf,
+  sceneEnterSx,
   reducedMotionOverrides,
 } from './themes/motion'
 export type { KazeEasing, KazeDuration } from './themes/motion'

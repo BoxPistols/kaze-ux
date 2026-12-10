@@ -15,6 +15,7 @@ import {
   hubCity,
   hubDistanceKm,
   isReassignable,
+  lateWithoutReason,
   localDay,
   nextShipmentFor,
   onTimeRate,
@@ -504,5 +505,37 @@ describe('routeStage', () => {
     expect(routeStage({ status: 'delivered' })).toBe('closed')
     expect(routeStage({ status: 'in_transit' })).toBe('moving')
     expect(routeStage({ status: 'awaiting_pickup' })).toBe('pending')
+  })
+})
+
+describe('lateWithoutReason', () => {
+  const base = { estimatedDelivery: '2026-12-08' }
+
+  it('遅れて届き、理由が無い荷物だけを返す', () => {
+    const late = { ...base, id: 'a', deliveredAt: '2026-12-09' }
+    const explained = { ...late, id: 'b', delayReason: 'traffic' as const }
+    const onTime = { ...base, id: 'c', deliveredAt: '2026-12-08' }
+    const open = { ...base, id: 'd', deliveredAt: null }
+    const result = lateWithoutReason([
+      late,
+      explained,
+      onTime,
+      open,
+    ] as Shipment[])
+    expect(result.map((s) => s.id)).toEqual(['a'])
+  })
+})
+
+describe('setDelayReason', () => {
+  it('理由を記録し、null で取り消せる', () => {
+    useShipments.getState().reset()
+    const id = SHIPMENTS[0].id
+    useShipments.getState().setDelayReason(id, 'weather')
+    const find = () =>
+      useShipments.getState().shipments.find((s) => s.id === id)
+    expect(find()?.delayReason).toBe('weather')
+    useShipments.getState().setDelayReason(id, null)
+    expect(find()?.delayReason).toBeUndefined()
+    useShipments.getState().reset()
   })
 })

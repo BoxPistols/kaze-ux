@@ -23,6 +23,27 @@ export const PANEL_SURFACE_EMPHASIZED = {
   light: 'rgba(255, 255, 255, 0.96)',
 } as const
 
+/**
+ * 監視ビューで地図の上に重ねるものの順（大きいほど手前）。
+ * 数値を各所に散らすと、足したときに順が崩れても気づけない
+ */
+export const MONITOR_LAYER = {
+  /** 地図の操作（立体表示の切替） */
+  mapControl: 14,
+  /** 一覧・詳細のパネル */
+  panel: 15,
+  /** イベントログ */
+  log: 16,
+  /** 再生バー */
+  timeline: 20,
+  /** 初回の案内 */
+  welcome: 25,
+  /** 要対応の詳細の背景 */
+  incidentBackdrop: 29,
+  /** 要対応の詳細 */
+  incident: 30,
+} as const
+
 /** 標準パネル（backdropFilter + bgcolor + border + shadow） */
 export const floatingPanelSx: SxProps<Theme> = {
   borderRadius: 2,

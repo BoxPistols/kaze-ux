@@ -35,7 +35,11 @@ import {
   loadRate,
   sortForDispatch,
 } from '~/utils/dispatch'
-import { floatingPanelSx, floatingPanelEmphasizedSx } from '~/utils/panelStyles'
+import {
+  floatingPanelSx,
+  floatingPanelEmphasizedSx,
+  MONITOR_LAYER,
+} from '~/utils/panelStyles'
 import { driverLoad } from '~/utils/shipment'
 import { DRIVER_STATUS_META } from '~/utils/statusMeta'
 
@@ -214,7 +218,7 @@ export const DriverPanel = () => {
           position: 'absolute',
           top: 12,
           right: 12,
-          zIndex: 15,
+          zIndex: MONITOR_LAYER.panel,
           width: 300,
           maxHeight: 'calc(100% - 100px)',
           display: 'flex',
@@ -370,7 +374,7 @@ export const DriverPanel = () => {
       aria-label={`${driver.name} の詳細`}
       sx={{
         position: 'absolute',
-        zIndex: 15,
+        zIndex: MONITOR_LAYER.panel,
         ...floatingPanelEmphasizedSx,
         overflowY: 'auto',
         // モバイル: 下からスライドアップ

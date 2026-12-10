@@ -153,6 +153,26 @@ export const motionOf = (
     .join(', ')
 
 /**
+ * 画面（シーン）が現れるときの動き。
+ *
+ * 画面を切り替えた直後に中身が瞬時に入れ替わると、切り替わったこと自体を
+ * 見落とす。わずかに下から、静かに現れることで「別の画面に来た」を伝える。
+ * 動かす距離は小さく（8px）。大きく滑らせると、読み始めるのを待たせる。
+ *
+ * 動きを減らす設定では `reducedMotionOverrides` が時間を実質 0 にする。
+ *
+ * @example
+ * <Box sx={{ maxWidth: 1120, ...sceneEnterSx }}>{content}</Box>
+ */
+export const sceneEnterSx = {
+  '@keyframes kaze-scene-enter': {
+    from: { opacity: 0, transform: 'translateY(8px)' },
+    to: { opacity: 1, transform: 'none' },
+  },
+  animation: `kaze-scene-enter ${kazeDuration.scene}ms ${kazeEasing.enter} both`,
+} as const
+
+/**
  * 動きを減らす設定への対応。
  *
  * `prefers-reduced-motion: reduce` は前庭障害などで動きが体調不良に
