@@ -114,7 +114,8 @@ export { StatusBadge, STATUS_TONE_SX } from './status-badge'
 export type { StatusBadgeProps, StatusTone } from './status-badge'
 
 // Icon components
-export type { CustomIconProps } from './icon'
+export { ICON_SIZE } from './icon'
+export type { CustomIconProps, IconSizeRole } from './icon'
 
 // Calendar components
 export {
