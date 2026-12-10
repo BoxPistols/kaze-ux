@@ -41,6 +41,8 @@ import {
   isReceiverVerified,
   matchesReceiverPhone,
   phoneLast4,
+  receiverAttemptsOf,
+  recordReceiverMismatch,
   rememberReceiverVerified,
 } from '~/utils/receiverCheck'
 import {
@@ -388,7 +390,10 @@ const ReceiverCheck = ({
   onVerified: () => void
 }) => {
   const [value, setValue] = useState('')
-  const [attempts, setAttempts] = useState(0)
+  // 別の荷物を見て戻っても数え直さない（タブの中で持ち越す）
+  const [attempts, setAttempts] = useState(() =>
+    receiverAttemptsOf(shipment.id)
+  )
   const [mismatch, setMismatch] = useState(false)
   const locked = attempts >= RECEIVER_CHECK_MAX_ATTEMPTS
   const current = HANDOVER_CHOICES.find(
@@ -402,7 +407,7 @@ const ReceiverCheck = ({
       onVerified()
       return
     }
-    setAttempts((n) => n + 1)
+    setAttempts((n) => Math.max(n + 1, recordReceiverMismatch(shipment.id)))
     setMismatch(true)
   }
 

@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SHIPMENTS } from '~/data/logistics'
 import {
   digitsOf,
   matchesReceiverPhone,
   phoneLast4,
+  receiverAttemptsOf,
+  recordReceiverMismatch,
 } from '~/utils/receiverCheck'
 
 const shipment = {
@@ -37,5 +39,32 @@ describe('受け取る人の確認', () => {
     const noPhone = { receiver: { ...shipment.receiver, phone: '' } }
     expect(matchesReceiverPhone(noPhone, '')).toBe(false)
     expect(matchesReceiverPhone(noPhone, '0000')).toBe(false)
+  })
+})
+
+describe('間違えた回数', () => {
+  beforeEach(() => {
+    // テストは node 環境なので、sessionStorage を最小限で用意する
+    const store = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    })
+  })
+
+  it('荷物ごとに数え、読み直しても残っている', () => {
+    expect(receiverAttemptsOf('s1')).toBe(0)
+    expect(recordReceiverMismatch('s1')).toBe(1)
+    expect(recordReceiverMismatch('s1')).toBe(2)
+    expect(recordReceiverMismatch('s2')).toBe(1)
+    expect(receiverAttemptsOf('s1')).toBe(2)
+    expect(receiverAttemptsOf('s2')).toBe(1)
+  })
+
+  it('壊れた保存内容は 0 回として読む', () => {
+    sessionStorage.setItem('kaze-logistics-receiver-attempts', '{broken')
+    expect(receiverAttemptsOf('s1')).toBe(0)
+    sessionStorage.setItem('kaze-logistics-receiver-attempts', '[1,2]')
+    expect(receiverAttemptsOf('s1')).toBe(0)
   })
 })

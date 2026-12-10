@@ -64,3 +64,40 @@ export const rememberReceiverVerified = (shipmentId: string): void => {
     // 保存できなくても、開いている間は確認済みとして扱える
   }
 }
+
+const ATTEMPTS_KEY = 'kaze-logistics-receiver-attempts'
+
+const readAttempts = (): Record<string, number> => {
+  try {
+    const raw = sessionStorage.getItem(ATTEMPTS_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+      return {}
+    const out: Record<string, number> = {}
+    for (const [id, n] of Object.entries(parsed)) {
+      if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[id] = n
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+/** この荷物で、これまでに何回間違えたか。画面を移っても数え続ける */
+export const receiverAttemptsOf = (shipmentId: string): number =>
+  readAttempts()[shipmentId] ?? 0
+
+/** 間違いを 1 回数えて、数えた後の回数を返す */
+export const recordReceiverMismatch = (shipmentId: string): number => {
+  const all = readAttempts()
+  const next = (all[shipmentId] ?? 0) + 1
+  try {
+    sessionStorage.setItem(
+      ATTEMPTS_KEY,
+      JSON.stringify({ ...all, [shipmentId]: next })
+    )
+  } catch {
+    // 保存できなくても、開いている画面の中では数え続ける
+  }
+  return next
+}
