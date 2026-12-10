@@ -31,8 +31,13 @@ export const useToday = (): string => {
         nextMidnight.diff(dayjs()) + AFTER_MIDNIGHT_MS
       )
     }
+    // 戻ってきたら日付を合わせ、次の 0 時の予約も取り直す。スリープや
+    // タイムゾーンの変更があると、予約済みのタイマーは 0 時からずれる
     const handleVisibility = () => {
-      if (!document.hidden) sync()
+      if (document.hidden) return
+      sync()
+      clearTimeout(timer)
+      schedule()
     }
     schedule()
     document.addEventListener('visibilitychange', handleVisibility)
