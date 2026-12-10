@@ -123,6 +123,24 @@ describe('進み具合のタブ間同期', () => {
     expect(maps[0].S009.progress).toBe(0.3)
   })
 
+  it('予約済みの送信がある間に求められても、二重には送らない', async () => {
+    // 1 回送って「動いたタブ」にしてから、次の送信を予約させる
+    useSimulation.setState({
+      positions: [position({ shipmentId: 'S009', routeProgress: 0.1 })],
+    })
+    await until(() => progressMaps(other.inbox).length === 1)
+    useSimulation.setState({
+      positions: [position({ shipmentId: 'S009', routeProgress: 0.2 })],
+    })
+    other.channel.postMessage({ type: 'hello' })
+    await until(() => progressMaps(other.inbox).length === 2)
+    // 予約が残っていれば、間隔（500ms）のうちにもう 1 通届く
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    const maps = progressMaps(other.inbox)
+    expect(maps).toHaveLength(2)
+    expect(maps[1].S009.progress).toBe(0.2)
+  })
+
   it('ほかのタブから届いた進み具合を持つ', async () => {
     other.channel.postMessage({
       type: 'progress',

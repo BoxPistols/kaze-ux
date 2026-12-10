@@ -75,6 +75,9 @@ export const startLiveProgressSync = (): (() => void) => {
   let timer: ReturnType<typeof setTimeout> | null = null
 
   const send = () => {
+    // 予約済みの送信があれば取り消す。呼びかけに答えた直後に、
+    // 予約のほうがもう一度送ってしまうのを防ぐ
+    if (timer) clearTimeout(timer)
     timer = null
     lastSentAt = Date.now()
     channel.postMessage({
