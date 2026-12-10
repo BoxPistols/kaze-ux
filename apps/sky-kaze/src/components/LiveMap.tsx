@@ -10,18 +10,21 @@ import { useEffect, useRef, useCallback, useState } from 'react'
 
 import 'maplibre-gl/dist/maplibre-gl.css'
 
+import {
+  addColumnLayer,
+  addRouteLayers,
+  routeLayerIds,
+  startRouteFlow,
+} from '@/components/map'
 import { IconButton } from '@/components/ui/icon-button'
 import { elevation } from '@/themes/elevation'
 import {
   mapCamera,
   mapCameraOf,
-  mapColumn,
   mapDuration,
   mapGround,
   mapMarker,
   mapMotion,
-  mapRoute,
-  mapRouteDashFrames,
   mapZoom,
   type MapMode,
 } from '@/themes/mapTokens'
@@ -54,7 +57,9 @@ const TRUCK_PATH =
 /** 選んだ車両へ寄る動きが終わるまで、追従を始めない */
 const FOLLOW_DELAY_MS = mapMotion.focus + 100
 
-const EMPTY_COLLECTION = { type: 'FeatureCollection' as const, features: [] }
+/** 拠点の柱の層とデータ源の名前 */
+const HUB_COLUMNS_ID = 'hub-columns'
+const ROUTE_IDS = routeLayerIds()
 
 const rasterSource = (path: string) => ({
   type: 'raster' as const,
@@ -156,7 +161,7 @@ export const LiveMap = () => {
       el.style.display = count > 0 ? 'inline' : 'none'
     })
     const draw = (scale: number) => {
-      const source = map.getSource('hub-columns') as
+      const source = map.getSource(HUB_COLUMNS_ID) as
         maplibregl.GeoJSONSource | undefined
       if (!source) return
       source.setData({
@@ -196,7 +201,7 @@ export const LiveMap = () => {
       }
       raf = requestAnimationFrame(step)
     }
-    if (map.getSource('hub-columns')) run()
+    if (map.getSource(HUB_COLUMNS_ID)) run()
     else map.once('style.load', run)
     return () => cancelAnimationFrame(raf)
   }, [tilted, shipments, reducedMotion, mapEpoch])
@@ -205,17 +210,7 @@ export const LiveMap = () => {
   useEffect(() => {
     const map = mapRef.current
     if (!map || !isPlaying || reducedMotion) return
-    let frame = 0
-    const timer = window.setInterval(() => {
-      if (!map.getLayer('routes-remaining-line')) return
-      frame = (frame + 1) % mapRouteDashFrames.length
-      map.setPaintProperty(
-        'routes-remaining-line',
-        'line-dasharray',
-        mapRouteDashFrames[frame]
-      )
-    }, mapMotion.dashFrame)
-    return () => window.clearInterval(timer)
+    return startRouteFlow(map)
   }, [isPlaying, reducedMotion, mapEpoch])
 
   // 明暗の切替: 地の色とタイルの層を入れ替える
@@ -286,61 +281,9 @@ export const LiveMap = () => {
     )
 
     map.on('style.load', () => {
-      for (const id of ['routes-traveled', 'routes-remaining']) {
-        map.addSource(id, { type: 'geojson', data: EMPTY_COLLECTION })
-      }
-      // 拠点の柱。立体表示のときだけ高さを持つ
-      map.addSource('hub-columns', {
-        type: 'geojson',
-        data: EMPTY_COLLECTION,
-      })
-      map.addLayer({
-        id: 'hub-columns',
-        type: 'fill-extrusion',
-        source: 'hub-columns',
-        paint: {
-          'fill-extrusion-color': ['get', 'color'],
-          'fill-extrusion-height': ['get', 'height'],
-          'fill-extrusion-opacity': mapColumn.opacity,
-        },
-      })
-      // これから走る区間: 細い破線（進む向きへ流す）
-      map.addLayer({
-        id: 'routes-remaining-line',
-        type: 'line',
-        source: 'routes-remaining',
-        layout: { 'line-cap': 'butt', 'line-join': 'round' },
-        paint: {
-          'line-color': ['get', 'color'],
-          'line-width': mapRoute.remaining.width,
-          'line-opacity': mapRoute.remaining.opacity,
-          'line-dasharray': mapRouteDashFrames[0],
-        },
-      })
-      // 走った区間: にじみを下に敷いた実線。残りより手前に見える
-      map.addLayer({
-        id: 'routes-traveled-glow',
-        type: 'line',
-        source: 'routes-traveled',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': ['get', 'color'],
-          'line-width': mapRoute.glow.width,
-          'line-opacity': mapRoute.glow.opacity,
-          'line-blur': mapRoute.glow.blur,
-        },
-      })
-      map.addLayer({
-        id: 'routes-traveled-line',
-        type: 'line',
-        source: 'routes-traveled',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': ['get', 'color'],
-          'line-width': mapRoute.traveled.width,
-          'line-opacity': mapRoute.traveled.opacity,
-        },
-      })
+      // 拠点の柱（立体表示のときだけ高さを持つ）を下に、経路をその上に描く
+      addColumnLayer(map, HUB_COLUMNS_ID)
+      addRouteLayers(map)
     })
 
     // 手で地図を動かしたら、車両を追うのをやめる
@@ -588,9 +531,9 @@ export const LiveMap = () => {
     prevPositionsRef.current = nextPrevMap
 
     // 経路の更新（走行中の車両だけ）。走った区間と残りを描き分ける
-    const traveledSource = map.getSource('routes-traveled') as
+    const traveledSource = map.getSource(ROUTE_IDS.traveledSource) as
       maplibregl.GeoJSONSource | undefined
-    const remainingSource = map.getSource('routes-remaining') as
+    const remainingSource = map.getSource(ROUTE_IDS.remainingSource) as
       maplibregl.GeoJSONSource | undefined
     if (traveledSource && remainingSource) {
       const moving = positions.filter(
