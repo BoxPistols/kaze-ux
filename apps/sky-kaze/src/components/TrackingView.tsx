@@ -36,6 +36,16 @@ import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
+  RECEIVER_CHECK_MAX_ATTEMPTS,
+  hasReceiverPhone,
+  isReceiverVerified,
+  matchesReceiverPhone,
+  phoneLast4,
+  receiverAttemptsOf,
+  recordReceiverMismatch,
+  rememberReceiverVerified,
+} from '~/utils/receiverCheck'
+import {
   formatDayTime,
   hubCity,
   localDay,
@@ -75,6 +85,17 @@ const HANDOVER_LEGEND =
   'お届けの前なら、いつでも選び直せます。選んだ内容はドライバーに伝わります。'
 const HANDOVER_SAVED = '受け取り方法をドライバーに伝えました。'
 const HANDOVER_DEFAULT = '選ばない場合は、対面でお渡しします。'
+
+const RECEIVER_CHECK_LEAD =
+  '受け取り方法を変えるには、お届け先の電話番号の下4桁を入力してください。ご本人以外による変更を防ぐためです。'
+const RECEIVER_CHECK_LABEL = 'お届け先の電話番号（下4桁）'
+const RECEIVER_CHECK_MISMATCH = '番号が一致しません。もう一度お確かめください。'
+const RECEIVER_CHECK_LOCKED =
+  '確認できませんでした。受け取り方法の変更は、追跡番号を添えて発送元へお問い合わせください。'
+const RECEIVER_CHECK_UNAVAILABLE =
+  'お届け先の電話番号が登録されていないため、この画面からは変更できません。追跡番号を添えて発送元へお問い合わせください。'
+/** デモでは届け先の番号を知る手段が無いので、答えを添える（本番では出さない） */
+const SHOWS_DEMO_ANSWER = true
 
 const DISCLAIMER =
   'お届けの日時は交通や天候で前後することがあります。お急ぎのときは、追跡番号を添えて発送元へお問い合わせください。'
@@ -326,6 +347,24 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
  */
 const HandoverChoice = ({ shipment }: { shipment: Shipment }) => {
   const requestHandover = useShipments((s) => s.requestHandover)
+  const [verified, setVerified] = useState(() =>
+    isReceiverVerified(shipment.id)
+  )
+
+  if (!verified) {
+    return (
+      <Panel title='受け取り方法'>
+        <ReceiverCheck
+          shipment={shipment}
+          onVerified={() => {
+            rememberReceiverVerified(shipment.id)
+            setVerified(true)
+          }}
+        />
+      </Panel>
+    )
+  }
+
   return (
     <Panel title='受け取り方法'>
       <ChoiceCardGroup<HandoverMethod>
@@ -338,6 +377,111 @@ const HandoverChoice = ({ shipment }: { shipment: Shipment }) => {
         sx={{ px: 5, pb: 4 }}
       />
     </Panel>
+  )
+}
+
+/**
+ * 受け取り方法を変える前の確認。いまの指定は見せるが、
+ * 変えられるのは届け先の電話番号の下 4 桁を答えた人だけ
+ */
+const ReceiverCheck = ({
+  shipment,
+  onVerified,
+}: {
+  shipment: Shipment
+  onVerified: () => void
+}) => {
+  const [value, setValue] = useState('')
+  // 別の荷物を見て戻っても数え直さない（タブの中で持ち越す）
+  const [attempts, setAttempts] = useState(() =>
+    receiverAttemptsOf(shipment.id)
+  )
+  const [mismatch, setMismatch] = useState(false)
+  const locked = attempts >= RECEIVER_CHECK_MAX_ATTEMPTS
+  const current = HANDOVER_CHOICES.find(
+    (c) => c.method === (shipment.handoverRequest ?? 'in_person')
+  )
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (locked) return
+    if (matchesReceiverPhone(shipment, value)) {
+      onVerified()
+      return
+    }
+    // 保存は副作用なので、state の更新関数の外で 1 回だけ行う
+    const recorded = recordReceiverMismatch(shipment.id)
+    setAttempts((n) => Math.max(n + 1, recorded))
+    setMismatch(true)
+  }
+
+  return (
+    <Box
+      sx={{
+        px: 5,
+        pb: 4,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: 3,
+      }}>
+      <Typography sx={{ fontSize: 14 }}>
+        <Box component='span' sx={{ color: 'text.secondary' }}>
+          現在の指定:{' '}
+        </Box>
+        <Box component='span' sx={{ fontWeight: 700 }}>
+          {current?.label}
+        </Box>
+      </Typography>
+      {!hasReceiverPhone(shipment) ? (
+        // 照合する番号が無い荷物で入力欄を出すと、何を入れても通らない行き止まりになる
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+          {RECEIVER_CHECK_UNAVAILABLE}
+        </Typography>
+      ) : locked ? (
+        <Typography role='alert' sx={{ fontSize: 14 }}>
+          {RECEIVER_CHECK_LOCKED}
+        </Typography>
+      ) : (
+        <>
+          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            {RECEIVER_CHECK_LEAD}
+          </Typography>
+          <Box
+            component='form'
+            onSubmit={handleSubmit}
+            sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+            <CustomTextField
+              label={RECEIVER_CHECK_LABEL}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value)
+                setMismatch(false)
+              }}
+              error={mismatch}
+              helperText={mismatch ? RECEIVER_CHECK_MISMATCH : undefined}
+              // 文字数では縛らない（「78-90」のような区切り入りも受け付け、数字 4 桁かは照合側で見る）
+              inputProps={{
+                inputMode: 'numeric',
+                autoComplete: 'off',
+              }}
+              sx={{ flex: 1, minWidth: 0, maxWidth: 240 }}
+            />
+            {/* ラベルの高さぶん下げて、入力欄と下端を揃える */}
+            <Box sx={{ mt: '28px' }}>
+              <Button type='submit' disabled={!value.trim()}>
+                確認する
+              </Button>
+            </Box>
+          </Box>
+          {SHOWS_DEMO_ANSWER && (
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+              デモのため答えを表示しています:{' '}
+              {phoneLast4(shipment.receiver.phone)}
+            </Typography>
+          )}
+        </>
+      )}
+    </Box>
   )
 }
 

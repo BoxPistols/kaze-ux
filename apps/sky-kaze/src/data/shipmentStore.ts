@@ -21,6 +21,8 @@ export interface NewShipmentInput {
   contents: string
   senderCompany: string
   receiverCompany: string
+  /** 届け先の電話番号。受け取る人が受け取り方法を変えるときの確認に使う */
+  receiverPhone?: string
   originHub: string
   destinationHub: string
   weight: number
@@ -41,12 +43,13 @@ const PICKUP_HOUR = 9
 const adHocCustomer = (
   id: string,
   company: string,
-  type: Customer['type']
+  type: Customer['type'],
+  phone = ''
 ): Customer => ({
   id,
   name: '',
   company: company.trim() || '未登録',
-  phone: '',
+  phone: phone.trim(),
   email: '',
   address: '',
   city: '',
@@ -81,7 +84,12 @@ export const buildShipment = (
     id,
     trackingNo: `KL-${day.replace(/-/g, '')}-${String(seq).padStart(4, '0')}`,
     sender: adHocCustomer(`${id}-from`, input.senderCompany, 'sender'),
-    receiver: adHocCustomer(`${id}-to`, input.receiverCompany, 'receiver'),
+    receiver: adHocCustomer(
+      `${id}-to`,
+      input.receiverCompany,
+      'receiver',
+      input.receiverPhone
+    ),
     originHub: input.originHub,
     destinationHub: input.destinationHub,
     currentHub: input.originHub,
