@@ -20,6 +20,7 @@ import { skyTheme } from './theme/skyTheme'
 import { HeaderBar } from '~/components/HeaderBar'
 import { PrepareView } from '~/components/PrepareView'
 import { ShipmentDrawer } from '~/components/ShipmentDrawer'
+import { startLiveProgressSync } from '~/data/liveProgress'
 import { startShipmentSync } from '~/data/shipmentSync'
 import { useSimulation, type LogEvent } from '~/data/simulation'
 import { parseTrackingHash } from '~/utils/tracking'
@@ -89,6 +90,8 @@ const App = () => {
   // 追跡ページは別のタブで開く。運行管理のタブでの追加・出発・配達が
   // そちらにも伝わるよう、台帳をタブの間でそろえる
   useEffect(() => startShipmentSync(), [])
+  // 走っている車の進み具合も伝える。追跡ページの車がそれに付いて動く
+  useEffect(() => startLiveProgressSync(), [])
 
   // 追跡ページは運行管理の枠（ヘッダー・再生・詳細）を持たない
   if (trackingNo !== null)

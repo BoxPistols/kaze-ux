@@ -19,9 +19,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
+import { ChoiceCardGroup } from '@/components/ui/choice-card'
 import { ICON_SIZE } from '@/components/ui/icon'
 import { STATUS_TONE_SX, type StatusTone } from '@/components/ui/status-badge'
-import { motionOf, sceneEnterSx } from '@/themes/motion'
+import { sceneEnterSx } from '@/themes/motion'
 
 import { IDENTIFIER_SX } from './dataTableSx'
 import { JourneyScene } from './JourneyScene'
@@ -30,7 +31,9 @@ import { Panel } from './Panel'
 import type { SvgIconComponent } from '@mui/icons-material'
 import type { HandoverMethod, Shipment } from '~/data/logistics'
 
+import { liveProgressOf, useLiveProgress } from '~/data/liveProgress'
 import { useShipments } from '~/data/shipmentStore'
+import { useSimulation } from '~/data/simulation'
 import { HANDOVER_ICON } from '~/utils/iconMeta'
 import {
   formatDayTime,
@@ -57,6 +60,16 @@ const HEADLINE_ICON: Record<StatusTone, SvgIconComponent> = {
   error: ErrorOutlineIcon,
   neutral: ScheduleIcon,
 }
+
+const HANDOVER_OPTIONS = HANDOVER_CHOICES.map((choice) => {
+  const Icon = HANDOVER_ICON[choice.method]
+  return {
+    value: choice.method,
+    label: choice.label,
+    description: choice.detail,
+    icon: <Icon />,
+  }
+})
 
 const HANDOVER_LEGEND =
   'お届けの前なら、いつでも選び直せます。選んだ内容はドライバーに伝わります。'
@@ -168,6 +181,19 @@ export const TrackingView = ({ trackingNo }: TrackingViewProps) => {
 
 // ── 見つかった荷物 ────────────────────────────────
 
+/**
+ * この荷物の走行の進み具合（0〜1）。車に載っていなければ null。
+ * 運行管理のタブが動いていればその値、無ければこのタブの
+ * 止まったままの値（運行管理の地図の最初の位置と同じ）を使う
+ */
+const useShipmentLiveProgress = (shipmentId: string): number | null => {
+  const remote = useLiveProgress((s) => s.remote?.[shipmentId]?.progress)
+  const remoteKnown = useLiveProgress((s) => s.remote !== null)
+  const positions = useSimulation((s) => s.positions)
+  if (remoteKnown) return remote ?? null
+  return liveProgressOf(positions)[shipmentId]?.progress ?? null
+}
+
 const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
   const headline = trackingHeadline(shipment, localDay(new Date()))
   // 届かずに終わった荷物は、運行管理の画面と同じ絵（戻る矢印・取消）で示す
@@ -181,6 +207,7 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
   const origin = hubCity(shipment.originHub)
   const destination = hubCity(shipment.destinationHub)
   const milestones = consigneeMilestones(shipment)
+  const liveProgress = useShipmentLiveProgress(shipment.id)
 
   return (
     <Box
@@ -226,7 +253,7 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
       <JourneyScene
         origin={origin}
         destination={destination}
-        progress={trackingProgress(shipment)}
+        progress={trackingProgress(shipment, liveProgress)}
         stage={routeStage(shipment)}
         label={`${origin}から${destination}までの道のり。${headline.title}`}
       />
@@ -295,132 +322,21 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
 
 /**
  * 受け取り方法を選ぶ。選んだ内容はその場で台帳に入り、
- * 運行管理の画面（別のタブ）にも伝わる。
- *
- * 見た目はカードだが、中身は本物のラジオボタン。矢印キーで選べて、
- * 読み上げでも「3 つのうち 1 つを選ぶ」と伝わる
+ * 運行管理の画面（別のタブ）にも伝わる
  */
 const HandoverChoice = ({ shipment }: { shipment: Shipment }) => {
   const requestHandover = useShipments((s) => s.requestHandover)
-  const selected: HandoverMethod = shipment.handoverRequest ?? 'in_person'
-  const groupName = `handover-${shipment.id}`
-
   return (
     <Panel title='受け取り方法'>
-      <Box
-        component='fieldset'
-        sx={{ m: 0, px: 5, pb: 4, border: 0, minWidth: 0 }}>
-        <Box
-          component='legend'
-          sx={{ p: 0, mb: 3, fontSize: 14, color: 'text.secondary' }}>
-          {HANDOVER_LEGEND}
-        </Box>
-        <Box
-          sx={{
-            // 横に 3 つ並べると 1 枚が狭く、説明文が数文字ごとに折り返す。
-            // どの幅でも縦に並べる
-            display: 'grid',
-            gap: 2,
-          }}>
-          {HANDOVER_CHOICES.map((choice) => {
-            const Icon = HANDOVER_ICON[choice.method]
-            const checked = choice.method === selected
-            return (
-              <Box
-                component='label'
-                key={choice.method}
-                sx={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 2.5,
-                  p: 3,
-                  borderRadius: 2,
-                  border: 1,
-                  borderColor: checked ? 'primary.main' : 'divider',
-                  // 選んだ印は枠の色だけに頼らない。内側の線で太くし、
-                  // 下でチェックの絵も出す
-                  boxShadow: (theme) =>
-                    checked
-                      ? `inset 0 0 0 1px ${theme.palette.primary.main}`
-                      : 'none',
-                  cursor: 'pointer',
-                  transition: motionOf(
-                    ['border-color', 'box-shadow'],
-                    'micro',
-                    'standard'
-                  ),
-                  '&:hover': { borderColor: 'primary.main' },
-                  '&:has(input:focus-visible)': {
-                    outline: 2,
-                    outlineColor: 'primary.main',
-                    outlineOffset: 2,
-                  },
-                }}>
-                <Box
-                  component='input'
-                  type='radio'
-                  name={groupName}
-                  value={choice.method}
-                  checked={checked}
-                  onChange={() => requestHandover(shipment.id, choice.method)}
-                  sx={{
-                    // 見えなくするが、キーボードと読み上げには残す
-                    position: 'absolute',
-                    opacity: 0,
-                    width: 1,
-                    height: 1,
-                    m: 0,
-                    inset: 0,
-                    cursor: 'pointer',
-                  }}
-                />
-                <Icon
-                  aria-hidden='true'
-                  sx={{
-                    fontSize: ICON_SIZE.feature,
-                    color: checked ? 'primary.main' : 'text.secondary',
-                    flexShrink: 0,
-                  }}
-                />
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
-                    {choice.label}
-                  </Typography>
-                  <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                    {choice.detail}
-                  </Typography>
-                </Box>
-                {checked ? (
-                  <RadioButtonCheckedIcon
-                    aria-hidden='true'
-                    sx={{
-                      fontSize: ICON_SIZE.control,
-                      color: 'primary.main',
-                      flexShrink: 0,
-                    }}
-                  />
-                ) : (
-                  <RadioButtonUncheckedIcon
-                    aria-hidden='true'
-                    sx={{
-                      fontSize: ICON_SIZE.control,
-                      color: 'text.disabled',
-                      flexShrink: 0,
-                    }}
-                  />
-                )}
-              </Box>
-            )
-          })}
-        </Box>
-        {/* 選び直した結果を、読み上げにも伝える */}
-        <Typography
-          role='status'
-          sx={{ mt: 3, fontSize: 13, color: 'text.secondary' }}>
-          {shipment.handoverRequest ? HANDOVER_SAVED : HANDOVER_DEFAULT}
-        </Typography>
-      </Box>
+      <ChoiceCardGroup<HandoverMethod>
+        legend={HANDOVER_LEGEND}
+        name={`handover-${shipment.id}`}
+        options={HANDOVER_OPTIONS}
+        value={shipment.handoverRequest ?? 'in_person'}
+        onChange={(method) => requestHandover(shipment.id, method)}
+        status={shipment.handoverRequest ? HANDOVER_SAVED : HANDOVER_DEFAULT}
+        sx={{ px: 5, pb: 4 }}
+      />
     </Panel>
   )
 }
