@@ -15,7 +15,7 @@
     },
     {
       "app": "sky-kaze",
-      "dsUse": 31,
+      "dsUse": 39,
       "bypass": 0,
       "rate": 100
     },
@@ -27,7 +27,7 @@
     }
   ],
   "totals": {
-    "dsUse": 217,
+    "dsUse": 225,
     "bypass": 0,
     "rate": 100
   },
