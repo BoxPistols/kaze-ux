@@ -69,6 +69,9 @@ const RestaurantPage = lazy(() =>
   import('~/pages/RestaurantPage').then((m) => ({ default: m.RestaurantPage }))
 )
 
+/** React Router v7 の挙動を先取りする（未指定だと開発時に警告が出続ける） */
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true }
+
 /** トーストをヘッダーの下に出すための余白 */
 const TOAST_OFFSET = { top: HEADER_HEIGHT + 8 }
 
@@ -417,7 +420,7 @@ const App = () => {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <HashRouter>
+      <HashRouter future={ROUTER_FUTURE}>
         <AppContent mode={mode} onToggleMode={toggleMode} />
       </HashRouter>
     </ThemeProvider>

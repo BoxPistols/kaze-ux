@@ -4,7 +4,7 @@ import AddIcon from '@mui/icons-material/Add'
 import SearchIcon from '@mui/icons-material/Search'
 import SearchOffIcon from '@mui/icons-material/SearchOff'
 import TableRowsIcon from '@mui/icons-material/TableRows'
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { Box, Button, Stack, TextField, Typography } from '@mui/material'
 import {
   DataGrid,
   type GridColDef,
@@ -59,8 +59,23 @@ const CustomToolbar = ({
           type='search'
           size='small'
           placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
           style={{ width: SEARCH_FIELD_WIDTH, maxWidth: '100%' }}
+          // 既定の入力欄は ref を props で受ける作り（React 19 前提）で、
+          // React 18 では警告が出て ref も届かない。入力要素へ自分で渡す
+          // 名前は外枠ではなく入力要素に付ける（外枠に付けても読み上げられない）
+          render={({ ref, slotProps, ...fieldProps }) => (
+            <TextField
+              {...fieldProps}
+              inputRef={ref}
+              slotProps={{
+                ...slotProps,
+                htmlInput: {
+                  ...slotProps?.htmlInput,
+                  'aria-label': searchPlaceholder,
+                },
+              }}
+            />
+          )}
           slotProps={{
             input: {
               startAdornment: (

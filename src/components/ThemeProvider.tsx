@@ -1,6 +1,6 @@
 import { CssBaseline, useMediaQuery } from '@mui/material'
 import {
-  Experimental_CssVarsProvider as CssVarsProvider,
+  ThemeProvider as MuiThemeProvider,
   StyledEngineProvider,
   useColorScheme,
 } from '@mui/material/styles'
@@ -13,7 +13,7 @@ import type { ThemeMode } from '../types/theme'
 import type { Theme } from '@mui/material/styles'
 
 /**
- * CssVarsProvider 内部でモード変更をHTML属性に同期するコンポーネント
+ * ThemeProvider 内部でモード変更をHTML属性に同期するコンポーネント
  * Tailwind CSS の .dark クラスと data-theme 属性を管理
  */
 const ThemeSync = ({ children }: { children: ReactNode }) => {
@@ -48,8 +48,8 @@ export interface ThemeProviderProps {
 }
 
 /**
- * MUI 6 CssVarsProvider ベースのテーマプロバイダー
- * colorSchemes を含む統合テーマを使用し、モード切替を CssVarsProvider に委譲
+ * CSS 変数ベースのテーマプロバイダー（MUI の ThemeProvider が CssVarsProvider を兼ねる）
+ * colorSchemes を含む統合テーマを使用し、モード切替を MUI に委譲
  */
 export const ThemeProvider = ({
   children,
@@ -58,10 +58,10 @@ export const ThemeProvider = ({
 }: ThemeProviderProps) => {
   return (
     <StyledEngineProvider injectFirst>
-      <CssVarsProvider theme={theme} defaultMode={defaultMode}>
+      <MuiThemeProvider theme={theme} defaultMode={defaultMode}>
         <CssBaseline enableColorScheme />
         <ThemeSync>{children}</ThemeSync>
-      </CssVarsProvider>
+      </MuiThemeProvider>
     </StyledEngineProvider>
   )
 }
