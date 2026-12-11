@@ -1004,7 +1004,9 @@ const Footer = () => (
 const KazeSkeleton = () => (
   <>
     <style>{scopedCss}</style>
-    <div data-kaze-skeleton>
+    {/* sb-unstyled: Storybook の見出し装飾（色・余白の !important）を
+        この面に当てない。見出しは自前の書体・色・余白で組んでいる */}
+    <div data-kaze-skeleton className='sb-unstyled'>
       <Hero />
       <TypographySection />
       <ColorSection />
