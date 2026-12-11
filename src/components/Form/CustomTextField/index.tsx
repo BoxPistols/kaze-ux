@@ -145,9 +145,6 @@ const CustomTextField = ({
           'aria-label': required ? common.requiredLabel(label) : label,
           style: {
             ...(inputProps?.style as CSSProperties),
-            paddingTop: size === 'small' ? '8px' : '10px',
-            paddingBottom: size === 'small' ? '6px' : '8px',
-            height: 'auto',
           },
         }}
       />

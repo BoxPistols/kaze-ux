@@ -7,10 +7,13 @@ import {
   createTheme,
 } from '@mui/material/styles'
 
+import type {} from '@mui/x-date-pickers/themeAugmentation'
+
 import {
   breakpointValues,
   containerMaxWidth,
   muiBreakpoints,
+  touchTargets,
 } from './breakpoints'
 import {
   ON_SURFACE_INKS,
@@ -25,6 +28,12 @@ import {
   createShadows,
   elevation,
 } from './elevation'
+import {
+  FIELD_BLOCK_PADDING,
+  FIELD_CHIP_BLOCK_PADDING,
+  FIELD_HEIGHT,
+  FIELD_OPTICAL_NUDGE,
+} from './field'
 import { createFocusVisibleOverrides } from './focus'
 import {
   createMotionCssVars,
@@ -276,17 +285,109 @@ const componentStyles = {
     defaultProps: {
       size: 'small',
     },
+    styleOverrides: {
+      // Select の表示部は input ではなく div。input と同じ高さにし、
+      // 行の高さを箱の高さに合わせて文字を中央へ置く
+      select: {
+        '&.MuiOutlinedInput-input': {
+          height: 'auto',
+          minHeight: FIELD_HEIGHT.medium,
+          // 下の光学補正（余白）の分を引く。引かないと箱が補正の分だけ高くなる
+          lineHeight: `${FIELD_HEIGHT.medium - FIELD_OPTICAL_NUDGE * 2}px`,
+          '&.MuiInputBase-inputSizeSmall': {
+            minHeight: FIELD_HEIGHT.small,
+            lineHeight: `${FIELD_HEIGHT.small - FIELD_OPTICAL_NUDGE * 2}px`,
+          },
+          // 複数選択はチップが折り返すので、行の高さではなく flex で中央へ
+          '&.MuiSelect-multiple': {
+            display: 'flex',
+            alignItems: 'center',
+            lineHeight: 'inherit',
+            paddingTop: FIELD_CHIP_BLOCK_PADDING,
+            paddingBottom: FIELD_CHIP_BLOCK_PADDING,
+          },
+        },
+      },
+    },
   },
   // Autocomplete: デフォルトサイズsmall
   MuiAutocomplete: {
     defaultProps: {
       size: 'small',
     },
+    styleOverrides: {
+      // MUI は枠（root）と input の両方に余白を持たせている。枠の余白は
+      // チップの折り返しに要る分だけ残し、input は残りの高さを埋める
+      root: {
+        '& .MuiOutlinedInput-root.MuiOutlinedInput-root': {
+          paddingTop: FIELD_CHIP_BLOCK_PADDING,
+          paddingBottom: FIELD_CHIP_BLOCK_PADDING,
+          '& .MuiAutocomplete-input': {
+            height: FIELD_HEIGHT.medium - FIELD_CHIP_BLOCK_PADDING * 2,
+            paddingTop: 0,
+            paddingBottom: FIELD_OPTICAL_NUDGE * 2,
+          },
+          '&.MuiInputBase-sizeSmall .MuiAutocomplete-input': {
+            height: FIELD_HEIGHT.small - FIELD_CHIP_BLOCK_PADDING * 2,
+          },
+        },
+      },
+    },
   },
-  // OutlinedInput: ラベル分離時のnotch（切り欠き）を非表示
+  // OutlinedInput: 高さを先に決め、文字は箱の中央に置く（field.ts）
   MuiOutlinedInput: {
     styleOverrides: {
+      root: {
+        minHeight: FIELD_HEIGHT.medium,
+        '&.MuiInputBase-sizeSmall': {
+          minHeight: FIELD_HEIGHT.small,
+        },
+        // 複数行は行数で高さが決まる。余白だけ上下で揃える
+        '&.MuiInputBase-multiline': {
+          paddingTop: FIELD_BLOCK_PADDING,
+          paddingBottom: FIELD_BLOCK_PADDING,
+        },
+      },
+      input: {
+        // 1 行の input は、高さを与えればブラウザが文字を中央に置く。
+        // 上下の余白で合わせない
+        '&:not(.MuiInputBase-inputMultiline)': {
+          boxSizing: 'border-box',
+          height: FIELD_HEIGHT.medium,
+          paddingTop: 0,
+          // 下にだけ余白を足すと、中央に置かれた文字がその半分だけ上がる
+          paddingBottom: FIELD_OPTICAL_NUDGE * 2,
+          '&.MuiInputBase-inputSizeSmall': {
+            height: FIELD_HEIGHT.small,
+          },
+        },
+      },
       notchedOutline: {
+        // MUI は切り欠き（legend）の分だけ枠を上へ 5px 伸ばしている。
+        // 切り欠きを消すなら伸ばしも戻す。残すと枠の上だけ余白が広く、
+        // 文字が下に寄って見える
+        top: 0,
+        '& legend': {
+          display: 'none',
+        },
+      },
+    },
+  },
+  // 日付ピッカーの入力欄は OutlinedInput とは別の部品。同じ寸法に揃える
+  MuiPickersOutlinedInput: {
+    styleOverrides: {
+      root: {
+        minHeight: FIELD_HEIGHT.medium,
+        '&.MuiPickersInputBase-sizeSmall': {
+          minHeight: FIELD_HEIGHT.small,
+        },
+      },
+      sectionsContainer: {
+        paddingTop: 0,
+        paddingBottom: FIELD_OPTICAL_NUDGE,
+      },
+      notchedOutline: {
+        top: 0,
         '& legend': {
           display: 'none',
         },
@@ -404,6 +505,10 @@ const componentStyles = {
   MuiListItemButton: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
+        // 一覧の項目は隣り合うので、指で操作する端末では項目自体を高くする
+        [COARSE_POINTER_QUERY]: {
+          minHeight: touchTargets.minimum,
+        },
         '&:hover': {
           backgroundColor: theme.palette.action.hover,
         },

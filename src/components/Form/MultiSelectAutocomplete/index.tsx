@@ -255,10 +255,6 @@ export const MultiSelectAutocomplete = ({
               'aria-label': required ? common.requiredLabel(label) : label,
             }}
             sx={{
-              '& .MuiInputBase-root': {
-                paddingTop: size === 'small' ? '4px' : '6px',
-                paddingBottom: size === 'small' ? '4px' : '6px',
-              },
               '& .MuiAutocomplete-tag': {
                 margin: '2px',
               },

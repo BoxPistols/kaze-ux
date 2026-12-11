@@ -403,9 +403,6 @@ export const CustomSelect = ({
             color: theme.palette.text.secondary,
           },
           '& .MuiSelect-select': {
-            paddingTop: size === 'small' ? '8px' : '10px',
-            paddingBottom: size === 'small' ? '6px' : '8px',
-            height: 'auto',
             paddingRight:
               clearable && hasValue(value, multiple)
                 ? `${CONSTANTS.CLEAR_BUTTON_SPACE}px`

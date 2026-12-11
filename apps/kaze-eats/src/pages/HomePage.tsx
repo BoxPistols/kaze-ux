@@ -47,6 +47,8 @@ const QUICK_FILTER_OPTIONS: { id: QuickFilter; label: string }[] = [
 
 /** 「もう一度注文」に出す件数 */
 const REORDER_LIMIT = 3
+/** 「Order again」のカード 1 枚に要る最小幅 */
+const REORDER_CARD_MIN_WIDTH = 280
 
 const PAGE_SX = {
   maxWidth: 1200,
@@ -257,7 +259,9 @@ export const HomePage = () => {
             sx={{
               display: 'grid',
               gap: 3,
-              gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
+              // 幅に入る数だけ並べる。固定の 3 列だと、タブレット幅で中身が列を押し広げて
+              // ページごと横にはみ出す
+              gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${REORDER_CARD_MIN_WIDTH}px), 1fr))`,
             }}>
             {pastOrders.map((order) => (
               <Box

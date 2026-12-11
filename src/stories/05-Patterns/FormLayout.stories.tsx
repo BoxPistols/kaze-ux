@@ -39,6 +39,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
  * テーマ設定:
  * - InputLabel: shrink が常に true、position は static（ラベルはフィールド上部に固定、アニメーションなし）
  * - OutlinedInput: notch（legend の切り欠き）が非表示
+ * - 入力欄の高さ: small 36px / medium 40px に統一（`src/themes/field.ts`）。
+ *   上下の余白ではなく高さで決め、文字は箱の見た目の中央に置く
  * - FormLabel: 必須マーク（アスタリスク）が error.main カラー
  */
 const meta: Meta = {

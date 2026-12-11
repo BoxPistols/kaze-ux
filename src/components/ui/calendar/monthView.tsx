@@ -237,6 +237,8 @@ export const MonthView = ({
                           // 狭いマスに題名まで入れると「10:0…」と時刻すら読めない。
                           // 時刻だけを欠けずに出し、題名は日表示や詳細で読む
                           [NARROW_CELL_QUERY]: {
+                            // 畳んだ題名（absolute）の基準をこの札にする
+                            position: 'relative',
                             px: '1px',
                             textAlign: 'center',
                             textOverflow: 'clip',
@@ -248,6 +250,7 @@ export const MonthView = ({
                               overflow: 'hidden',
                               clipPath: 'inset(50%)',
                               whiteSpace: 'nowrap',
+                              pointerEvents: 'none',
                             },
                           },
                         }}>

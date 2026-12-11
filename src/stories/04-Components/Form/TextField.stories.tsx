@@ -102,6 +102,14 @@ const PasswordToggle = (args: TextFieldProps) => {
 
 export const WithIcons: Story = {
   name: 'アイコン付き',
+  parameters: {
+    docs: {
+      // slotProps の中の JSX 要素を、ソース生成が普通のオブジェクトとして
+      // 延々とたどり、プレビューが固まる。描画結果からではなく、
+      // 書いたコードをそのまま表示させる
+      source: { type: 'code' },
+    },
+  },
   render: (args) => (
     <Stack spacing={3} sx={{ maxWidth: 400 }}>
       <TextField
