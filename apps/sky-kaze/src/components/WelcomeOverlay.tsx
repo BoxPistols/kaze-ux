@@ -10,7 +10,7 @@ import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing } from '@/themes/motion'
 
 import { useSimulation } from '~/data/simulation'
-import { MONITOR_LAYER } from '~/utils/panelStyles'
+import { MONITOR_LAYER, SHORT_LANDSCAPE_QUERY } from '~/utils/panelStyles'
 
 export const WelcomeOverlay = () => {
   const isPlaying = useSimulation((s) => s.isPlaying)
@@ -35,6 +35,8 @@ export const WelcomeOverlay = () => {
         alignItems: 'flex-end',
         justifyContent: 'center',
         pb: { xs: '188px', md: '100px' },
+        // 横向きのスマホでは操作バーが 1 段なので、PC と同じ高さでよい
+        [`@media ${SHORT_LANDSCAPE_QUERY}`]: { pb: '100px' },
         pointerEvents: 'none',
       }}>
       <Box
