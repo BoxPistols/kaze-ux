@@ -28,3 +28,12 @@ export const FIELD_CHIP_BLOCK_PADDING = 2
  * フォントを替えたら測り直すこと。
  */
 export const FIELD_OPTICAL_NUDGE = 1
+
+/** ラベルと枠、枠と補足文（helper text）の間隔（px）。上下で同じ値にする */
+export const FIELD_TEXT_GAP = 4
+
+/**
+ * 補足文の行の高さ。MUI 既定の 1.2 は、日本語が折り返すと行どうしが
+ * 詰まって読みにくい
+ */
+export const FIELD_HELPER_LINE_HEIGHT = 1.5

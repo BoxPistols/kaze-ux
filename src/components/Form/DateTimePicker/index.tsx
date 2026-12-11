@@ -144,9 +144,7 @@ export const DateTimePicker = ({
 
         {/* ヘルパーテキスト */}
         {helperText && (
-          <FormHelperText error={error} sx={{ mx: 0, mt: 0.5 }}>
-            {helperText}
-          </FormHelperText>
+          <FormHelperText error={error}>{helperText}</FormHelperText>
         )}
       </Box>
     </LocalizationProvider>

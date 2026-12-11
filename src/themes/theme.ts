@@ -33,6 +33,8 @@ import {
   FIELD_CHIP_BLOCK_PADDING,
   FIELD_HEIGHT,
   FIELD_OPTICAL_NUDGE,
+  FIELD_HELPER_LINE_HEIGHT,
+  FIELD_TEXT_GAP,
 } from './field'
 import { createFocusVisibleOverrides } from './focus'
 import {
@@ -238,8 +240,18 @@ const componentStyles = {
   MuiFormHelperText: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
+        // ラベルを枠の外・左端に出しているので、補足文も同じ左端に揃える。
+        // MUI 既定は枠の中の文字に合わせて左右へ 14px 寄せている
+        marginTop: FIELD_TEXT_GAP,
+        marginLeft: 0,
+        marginRight: 0,
+        lineHeight: FIELD_HELPER_LINE_HEIGHT,
         '&.Mui-error': { color: theme.palette.error.textContrast },
       }),
+      contained: {
+        marginLeft: 0,
+        marginRight: 0,
+      },
     },
   },
   // フォームラベル: 分離スタイル（アニメーションなし、常に上部固定）
@@ -256,7 +268,7 @@ const componentStyles = {
         fontSize: fontSizesVariant.md,
         fontWeight: 400,
         color: theme.palette.text.primary,
-        marginBottom: 4,
+        marginBottom: FIELD_TEXT_GAP,
         '&.Mui-focused': {
           color: theme.palette.text.primary,
         },

@@ -192,8 +192,11 @@
     padding: 2px 4px;
   }
 
-  /* List styles */
-  ul {
+  /* List styles
+     docs の本文のリストだけ。範囲を絞らずに書いていたため、Story の中の
+     MUI List（Menu / Drawer 等の ul）にまで上の余白を !important で
+     足していた */
+  .sbdocs-wrapper ul:not(.docs-story *) {
     margin-top: 0.25em !important;
   }
 
@@ -226,8 +229,11 @@
     color: var(--color-Storybook);
   }
 
-  /* Details and summary styles */
-  summary {
+  /* Details and summary styles
+     docs の本文の折りたたみだけ。範囲を絞らずに書いていたため、地図の
+     帰属表示（MapLibre の details / summary）まで背景・余白・文字色を
+     塗り替えていた */
+  .sbdocs-wrapper summary:not(.docs-story *) {
     font-size: 14px;
     line-height: 1.75;
     color: var(--color-TextSecondary);
@@ -236,19 +242,19 @@
     transition: 0.3s;
   }
 
-  summary:focus {
+  .sbdocs-wrapper summary:not(.docs-story *):focus {
     outline: none;
   }
 
-  summary:hover {
+  .sbdocs-wrapper summary:not(.docs-story *):hover {
     color: var(--color-Mui);
   }
 
-  summary::-webkit-details-marker {
+  .sbdocs-wrapper summary:not(.docs-story *)::-webkit-details-marker {
     display: none;
   }
 
-  details {
+  .sbdocs-wrapper details:not(.docs-story *) {
     border-radius: 8px;
     margin-bottom: 8px;
     background-color: #00000008;
@@ -256,12 +262,12 @@
     transition: 0.3s;
   }
 
-  details:hover {
+  .sbdocs-wrapper details:not(.docs-story *):hover {
     color: var(--color-Mui);
     background-color: #00000010;
   }
 
-  details[open] summary ~ * {
+  .sbdocs-wrapper details:not(.docs-story *)[open] summary ~ * {
     transition: 0.3s;
   }
 
@@ -369,7 +375,21 @@
     overflow: hidden;
   }
   /* Table */
-  :where(p:not(.sb-anchor, .sb-unstyled, .sb-unstyled p)) {
+  /*
+   * docs の本文の段落だけに効かせる。範囲を絞らずに書いていたため、
+   * Story の中の <p>（MUI の補足文・Typography など）まで行間 1.25 と
+   * 上下 0.5em の余白を強制され、アプリと違う見た目で表示されていた
+   */
+  :where(
+    .sbdocs-wrapper
+      p:not(
+        .sb-anchor,
+        .sb-unstyled,
+        .sb-unstyled p,
+        .docs-story p,
+        .sb-story p
+      )
+  ) {
     margin: 0.5em 0 !important;
     line-height: 1.25 !important;
   }
