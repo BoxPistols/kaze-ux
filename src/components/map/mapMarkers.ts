@@ -131,15 +131,15 @@ export interface PlaceMarker {
 }
 
 /**
- * 場所（拠点など）の名札。「点 + 名前 + 数」。
- * 丸の中に略号を詰めると読めないので、名前はそのまま出す
- */
-/**
  * 名札の見た目の下端から、押せる領域の下端までの余白。
  * 地図に anchor: 'bottom' で置くとき、この分だけ下げると名札の位置が合う
  */
 export const PLACE_MARKER_INSET = (mapMarker.size - mapMarker.placeHeight) / 2
 
+/**
+ * 場所（拠点など）の名札。「点 + 名前 + 数」。
+ * 丸の中に略号を詰めると読めないので、名前はそのまま出す
+ */
 export const createPlaceMarker = ({
   label,
   color,
