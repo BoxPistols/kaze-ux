@@ -500,6 +500,10 @@ const buildMapTokens = (): TokenGroup => {
         '選んだ対象の輪の太さ。色に頼らず見分ける'
       ),
       pulseDuration: ms(mapMarker.pulse.duration, '異常を知らせる輪の 1 周'),
+      placeHeight: dimensionToken(
+        mapMarker.placeHeight,
+        '場所の名札の見た目の高さ'
+      ),
       labelFontSize: dimensionToken(mapMarker.labelFontSize, '名札の文字'),
     },
   }

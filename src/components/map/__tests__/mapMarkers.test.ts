@@ -57,7 +57,13 @@ describe('createPlaceMarker', () => {
     expect(element.getAttribute('role')).toBe('button')
     expect(element.getAttribute('aria-label')).toBe('東京センター（基幹）')
 
-    const count = element.lastElementChild as HTMLElement
+    // 見た目の名札は細いまま、押せる領域だけ 44px を保つ
+    expect(element.style.minHeight).toBe(`${mapMarker.size}px`)
+    expect(element.style.minWidth).toBe(`${mapMarker.size}px`)
+    const pill = element.firstElementChild as HTMLElement
+    expect(pill.style.height).toBe(`${mapMarker.placeHeight}px`)
+
+    const count = pill.lastElementChild as HTMLElement
     expect(count.style.display).toBe('none')
     setCount('3件')
     expect(count.textContent).toBe('3件')

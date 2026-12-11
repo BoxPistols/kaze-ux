@@ -34,6 +34,8 @@ export interface MapMarkerPalette {
 const STYLE_ID = 'kaze-map-marker-style'
 const CLASS = {
   root: 'kaze-map-marker',
+  place: 'kaze-map-marker-place',
+  pill: 'kaze-map-marker-pill',
   pulse: 'kaze-map-marker-pulse',
   heading: 'kaze-map-marker-heading',
   headingTip: 'kaze-map-marker-heading-tip',
@@ -66,6 +68,11 @@ const ensureStyle = (doc: Document) => {
       outline: 2px solid var(${FOCUS_VAR});
       outline-offset: 2px;
       border-radius: 9999px;
+    }
+    .${CLASS.place}:focus-visible { outline: none; }
+    .${CLASS.place}:focus-visible > .${CLASS.pill} {
+      outline: 2px solid var(${FOCUS_VAR});
+      outline-offset: 2px;
     }
     .${CLASS.pulse} {
       animation: ${CLASS.pulse} ${mapMarker.pulse.duration}ms ease-out infinite;
@@ -124,6 +131,12 @@ export interface PlaceMarker {
 }
 
 /**
+ * 名札の見た目の下端から、押せる領域の下端までの余白。
+ * 地図に anchor: 'bottom' で置くとき、この分だけ下げると名札の位置が合う
+ */
+export const PLACE_MARKER_INSET = (mapMarker.size - mapMarker.placeHeight) / 2
+
+/**
  * 場所（拠点など）の名札。「点 + 名前 + 数」。
  * 丸の中に略号を詰めると読めないので、名前はそのまま出す
  */
@@ -135,17 +148,26 @@ export const createPlaceMarker = ({
   onActivate,
 }: PlaceMarkerOptions): PlaceMarker => {
   ensureStyle(document)
+  // 外側は押せる領域（44px）、内側が見た目の名札。
+  // 名札そのものを太らせると地図を隠すので、透明な領域だけを広げる
   const element = document.createElement('div')
-  element.className = CLASS.root
+  element.className = `${CLASS.root} ${CLASS.place}`
   element.style.cssText = `
-    display:flex;align-items:center;gap:5px;cursor:pointer;
-    padding:2px 8px 2px 5px;border-radius:9999px;
-    background:${palette.surface};color:${palette.onSurface};
-    border:1px solid ${palette.edge};
-    font-size:${mapMarker.labelFontSize}px;font-weight:700;line-height:18px;
-    white-space:nowrap;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    min-width:${mapMarker.size}px;min-height:${mapMarker.size}px;
   `
   element.style.setProperty(FOCUS_VAR, palette.focus)
+  const pill = document.createElement('span')
+  pill.className = CLASS.pill
+  pill.style.cssText = `
+    display:flex;align-items:center;gap:5px;box-sizing:border-box;
+    height:${mapMarker.placeHeight}px;padding:0 8px 0 5px;
+    border-radius:9999px;white-space:nowrap;
+    font-size:${mapMarker.labelFontSize}px;font-weight:700;
+  `
+  pill.style.background = palette.surface
+  pill.style.color = palette.onSurface
+  pill.style.border = `1px solid ${palette.edge}`
   const dot = document.createElement('span')
   dot.style.cssText = `
     width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;
@@ -155,7 +177,8 @@ export const createPlaceMarker = ({
     display:none;font-family:${MONO_FONT};font-weight:400;
     padding-left:5px;border-left:1px solid ${palette.divider};
   `
-  element.append(dot, label, count)
+  pill.append(dot, label, count)
+  element.appendChild(pill)
   element.setAttribute('role', 'button')
   // popup の有無に関わらず Tab で届くようにする
   element.tabIndex = 0
