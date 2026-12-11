@@ -1,5 +1,7 @@
 import { create } from '@storybook/theming'
-import { addons } from 'storybook/manager-api'
+import { createElement } from 'react'
+import { IconButton } from 'storybook/internal/components'
+import { addons, types, useStorybookApi } from 'storybook/manager-api'
 
 import type { State } from 'storybook/manager-api'
 
@@ -64,7 +66,12 @@ const kazeTheme = create({
  * 開いても「This story has no controls」が出るだけになる。最初に開く画面の
  * 下半分がそれで埋まっていたので、読み物では出さない
  */
-const READING_STORY_PREFIXES = ['overview-', 'guide-']
+const READING_STORY_PREFIXES = [
+  'overview-',
+  'guide-',
+  // 意図検索も操作するのは本文の入力欄だけで、Controls は空になる
+  'tools-intent-search-',
+]
 
 addons.setConfig({
   theme: kazeTheme,
@@ -80,4 +87,33 @@ addons.setConfig({
     showRoots: true,
     collapsedRoots: [],
   },
+})
+
+/**
+ * 意図検索への入口。サイドバーの最下段（Tools）だけでは見つからないので、
+ * どのページからでも押せるツールバーに置く
+ */
+const INTENT_SEARCH_STORY_ID = 'tools-intent-search--default'
+const INTENT_SEARCH_LABEL = '意図検索'
+const INTENT_SEARCH_HINT = 'やりたいことから部品を探す'
+
+const IntentSearchTool = () => {
+  const api = useStorybookApi()
+  return createElement(
+    IconButton,
+    {
+      title: INTENT_SEARCH_HINT,
+      'aria-label': `${INTENT_SEARCH_LABEL}（${INTENT_SEARCH_HINT}）`,
+      onClick: () => api.selectStory(INTENT_SEARCH_STORY_ID),
+    },
+    INTENT_SEARCH_LABEL
+  )
+}
+
+addons.register('kaze/intent-search', () => {
+  addons.add('kaze/intent-search/tool', {
+    type: types.TOOL,
+    title: INTENT_SEARCH_LABEL,
+    render: IntentSearchTool,
+  })
 })

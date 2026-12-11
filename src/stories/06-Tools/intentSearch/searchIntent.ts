@@ -35,6 +35,8 @@ const MAX_COMPONENTS = 6
 const KEYWORD_WEIGHT = 2
 const OVERLAP_WEIGHT = 3
 const NAME_HIT_SCORE = 6
+/** 重なりの満点（OVERLAP_WEIGHT）と部分一致を足しても届かない点 */
+const EXACT_NAME_SCORE = 100
 const MAX_KEYWORD_LENGTH = 4
 /** 先頭の候補の点に対して、これ未満の割合の候補は出さない */
 const RELATIVE_CUTOFF = 0.6
@@ -97,8 +99,12 @@ const scoreComponent = (
   // 1 文字の問いで全部品が当たるのを避ける
   const nameHit =
     query.length >= 2 && (query.includes(name) || name.includes(query))
+  // 名前をそのまま打ったなら、それが答え。部分一致（Button と
+  // ButtonGroup など）や説明文の重なりより必ず上に置く
+  const exactHit = query === name
   const description = normalize(component.description ?? '')
   return (
+    (exactHit ? EXACT_NAME_SCORE : 0) +
     (nameHit ? NAME_HIT_SCORE : 0) +
     overlap(queryGrams, bigrams(description)) * OVERLAP_WEIGHT
   )

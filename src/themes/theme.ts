@@ -298,14 +298,6 @@ const componentStyles = {
             minHeight: FIELD_HEIGHT.small,
             lineHeight: `${FIELD_HEIGHT.small - FIELD_OPTICAL_NUDGE * 2}px`,
           },
-          // 複数選択はチップが折り返すので、行の高さではなく flex で中央へ
-          '&.MuiSelect-multiple': {
-            display: 'flex',
-            alignItems: 'center',
-            lineHeight: 'inherit',
-            paddingTop: FIELD_CHIP_BLOCK_PADDING,
-            paddingBottom: FIELD_CHIP_BLOCK_PADDING,
-          },
         },
       },
     },
@@ -378,7 +370,8 @@ const componentStyles = {
     styleOverrides: {
       root: {
         minHeight: FIELD_HEIGHT.medium,
-        '&.MuiPickersInputBase-sizeSmall': {
+        // MUI X が small の root に付けるクラス名は inputSizeSmall
+        '&.MuiPickersInputBase-inputSizeSmall': {
           minHeight: FIELD_HEIGHT.small,
         },
       },

@@ -97,6 +97,7 @@
     "check:anon": "node scripts/check-anonymity.mjs",
     "check:live": "node scripts/check-live-secrets.mjs",
     "check:typo": "node scripts/check-rendered-typography.mjs",
+    "check:optical": "node scripts/check-optical-center.mjs",
     "serve:dist": "npx --yes http-server dist -p 6110 --silent",
     "vrt": "node scripts/vrt.mjs",
     "check:share": "pnpm run check:anon && pnpm run check:live",

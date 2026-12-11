@@ -143,6 +143,8 @@ DS 部品が自分で持つ文言（「前へ」「選択を解除」「ペー�
   部品やプロダクトの側で入力欄の上下の余白を上書きしない
 - 数値が対称でも、字面は行の中央より下にある。見た目の中央は画素で測って決める
   （`FIELD_OPTICAL_NUDGE`）。フォントを替えたら測り直す
+- 見た目の中央は `pnpm check:optical` が CI で測る（`Design Tokens/Optical Alignment`）。
+  中央から 1px を超えるずれを止める。部品を足したら、その面にも並べる
 - Story で `slotProps` などオブジェクトの props の中に JSX を置くときは
   `parameters.docs.source.type = 'code'` を付ける（ソース生成が終わらず固まる）
 
