@@ -124,6 +124,12 @@ pnpm ds:adoption          # 準拠率を測る
 pnpm ds:adoption --strict # 未準拠があれば exit 1
 ```
 
+### DS 部品の文言（言語）
+
+DS 部品が持つ文言は `src/locale/messages.ts` に集約。既定は日本語。
+英語のアプリは根元に `<DsLocaleProvider locale='en'>` を置く。
+部品に日本語を直書きせず、`useDsMessages()` で引く。
+
 ### 機械可読データ
 
 | ファイル                           | 内容                                                                     |

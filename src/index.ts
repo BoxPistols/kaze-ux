@@ -20,6 +20,9 @@ export * from './hooks'
 // コンテキスト
 export * from './contexts'
 
+// DS 部品が持つ文言の言語
+export * from './locale'
+
 // アプリケーション設定の型
 export type {
   AppSettings,

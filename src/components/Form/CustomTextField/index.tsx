@@ -10,6 +10,8 @@ import { FormControl, InputLabel } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import type { CSSProperties } from 'react'
 
+import { useDsMessages } from '@/locale'
+
 type CustomTextFieldProps = TextFieldProps & {
   label: string
   tooltip?: string
@@ -70,9 +72,11 @@ const CustomTextField = ({
   name,
   size = 'medium',
   fullWidth = false,
-  placeholder = '入力してください',
+  placeholder: placeholderProp,
   ...props
 }: CustomTextFieldProps) => {
+  const { common, form } = useDsMessages()
+  const placeholder = placeholderProp ?? form.inputPlaceholder
   const theme = useTheme()
   const inputId =
     props.id || `custom-textfield-${label.replace(/\s+/g, '-').toLowerCase()}`
@@ -138,7 +142,7 @@ const CustomTextField = ({
         }}
         inputProps={{
           ...inputProps,
-          'aria-label': `${label}${required ? '（必須）' : ''}`,
+          'aria-label': required ? common.requiredLabel(label) : label,
           style: {
             ...(inputProps?.style as CSSProperties),
             paddingTop: size === 'small' ? '8px' : '10px',

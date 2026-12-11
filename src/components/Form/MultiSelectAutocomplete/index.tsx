@@ -17,6 +17,8 @@ import { useCallback, useState } from 'react'
 import type { AutocompleteProps, ChipProps } from '@mui/material'
 import type { SyntheticEvent } from 'react'
 
+import { useDsMessages } from '@/locale'
+
 // オプションの型定義
 export interface OptionType {
   value: string | number
@@ -113,7 +115,7 @@ export const MultiSelectAutocomplete = ({
   fullWidth = true,
   id,
   name,
-  placeholder = '選択してください',
+  placeholder: placeholderProp,
   chipColor = 'primary',
   chipVariant = 'outlined',
   limitTags = 3,
@@ -121,6 +123,8 @@ export const MultiSelectAutocomplete = ({
   ...props
 }: MultiSelectAutocompleteProps) => {
   const theme = useTheme()
+  const { common, form } = useDsMessages()
+  const placeholder = placeholderProp ?? form.selectPlaceholder
   const inputId = createInputId(id, label)
   const inputName = name || inputId
 
@@ -249,7 +253,7 @@ export const MultiSelectAutocomplete = ({
             }
             inputProps={{
               ...params.inputProps,
-              'aria-label': `${label}${required ? '（必須）' : ''}`,
+              'aria-label': required ? common.requiredLabel(label) : label,
             }}
             sx={{
               '& .MuiInputBase-root': {

@@ -12,6 +12,8 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/ja'
 
+import { useDsMessages } from '@/locale'
+
 // ラベルコンテナ
 const LabelContainer = styled(Box)({
   display: 'flex',
@@ -76,6 +78,7 @@ export const DateTimePicker = ({
   fullWidth = true,
   placeholder,
 }: DateTimePickerProps) => {
+  const { dateLocale } = useDsMessages()
   // フォーマットに時間が含まれるかどうかで表示するピッカーを変える
   const hasTime =
     format.includes('H') || format.includes('h') || format.includes('m')
@@ -95,7 +98,7 @@ export const DateTimePicker = ({
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale='ja'>
+    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={dateLocale}>
       <Box sx={sx}>
         {/* ラベル部分 */}
         <LabelContainer>

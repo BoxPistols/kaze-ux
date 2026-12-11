@@ -4,6 +4,7 @@ import Brightness7Icon from '@mui/icons-material/Brightness7'
 import { IconButton, Tooltip } from '@mui/material'
 
 import { useTheme } from '@/hooks/useTheme'
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 /**
@@ -11,6 +12,7 @@ import { motionOf } from '@/themes/motion'
  * 右上に固定表示されるライト/ダークモード切り替えボタン
  */
 export const ThemeToggle = () => {
+  const { layout } = useDsMessages()
   const { mode, setMode } = useTheme()
 
   // システムのカラースキーム設定を一度だけ取得して再利用
@@ -34,9 +36,7 @@ export const ThemeToggle = () => {
   // 現在のモードに応じたアイコンとツールチップを決定
   const isDark =
     mode === 'dark' || (mode === 'system' && prefersDarkMediaQuery.matches)
-  const tooltipText = isDark
-    ? 'ライトモードに切り替え'
-    : 'ダークモードに切り替え'
+  const tooltipText = isDark ? layout.toLightMode : layout.toDarkMode
 
   return (
     <Tooltip title={tooltipText} placement='left' enterDelay={500}>

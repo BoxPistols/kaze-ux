@@ -13,6 +13,7 @@ import type { ReactNode } from 'react'
 
 import { IconButton } from '@/components/ui/icon-button'
 import { KazeLogo } from '@/components/ui/logo'
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 import { APP_LINKS } from '@/utils/appLinks'
 
@@ -68,6 +69,7 @@ type AppSwitcherProps = {
 }
 
 export const AppSwitcher = ({ currentApp }: AppSwitcherProps) => {
+  const { layout } = useDsMessages()
   const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null)
   const open = Boolean(anchorEl)
 
@@ -88,8 +90,8 @@ export const AppSwitcher = ({ currentApp }: AppSwitcherProps) => {
     <>
       <IconButton
         onClick={handleOpen}
-        tooltip='アプリ切替'
-        aria-label='アプリ切替メニューを開く'
+        tooltip={layout.appSwitcher}
+        aria-label={layout.openAppSwitcher}
         size='small'
         sx={{ color: 'text.secondary' }}>
         <AppsIcon sx={{ fontSize: 20 }} />

@@ -14,11 +14,7 @@ import {
   WEEK_START_OPTIONS,
   type WeekStart,
 } from '@/hooks'
-
-// アクセシビリティ用ラベル定数
-const ARIA_LABELS = {
-  weekStartSelector: '週開始曜日選択',
-} as const
+import { useDsMessages } from '@/locale'
 
 export interface WeekStartSelectorProps {
   /** コンパクト表示（ラベルなし） */
@@ -38,9 +34,12 @@ export interface WeekStartSelectorProps {
 export const WeekStartSelector = ({
   compact = false,
   sx,
-  label = '週の開始曜日',
-  description = 'カレンダーの週開始曜日を選択してください',
+  label: labelProp,
+  description: descriptionProp,
 }: WeekStartSelectorProps) => {
+  const { calendar } = useDsMessages()
+  const label = labelProp ?? calendar.weekStartLabel
+  const description = descriptionProp ?? calendar.weekStartDescription
   const { settings, setWeekStart } = useCalendarSettings()
 
   const handleChange = (
@@ -59,14 +58,14 @@ export const WeekStartSelector = ({
           value={settings.weekStart}
           exclusive
           onChange={handleChange}
-          aria-label={ARIA_LABELS.weekStartSelector}
+          aria-label={calendar.weekStartSelector}
           size='small'>
           {WEEK_START_OPTIONS.map((option) => (
             <ToggleButton
               key={option.value}
               value={option.value}
-              aria-label={option.label}>
-              {option.shortLabel}
+              aria-label={calendar.weekdays[option.value]}>
+              {calendar.weekdaysShort[option.value]}
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
@@ -91,13 +90,13 @@ export const WeekStartSelector = ({
         value={settings.weekStart}
         exclusive
         onChange={handleChange}
-        aria-label={ARIA_LABELS.weekStartSelector}>
+        aria-label={calendar.weekStartSelector}>
         {WEEK_START_OPTIONS.map((option) => (
           <ToggleButton
             key={option.value}
             value={option.value}
-            aria-label={option.label}>
-            {option.label}
+            aria-label={calendar.weekdays[option.value]}>
+            {calendar.weekdays[option.value]}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>

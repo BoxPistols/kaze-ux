@@ -3,6 +3,7 @@ import { Fab, Tooltip, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { SxProps, Theme } from '@mui/material'
 
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 import { SIDEBAR_WIDTH } from './constants'
@@ -14,6 +15,7 @@ interface SidebarToggleProps {
 }
 
 export const SidebarToggle = ({ isOpen, onToggle, sx }: SidebarToggleProps) => {
+  const { layout } = useDsMessages()
   const theme = useTheme()
   // desktopブレークポイントが未定義の場合は1920pxをフォールバックとして使用
   const desktopBreakpoint = theme.breakpoints.values.xl || 1920
@@ -29,7 +31,7 @@ export const SidebarToggle = ({ isOpen, onToggle, sx }: SidebarToggleProps) => {
 
   return (
     <Tooltip
-      title={isOpen ? 'サイドバーを閉じる' : 'サイドバーを開く'}
+      title={isOpen ? layout.closeSidebar : layout.openSidebar}
       placement='left'
       enterDelay={2000}
       leaveDelay={200}>

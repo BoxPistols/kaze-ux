@@ -2,6 +2,8 @@
 import { Box, Typography, Avatar } from '@mui/material'
 import dayjs from 'dayjs'
 
+import { useDsMessages } from '@/locale'
+
 import type { Dayjs } from 'dayjs'
 
 export interface Schedule {
@@ -96,6 +98,7 @@ export const DayView = ({
   onScheduleClick,
   onTimeSlotClick,
 }: DayViewProps) => {
+  const { calendar } = useDsMessages()
   // この日のスケジュールを取得
   const daySchedules = schedules.filter((schedule) =>
     dayjs(schedule.date).isSame(currentDate, 'day')
@@ -107,7 +110,8 @@ export const DayView = ({
   ).sort()
 
   // 担当者がいない場合のフォールバック
-  const displayAssignees = assignees.length > 0 ? assignees : ['担当者未設定']
+  const displayAssignees =
+    assignees.length > 0 ? assignees : [calendar.unassigned]
 
   // 特定の担当者のスケジュールを取得
   const getSchedulesForAssignee = (assignee: string) => {
@@ -140,7 +144,7 @@ export const DayView = ({
             justifyContent: 'center',
           }}>
           <Typography variant='caption' color='text.secondary'>
-            時間
+            {calendar.time}
           </Typography>
         </Box>
         {/* 担当者ヘッダー */}

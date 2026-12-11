@@ -10,6 +10,8 @@ import {
   type Theme,
 } from '@mui/material'
 
+import { useDsMessages } from '@/locale'
+
 export type CalendarViewMode = 'day' | 'week' | 'month'
 
 export interface CalendarControlProps {
@@ -44,6 +46,7 @@ export const CalendarControl = ({
   showTodayButton = true,
   showViewModeToggle = true,
 }: CalendarControlProps) => {
+  const { calendar } = useDsMessages()
   return (
     <Box sx={sx}>
       <Box
@@ -62,14 +65,14 @@ export const CalendarControl = ({
             <IconButton
               onClick={onPrev}
               color='secondary'
-              aria-label='前へ'
+              aria-label={calendar.prev}
               size='small'>
               <ChevronLeft />
             </IconButton>
             <IconButton
               onClick={onNext}
               color='secondary'
-              aria-label='次へ'
+              aria-label={calendar.next}
               size='small'>
               <ChevronRight />
             </IconButton>
@@ -98,19 +101,19 @@ export const CalendarControl = ({
                 variant={viewMode === 'month' ? 'contained' : 'outlined'}
                 onClick={() => onViewModeChange('month')}
                 sx={{ minHeight: 38 }}>
-                月
+                {calendar.month}
               </Button>
               <Button
                 variant={viewMode === 'week' ? 'contained' : 'outlined'}
                 onClick={() => onViewModeChange('week')}
                 sx={{ minHeight: 38 }}>
-                週
+                {calendar.week}
               </Button>
               <Button
                 variant={viewMode === 'day' ? 'contained' : 'outlined'}
                 onClick={() => onViewModeChange('day')}
                 sx={{ minHeight: 38 }}>
-                日
+                {calendar.day}
               </Button>
             </ButtonGroup>
           )}
@@ -120,7 +123,7 @@ export const CalendarControl = ({
               startIcon={<Today />}
               onClick={onTodayClick}
               sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-              今日
+              {calendar.today}
             </Button>
           )}
         </Box>
