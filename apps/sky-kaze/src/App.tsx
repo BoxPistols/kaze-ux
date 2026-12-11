@@ -106,7 +106,9 @@ const App = () => {
   const viewMode = useSimulation((s) => s.viewMode)
   const trackingNo = useTrackingRoute()
   const narrow = useMediaQuery(TOAST_NARROW_QUERY)
-  const toastBelow = narrow && viewMode === 'monitor'
+  // 車両の詳細を開いている間は下に詳細パネルが出るので、通知は上へ戻す
+  const detailOpen = useSimulation((s) => s.selectedDriverId !== null)
+  const toastBelow = narrow && viewMode === 'monitor' && !detailOpen
 
   // 追跡ページは別のタブで開く。運行管理のタブでの追加・出発・配達が
   // そちらにも伝わるよう、台帳をタブの間でそろえる
