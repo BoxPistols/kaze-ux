@@ -461,6 +461,7 @@ const buildMapTokens = (): TokenGroup => {
     zoom: {
       region: num(mapZoom.region, '全体を見渡す'),
       focus: num(mapZoom.focus, '1 つの対象へ寄る'),
+      min: num(mapZoom.min, 'これより引かせない下限'),
     },
     motion: {
       focus: ms(mapMotion.focus, '選んだ対象へ寄る'),
