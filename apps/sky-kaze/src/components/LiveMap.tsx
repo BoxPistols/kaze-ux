@@ -4,6 +4,7 @@
  * 修正: クロージャ問題(ref化)、flyTo、拠点popup、全6ドライバー表示
  */
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
+import ZoomOutMapIcon from '@mui/icons-material/ZoomOutMap'
 import { Box, useMediaQuery, useTheme } from '@mui/material'
 import maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useCallback, useState } from 'react'
@@ -83,6 +84,28 @@ const HUB_TYPE_RANK: Record<Hub['type'], number> = {
 }
 /** 種類の順を荷物の数より常に優先させるための重み */
 const HUB_RANK_WEIGHT = 1_000_000
+const FIT_ALL_LABEL = '全体を表示'
+/** 全拠点が入る範囲（[西, 南], [東, 北]） */
+const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
+  [
+    Math.min(...HUBS.map((h) => h.longitude)),
+    Math.min(...HUBS.map((h) => h.latitude)),
+  ],
+  [
+    Math.max(...HUBS.map((h) => h.longitude)),
+    Math.max(...HUBS.map((h) => h.latitude)),
+  ],
+]
+/** 全体を表示するときの余白。上の見出しに拠点を隠させない */
+const FIT_PADDING = { top: 72, left: 48 }
+/**
+ * 画面幅で変わる余白。PC は右に一覧が、スマホは下に 2 段の操作バーが重なる。
+ * 下は操作バーの上に出る案内の分まで空ける
+ */
+const FIT_PADDING_BY_WIDTH = {
+  narrow: { right: 48, bottom: 264 },
+  wide: { right: 376, bottom: 160 },
+}
 /** 名札と popup のすき間 */
 const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
@@ -115,7 +138,8 @@ export const LiveMap = () => {
   const prevSelectedIdRef = useRef<string | null>(null)
   const selectDriverRef = useRef(useSimulation.getState().selectDriver)
   // 画面の明暗に地図を合わせる。暗い画面に明るい地図は眩しい
-  const mode: MapMode = useTheme().palette.mode
+  const theme = useTheme()
+  const mode: MapMode = theme.palette.mode
   const modeRef = useRef<MapMode>(mode)
   modeRef.current = mode
   // 地図を作り直した回数。マーカーは地図に属するので、作り直したら描き直す
@@ -309,6 +333,7 @@ export const LiveMap = () => {
       },
       center: [136.9, 35.5],
       zoom: mapZoom.region,
+      minZoom: mapZoom.min,
       ...mapCamera.flat,
       antialias: true,
     })
@@ -480,6 +505,21 @@ export const LiveMap = () => {
     }),
     []
   )
+
+  // 全拠点が入るところまで引く。車両を追っていたら、追うのをやめる
+  const fitAll = useCallback(() => {
+    const map = mapRef.current
+    if (!map) return
+    followRef.current = false
+    const wide = map.getContainer().clientWidth >= theme.breakpoints.values.md
+    map.fitBounds(ALL_HUBS_BOUNDS, {
+      padding: {
+        ...FIT_PADDING,
+        ...(wide ? FIT_PADDING_BY_WIDTH.wide : FIT_PADDING_BY_WIDTH.narrow),
+      },
+      duration: mapDuration('focus', reducedMotionRef.current),
+    })
+  }, [theme])
 
   // マーカー・ルート更新（差分検出で変更があったドライバーのみDOM操作）
   useEffect(() => {
@@ -666,7 +706,7 @@ export const LiveMap = () => {
           height: '100%',
         }}
       />
-      {/* 立体表示の切替。拡大縮小の下（狭い画面は再生バーの上）に置く */}
+      {/* 立体表示の切替と、全体を表示。拡大縮小の下（狭い画面は再生バーの上）に置く */}
       <Box
         sx={{
           position: 'absolute',
@@ -676,6 +716,8 @@ export const LiveMap = () => {
           right: { xs: 12, md: 344 },
           ...floatingPanelSx,
           borderRadius: 2,
+          display: 'flex',
+          flexDirection: 'column',
         }}>
         <IconButton
           size='small'
@@ -686,6 +728,13 @@ export const LiveMap = () => {
           onClick={() => setTilted((v) => !v)}
           sx={{ color: tilted ? 'primary.main' : 'text.secondary' }}>
           <ViewInArIcon sx={{ fontSize: 20 }} />
+        </IconButton>
+        <IconButton
+          size='small'
+          tooltip={FIT_ALL_LABEL}
+          onClick={fitAll}
+          sx={{ color: 'text.secondary' }}>
+          <ZoomOutMapIcon sx={{ fontSize: 20 }} />
         </IconButton>
       </Box>
     </Box>

@@ -466,6 +466,11 @@ const MapAnd3DPage = () => (
             ],
             [code('mapZoom.region'), String(mapZoom.region), '全体を見渡す'],
             [code('mapZoom.focus'), String(mapZoom.focus), '1 つの対象へ寄る'],
+            [
+              code('mapZoom.min'),
+              String(mapZoom.min),
+              'これより引かせない下限。対象が点の塊になる手前で止める',
+            ],
           ]}
         />
       </Box>
