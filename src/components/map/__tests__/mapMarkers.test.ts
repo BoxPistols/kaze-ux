@@ -65,6 +65,42 @@ describe('createPlaceMarker', () => {
     setCount('')
     expect(count.style.display).toBe('none')
   })
+
+  it('Tab で届き、渡した動きを Enter / Space でも起こす', () => {
+    const onActivate = vi.fn()
+    const { element } = createPlaceMarker({
+      label: '東京',
+      color: '#ff8800',
+      ariaLabel: '東京',
+      palette,
+      onActivate,
+    })
+    expect(element.tabIndex).toBe(0)
+    element.click()
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    )
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true })
+    )
+    expect(onActivate).toHaveBeenCalledTimes(3)
+  })
+
+  it('動きを渡さなければクリックを止めない（popup の開閉を MapLibre に任せる）', () => {
+    const { element } = createPlaceMarker({
+      label: '東京',
+      color: '#ff8800',
+      ariaLabel: '東京',
+      palette,
+    })
+    const outer = vi.fn()
+    const host = document.createElement('div')
+    host.addEventListener('click', outer)
+    host.appendChild(element)
+    element.click()
+    expect(element.tabIndex).toBe(0)
+    expect(outer).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('createVehicleMarker', () => {
@@ -149,6 +185,23 @@ describe('createVehicleMarker', () => {
     })
     expect(marker.element.querySelector('img')).toBeNull()
     expect(part(marker.element, 'label').textContent).toBe('<img src=x>')
+  })
+
+  it('受けた色は HTML として解釈しない', () => {
+    const marker = createVehicleMarker({
+      label: 'x',
+      ariaLabel: 'x',
+      iconPath: 'M0 0',
+      palette: {
+        ...palette,
+        alert: 'red" onmouseover="alert(1)',
+        shadow: 'red);"><img src=x>',
+      },
+      state: state(),
+      onActivate: () => {},
+    })
+    expect(marker.element.querySelector('img')).toBeNull()
+    expect(marker.element.querySelector('[onmouseover]')).toBeNull()
   })
 
   it('共通の CSS は 1 度だけ入れ、動きを減らす設定に対応する', () => {

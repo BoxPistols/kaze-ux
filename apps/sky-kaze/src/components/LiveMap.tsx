@@ -63,8 +63,12 @@ const FOLLOW_DELAY_MS = mapMotion.focus + 100
 
 /** 拠点の柱の層とデータ源の名前 */
 const HUB_COLUMNS_ID = 'hub-columns'
-// 拠点 popup の件数の表示先を探すための目印
-const HUB_POPUP_COUNT_ATTR = 'data-hub-popup-count'
+/** 拠点 popup の文言 */
+const POPUP_TEXTS = {
+  capacity: '処理能力',
+  capacityUnit: 't/日',
+  stored: '保管中の荷物',
+} as const
 const ROUTE_IDS = routeLayerIds()
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
 const COUNT_UNIT = '件'
@@ -329,25 +333,48 @@ export const LiveMap = () => {
           .getState()
           .shipments.filter((s) => s.currentHub === hub.code && !isClosed(s))
           .length
+      // popup は DOM で組む（拠点の値を HTML として解釈させない）
+      const line = (text: string, css: string) => {
+        const node = document.createElement('div')
+        node.style.cssText = css
+        node.textContent = text
+        return node
+      }
+      const strong = (text: string) => {
+        const node = document.createElement('strong')
+        node.textContent = text
+        return node
+      }
+      const countEl = strong(String(countHere()))
+      const facts = line('', 'margin-top:4px;font-size:14px;')
+      facts.append(
+        `${POPUP_TEXTS.capacity} `,
+        strong(hub.capacity.toLocaleString()),
+        ` ${POPUP_TEXTS.capacityUnit}`,
+        document.createElement('br'),
+        `${POPUP_TEXTS.stored} `,
+        countEl,
+        ` ${COUNT_UNIT}`
+      )
+      const body = line(
+        '',
+        `font-family:inherit;font-size:14px;line-height:1.5;color:${POPUP_TEXT};`
+      )
+      body.append(
+        line(hub.name, 'font-weight:700;margin-bottom:2px;'),
+        line(
+          `${HUB_TYPE_LABELS[hub.type]}・${hub.city}`,
+          `color:${POPUP_MUTED};font-size:13px;`
+        ),
+        facts
+      )
       const popup = new maplibregl.Popup({
         offset: 16,
         closeButton: false,
         maxWidth: '220px',
-      }).setHTML(`
-        <div style="font-family:inherit;font-size:14px;line-height:1.5;color:${POPUP_TEXT};">
-          <div style="font-weight:700;margin-bottom:2px;">${hub.name}</div>
-          <div style="color:${POPUP_MUTED};font-size:13px;">${HUB_TYPE_LABELS[hub.type]}・${hub.city}</div>
-          <div style="margin-top:4px;font-size:14px;">
-            処理能力 <strong>${hub.capacity.toLocaleString()}</strong> t/日<br/>
-            保管中の荷物 <strong ${HUB_POPUP_COUNT_ATTR}>${countHere()}</strong> 件
-          </div>
-        </div>
-      `)
+      }).setDOMContent(body)
       popup.on('open', () => {
-        const target = popup
-          .getElement()
-          ?.querySelector(`[${HUB_POPUP_COUNT_ATTR}]`)
-        if (target) target.textContent = String(countHere())
+        countEl.textContent = String(countHere())
       })
 
       // 名札は地点の上に浮かせる。地点そのものには車両が重なるので、

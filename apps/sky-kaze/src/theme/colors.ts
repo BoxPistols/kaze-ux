@@ -1,5 +1,7 @@
 import { CONTRAST_THRESHOLD, ensureContrast } from '@/themes/contrast'
 
+import type { Hub } from '~/data/logistics'
+
 /**
  * KazeLogistics ブランドカラー定数
  * 物流業界推奨パレット: Blue(信頼) + Orange(アクション/追跡) + Green(配送完了)
@@ -59,8 +61,6 @@ export const MAP_MARKER_PALETTE = {
 } as const
 
 // 拠点タイプごとのカラーマップ
-import type { Hub } from '~/data/logistics'
-
 export const HUB_COLORS: Record<Hub['type'], string> = {
   center: LOGI_ORANGE,
   warehouse: LOGI_TEAL,

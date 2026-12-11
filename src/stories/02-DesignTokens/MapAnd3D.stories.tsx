@@ -332,7 +332,6 @@ const MarkerDemo = () => {
       palette: markerPalette,
     })
     place.setCount(MARKER_DEMO_TEXT.count)
-    place.element.tabIndex = 0
     placeRef.current?.appendChild(place.element)
     mounted.push(place.element)
 

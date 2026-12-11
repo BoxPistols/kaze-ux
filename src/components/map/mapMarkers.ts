@@ -101,6 +101,12 @@ export interface PlaceMarkerOptions {
   /** 読み上げ用の名前 */
   ariaLabel: string
   palette: MapMarkerPalette
+  /**
+   * 押した・Enter / Space を押したとき。
+   * MapLibre の popup を付ける場合は渡さない（開閉は MapLibre が受け持ち、
+   * ここで受けると地図へクリックが伝わらず popup が開かない）
+   */
+  onActivate?: () => void
 }
 
 /**
@@ -126,6 +132,7 @@ export const createPlaceMarker = ({
   color,
   ariaLabel,
   palette,
+  onActivate,
 }: PlaceMarkerOptions): PlaceMarker => {
   ensureStyle(document)
   const element = document.createElement('div')
@@ -150,8 +157,11 @@ export const createPlaceMarker = ({
   `
   element.append(dot, label, count)
   element.setAttribute('role', 'button')
+  // popup の有無に関わらず Tab で届くようにする
+  element.tabIndex = 0
   const restoreLabel = () => element.setAttribute('aria-label', ariaLabel)
   restoreLabel()
+  if (onActivate) bindActivate(element, onActivate)
 
   const setCount = (text: string) => {
     count.textContent = text
@@ -218,10 +228,9 @@ export const createVehicleMarker = ({
 
   element.innerHTML = `
     <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"
-      aria-hidden="true"
-      style="filter:drop-shadow(0 3px 4px ${palette.shadow});">
+      aria-hidden="true">
       <circle class="${CLASS.pulse}" cx="${CENTER}" cy="${CENTER}"
-        r="${mapMarker.pulse.from}" fill="none" stroke="${palette.alert}"
+        r="${mapMarker.pulse.from}" fill="none"
         stroke-width="2" style="display:none;" />
       <g class="${CLASS.heading}" style="display:none;
         transform-origin:${CENTER}px ${CENTER}px;
@@ -236,7 +245,13 @@ export const createVehicleMarker = ({
       </g>
     </svg>
   `
-  // 絵の path と名前は文字列として差し込まない（HTML として解釈させない）
+  // 上の HTML に入れるのは DS の定数だけ。呼び出し側から受けた値
+  // （色・絵の path・名前）は文字列として差し込まず、属性と style で入れる
+  const svg = element.querySelector('svg')
+  if (svg) svg.style.filter = `drop-shadow(0 3px 4px ${palette.shadow})`
+  element
+    .querySelector(`.${CLASS.pulse}`)
+    ?.setAttribute('stroke', palette.alert)
   element.querySelector(`.${CLASS.icon}`)?.setAttribute('d', iconPath)
   const labelEl = document.createElement('div')
   labelEl.className = CLASS.label
