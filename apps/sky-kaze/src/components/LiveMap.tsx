@@ -527,6 +527,7 @@ export const LiveMap = () => {
     return () => {
       cancelAnimationFrame(relayoutFrame)
       relayoutHubsRef.current = () => {}
+      relayoutVehiclesRef.current = () => {}
       map.remove()
       mapRef.current = null
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
