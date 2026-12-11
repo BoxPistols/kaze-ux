@@ -329,7 +329,6 @@ export const CustomSelect = ({
         sx={{
           lineHeight: size === 'small' ? '1.5' : '1.75',
           color: theme.palette.text.primary,
-          marginBottom: 0,
         }}>
         {required && (
           <RequiredMark

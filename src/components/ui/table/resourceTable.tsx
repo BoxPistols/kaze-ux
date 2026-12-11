@@ -18,6 +18,7 @@ import {
   type GridSlots,
 } from '@mui/x-data-grid'
 
+import { useDsMessages } from '@/locale'
 import { focusRing } from '@/themes/focus'
 
 // フィルター設定の型
@@ -34,96 +35,116 @@ interface CustomToolbarProps {
   searchPlaceholder?: string
 }
 
-const DEFAULT_SEARCH_PLACEHOLDER = '検索...'
 const SEARCH_FIELD_WIDTH = 260
+/** 検索欄が枠に貼り付かないだけの余白 */
+const TOOLBAR_PADDING = 8
 
 const CustomToolbar = ({
   children,
   showQuickFilter = true,
-  searchPlaceholder = DEFAULT_SEARCH_PLACEHOLDER,
-}: CustomToolbarProps) => (
-  // v8 の検索欄は Toolbar の文脈の中でしか動かない。外側を Box にすると実行時に落ちる
-  <Toolbar
-    style={{
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: 8,
-    }}>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>{children}</Box>
-    {showQuickFilter && (
-      // 既定の検索欄は「アイコンだけ」に畳まれ、畳まれた入力欄が 14px 幅の
-      // 操作対象として残る。常に開いた欄にして、見つけやすさと寸法を両立する
-      <QuickFilter expanded>
-        <QuickFilterControl
-          type='search'
-          size='small'
-          placeholder={searchPlaceholder}
-          style={{ width: SEARCH_FIELD_WIDTH, maxWidth: '100%' }}
-          // 既定の入力欄は ref を props で受ける作り（React 19 前提）で、
-          // React 18 では警告が出て ref も届かない。入力要素へ自分で渡す
-          // 名前は外枠ではなく入力要素に付ける（外枠に付けても読み上げられない）
-          render={({ ref, slotProps, ...fieldProps }) => (
-            <TextField
-              {...fieldProps}
-              inputRef={ref}
+  searchPlaceholder: searchPlaceholderProp,
+}: CustomToolbarProps) => {
+  const { table } = useDsMessages()
+  const searchPlaceholder = searchPlaceholderProp ?? table.search
+  return (
+    // v8 の検索欄は Toolbar の文脈の中でしか動かない。外側を Box にすると実行時に落ちる
+    <Toolbar
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+        padding: TOOLBAR_PADDING,
+      }}>
+      {/* 中身が無いときは置かない（空の箱が検索欄を右へ押しやる） */}
+      {children ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {children}
+        </Box>
+      ) : null}
+      {showQuickFilter && (
+        // 既定の検索欄は「アイコンだけ」に畳まれ、畳まれた入力欄が 14px 幅の
+        // 操作対象として残る。常に開いた欄にして、見つけやすさと寸法を両立する
+        // 狭い幅では検索欄を全幅に、広い幅では右端に固定幅で置く
+        <Box sx={{ ml: 'auto', width: { xs: '100%', sm: SEARCH_FIELD_WIDTH } }}>
+          <QuickFilter expanded>
+            <QuickFilterControl
+              type='search'
+              size='small'
+              placeholder={searchPlaceholder}
+              style={{ width: '100%' }}
+              // 既定の入力欄は ref を props で受ける作り（React 19 前提）で、
+              // React 18 では警告が出て ref も届かない。入力要素へ自分で渡す
+              // 名前は外枠ではなく入力要素に付ける（外枠に付けても読み上げられない）
+              render={({ ref, slotProps, ...fieldProps }) => (
+                <TextField
+                  {...fieldProps}
+                  inputRef={ref}
+                  slotProps={{
+                    ...slotProps,
+                    htmlInput: {
+                      ...slotProps?.htmlInput,
+                      'aria-label': searchPlaceholder,
+                    },
+                  }}
+                />
+              )}
               slotProps={{
-                ...slotProps,
-                htmlInput: {
-                  ...slotProps?.htmlInput,
-                  'aria-label': searchPlaceholder,
+                input: {
+                  startAdornment: (
+                    <SearchIcon fontSize='small' sx={{ mr: 1, opacity: 0.7 }} />
+                  ),
                 },
               }}
             />
-          )}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <SearchIcon fontSize='small' sx={{ mr: 1, opacity: 0.7 }} />
-              ),
-            },
-          }}
-        />
-      </QuickFilter>
-    )}
-  </Toolbar>
-)
+          </QuickFilter>
+        </Box>
+      )}
+    </Toolbar>
+  )
+}
 
 // データなしオーバーレイ
-const NoRowsOverlay = () => (
-  <Stack
-    height='100%'
-    alignItems='center'
-    justifyContent='center'
-    spacing={2}
-    sx={{ py: 8 }}>
-    <TableRowsIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
-    <Typography variant='body1' color='text.secondary'>
-      データがありません
-    </Typography>
-    <Typography variant='body2' color='text.disabled'>
-      新規登録してデータを追加してください
-    </Typography>
-  </Stack>
-)
+const NoRowsOverlay = () => {
+  const { table } = useDsMessages()
+  return (
+    <Stack
+      height='100%'
+      alignItems='center'
+      justifyContent='center'
+      spacing={2}
+      sx={{ py: 8 }}>
+      <TableRowsIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
+      <Typography variant='body1' color='text.secondary'>
+        {table.noRows}
+      </Typography>
+      <Typography variant='body2' color='text.disabled'>
+        {table.noRowsHint}
+      </Typography>
+    </Stack>
+  )
+}
 
 // フィルター結果なしオーバーレイ
-const NoResultsOverlay = () => (
-  <Stack
-    height='100%'
-    alignItems='center'
-    justifyContent='center'
-    spacing={2}
-    sx={{ py: 8 }}>
-    <SearchOffIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
-    <Typography variant='body1' color='text.secondary'>
-      検索結果がありません
-    </Typography>
-    <Typography variant='body2' color='text.disabled'>
-      検索条件を変更してお試しください
-    </Typography>
-  </Stack>
-)
+const NoResultsOverlay = () => {
+  const { table } = useDsMessages()
+  return (
+    <Stack
+      height='100%'
+      alignItems='center'
+      justifyContent='center'
+      spacing={2}
+      sx={{ py: 8 }}>
+      <SearchOffIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
+      <Typography variant='body1' color='text.secondary'>
+        {table.noResults}
+      </Typography>
+      <Typography variant='body2' color='text.disabled'>
+        {table.noResultsHint}
+      </Typography>
+    </Stack>
+  )
+}
 
 export interface ResourceTableProps<T extends { id: string | number }> {
   /** テーブルタイトル */
@@ -181,7 +202,7 @@ export interface ResourceTableProps<T extends { id: string | number }> {
 export const ResourceTable = <T extends { id: string | number }>({
   title,
   onAdd,
-  addButtonText = '新規登録',
+  addButtonText: addButtonTextProp,
   columns,
   rows,
   filter,
@@ -205,6 +226,8 @@ export const ResourceTable = <T extends { id: string | number }>({
   autoHeight = false,
   slots,
 }: ResourceTableProps<T>) => {
+  const { table } = useDsMessages()
+  const addButtonText = addButtonTextProp ?? table.add
   // 非表示カラムの設定
   const columnVisibilityModel = hideColumns.reduce(
     (acc, colId) => {
@@ -299,40 +322,7 @@ export const ResourceTable = <T extends { id: string | number }>({
             onSelectionChange?.(newSelection)
           }}
           disableRowSelectionOnClick={!checkboxSelection}
-          localeText={{
-            noRowsLabel: 'データがありません',
-            noResultsOverlayLabel: '検索条件に一致するデータがありません',
-            // ページネーション
-            footerRowSelected: (count: number) => `${count}行選択中`,
-            footerTotalRows: '合計行数:',
-            footerTotalVisibleRows: (
-              visibleCount: number,
-              totalCount: number
-            ) => `${visibleCount} / ${totalCount}`,
-            // ツールバー
-            toolbarFilters: 'フィルター',
-            toolbarDensity: '密度',
-            toolbarColumns: 'カラム',
-            toolbarExport: 'エクスポート',
-            // フィルター
-            filterPanelAddFilter: 'フィルターを追加',
-            filterPanelRemoveAll: 'すべて削除',
-            filterOperatorContains: '含む',
-            filterOperatorEquals: '等しい',
-            filterOperatorStartsWith: '始まる',
-            filterOperatorEndsWith: '終わる',
-            filterOperatorIsEmpty: '空',
-            filterOperatorIsNotEmpty: '空でない',
-            // 列メニュー
-            columnMenuLabel: 'メニュー',
-            columnMenuShowColumns: 'カラム表示',
-            columnMenuManageColumns: 'カラム管理',
-            columnMenuFilter: 'フィルター',
-            columnMenuHideColumn: '非表示',
-            columnMenuSortAsc: '昇順',
-            columnMenuSortDesc: '降順',
-            columnMenuUnsort: 'ソート解除',
-          }}
+          localeText={table.gridLocaleText}
           sx={{
             border: 1,
             borderColor: 'divider',

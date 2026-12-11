@@ -3,6 +3,8 @@ import { useTheme } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 
+import { useDsMessages } from '@/locale'
+
 export interface CustomToasterProps {
   /** 同時に表示するトーストの最大数 */
   visibleToasts?: number
@@ -70,6 +72,7 @@ export const CustomToaster = ({
 }: CustomToasterProps) => {
   const [isMounted, setIsMounted] = useState(false)
   const mode = useTheme().palette.mode
+  const { common } = useDsMessages()
 
   // SSR/hydrationの不一致を防ぐため、マウント後にのみレンダリング
   useEffect(() => {
@@ -91,6 +94,7 @@ export const CustomToaster = ({
       offset={offset}
       // 狭い画面は別の既定値（16px）に切り替わる。指定が無ければ offset をそのまま使う
       mobileOffset={mobileOffset ?? offset}
+      containerAriaLabel={common.notifications}
     />
   )
 }

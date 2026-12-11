@@ -12,7 +12,10 @@ const shape = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.length
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, inner]) => [key, shape(inner)])
+      Object.entries(value)
+        // DataGrid の文言は任意（無ければ MUI の既定の英語になる）
+        .filter(([key]) => key !== 'gridLocaleText')
+        .map(([key, inner]) => [key, shape(inner)])
     )
   }
   return typeof value

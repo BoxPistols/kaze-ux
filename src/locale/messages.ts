@@ -6,6 +6,8 @@
  * 既定は日本語（Provider が無い画面はこれまでどおり）。
  */
 
+import type { GridLocaleText } from '@mui/x-data-grid'
+
 export type DsLocale = 'ja' | 'en'
 
 export interface DsMessages {
@@ -15,6 +17,9 @@ export interface DsMessages {
     /** 必須項目の aria-label に添える語（例: 「氏名（必須）」） */
     requiredLabel: (label: string) => string
     actionMenu: string
+    save: string
+    /** 通知の領域の名前（読み上げ用） */
+    notifications: string
   }
   form: {
     inputPlaceholder: string
@@ -51,6 +56,16 @@ export interface DsMessages {
     openMini: string
     closeMini: string
   }
+  table: {
+    search: string
+    add: string
+    noRows: string
+    noRowsHint: string
+    noResults: string
+    noResultsHint: string
+    /** DataGrid に渡す文言。未指定なら MUI の既定（英語） */
+    gridLocaleText?: Partial<GridLocaleText>
+  }
   layout: {
     openSidebar: string
     closeSidebar: string
@@ -66,6 +81,8 @@ export const JA_MESSAGES: DsMessages = {
   common: {
     requiredLabel: (label) => `${label}（必須）`,
     actionMenu: '操作メニュー',
+    save: '保存',
+    notifications: '通知',
   },
   form: {
     inputPlaceholder: '入力してください',
@@ -109,6 +126,46 @@ export const JA_MESSAGES: DsMessages = {
     openMini: 'ミニカレンダーを開く',
     closeMini: 'ミニカレンダーを閉じる',
   },
+  table: {
+    search: '検索...',
+    add: '新規登録',
+    noRows: 'データがありません',
+    noRowsHint: '新規登録してデータを追加してください',
+    noResults: '検索結果がありません',
+    noResultsHint: '検索条件を変更してお試しください',
+    gridLocaleText: {
+      noRowsLabel: 'データがありません',
+      noResultsOverlayLabel: '検索条件に一致するデータがありません',
+      // ページネーション
+      footerRowSelected: (count: number) => `${count}行選択中`,
+      footerTotalRows: '合計行数:',
+      footerTotalVisibleRows: (visibleCount: number, totalCount: number) =>
+        `${visibleCount} / ${totalCount}`,
+      // ツールバー
+      toolbarFilters: 'フィルター',
+      toolbarDensity: '密度',
+      toolbarColumns: 'カラム',
+      toolbarExport: 'エクスポート',
+      // フィルター
+      filterPanelAddFilter: 'フィルターを追加',
+      filterPanelRemoveAll: 'すべて削除',
+      filterOperatorContains: '含む',
+      filterOperatorEquals: '等しい',
+      filterOperatorStartsWith: '始まる',
+      filterOperatorEndsWith: '終わる',
+      filterOperatorIsEmpty: '空',
+      filterOperatorIsNotEmpty: '空でない',
+      // 列メニュー
+      columnMenuLabel: 'メニュー',
+      columnMenuShowColumns: 'カラム表示',
+      columnMenuManageColumns: 'カラム管理',
+      columnMenuFilter: 'フィルター',
+      columnMenuHideColumn: '非表示',
+      columnMenuSortAsc: '昇順',
+      columnMenuSortDesc: '降順',
+      columnMenuUnsort: 'ソート解除',
+    },
+  },
   layout: {
     openSidebar: 'サイドバーを開く',
     closeSidebar: 'サイドバーを閉じる',
@@ -124,6 +181,8 @@ export const EN_MESSAGES: DsMessages = {
   common: {
     requiredLabel: (label) => `${label} (required)`,
     actionMenu: 'Actions',
+    save: 'Save',
+    notifications: 'Notifications',
   },
   form: {
     inputPlaceholder: 'Enter a value',
@@ -166,6 +225,14 @@ export const EN_MESSAGES: DsMessages = {
     miniTitle: 'Calendar',
     openMini: 'Open mini calendar',
     closeMini: 'Close mini calendar',
+  },
+  table: {
+    search: 'Search…',
+    add: 'New',
+    noRows: 'No data yet',
+    noRowsHint: 'Add a record to get started',
+    noResults: 'No results',
+    noResultsHint: 'Try different search terms',
   },
   layout: {
     openSidebar: 'Open sidebar',
