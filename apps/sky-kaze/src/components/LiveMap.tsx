@@ -106,6 +106,8 @@ const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
 ]
 /** 車両の名前が重なったときに残す順（大きいほど残す） */
 const VEHICLE_RANK = { selected: 3, alert: 2, moving: 1, other: 0 }
+/** 拠点の popup の重なり順。どの車両（順 + 1）よりも手前 */
+const POPUP_Z = VEHICLE_RANK.selected + 2
 /** 止まっている車両の位置と、横に並べたときのずれ（px） */
 interface ParkedVehicle {
   lng: number
@@ -659,6 +661,11 @@ export const LiveMap = () => {
               : VEHICLE_RANK.other,
       ])
     )
+    // 丸が重なったときも同じ順で手前に出す（拠点の名札よりは常に手前）
+    vehicleRankRef.current.forEach((rank, id) => {
+      const el = driverViewsRef.current.get(id)?.element
+      if (el) el.style.zIndex = String(rank + 1)
+    })
     relayoutVehiclesRef.current()
     // 止まっている車両の並びが変わったときだけ、名札の重なりを見直す
     const parkedKey = parkedNow
@@ -762,6 +769,8 @@ export const LiveMap = () => {
         '& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button': {
           filter: mode === 'dark' ? 'invert(1)' : 'none',
         },
+        // 車両に重なり順を付けたので、popup はそれより手前に出す
+        '& .maplibregl-popup': { zIndex: POPUP_Z },
         '& .maplibregl-popup-content': {
           borderRadius: '8px',
           padding: '10px 12px',
