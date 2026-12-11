@@ -8,7 +8,6 @@ import {
   Tooltip,
 } from '@mui/material'
 import { Link } from 'react-router-dom'
-import type React from 'react'
 
 import { touchTargets } from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
@@ -127,37 +126,20 @@ export const MenuItemButton = ({
         </IconButton>
       </ListItemButton>
     ) : (
-      // 子メニューなし、または閉じた状態のブランチ
-      // 外部リンク（http始まり）は<a>タグ、内部リンクは<Link>を使う
-      (() => {
-        const isExternal = item.href.startsWith('http')
-        const Wrapper = isExternal
-          ? ({ children }: { children: React.ReactNode }) => (
-              <a
-                href={item.href}
-                style={{ textDecoration: 'none', color: 'inherit' }}>
-                {children}
-              </a>
-            )
-          : ({ children }: { children: React.ReactNode }) => (
-              <Link
-                to={item.href}
-                style={{ textDecoration: 'none', color: 'inherit' }}>
-                {children}
-              </Link>
-            )
-        return (
-          <Wrapper>
-            <ListItemButton
-              onClick={onClose}
-              selected={isActive}
-              sx={listItemButtonSx}>
-              <ListItemIcon sx={listItemIconSx}>{item.icon}</ListItemIcon>
-              {isOpen && <ListItemText primary={item.label} />}
-            </ListItemButton>
-          </Wrapper>
-        )
-      })()
+      // 子メニューなし、または閉じた状態のブランチ。
+      // 項目そのものをリンクにする（外部は <a>、内部は <Link>）。
+      // 描画のたびに包みの部品を作ると、項目が毎回作り直されて
+      // フォーカスが失われるので、包まない
+      <ListItemButton
+        {...(item.href.startsWith('http')
+          ? { component: 'a' as const, href: item.href }
+          : { component: Link, to: item.href })}
+        onClick={onClose}
+        selected={isActive}
+        sx={listItemButtonSx}>
+        <ListItemIcon sx={listItemIconSx}>{item.icon}</ListItemIcon>
+        {isOpen && <ListItemText primary={item.label} />}
+      </ListItemButton>
     )
 
   return (
