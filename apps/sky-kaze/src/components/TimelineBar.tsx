@@ -14,7 +14,11 @@ import { motionOf } from '@/themes/motion'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation, DRIVER_STATUS_COLOR } from '~/data/simulation'
 import { formatElapsedTime } from '~/utils/format'
-import { floatingPanelSx, MONITOR_LAYER } from '~/utils/panelStyles'
+import {
+  floatingPanelSx,
+  MONITOR_LAYER,
+  SHORT_LANDSCAPE_QUERY,
+} from '~/utils/panelStyles'
 import { localDay, sortByUrgency, unassignedShipments } from '~/utils/shipment'
 
 const SPEEDS = [1, 2, 5, 10]
@@ -78,6 +82,10 @@ const Tally = ({
 
 export const TimelineBar = () => {
   const isMobile = useMediaQuery('(max-width:768px)')
+  // 内訳を上の段へ送って 2 段に積むか。横向きのスマホでは積まない
+  // （高さが無く、積むと地図がほとんど隠れる）
+  const isShort = useMediaQuery(SHORT_LANDSCAPE_QUERY)
+  const stacked = isMobile && !isShort
   const elapsed = useSimulation((s) => s.elapsedSeconds)
   const isPlaying = useSimulation((s) => s.isPlaying)
   const speed = useSimulation((s) => s.speed)
@@ -115,7 +123,13 @@ export const TimelineBar = () => {
         py: 2,
         // モバイル: 画面幅に合わせ、内訳を上の段へ送る（1 段では収まらない）
         ...(isMobile
-          ? { left: 12, width: 'calc(100% - 24px)', flexWrap: 'wrap' }
+          ? {
+              left: 12,
+              width: 'calc(100% - 24px)',
+              ...(stacked
+                ? { flexWrap: 'wrap' }
+                : { justifyContent: 'space-between' }),
+            }
           : { left: '50%', transform: 'translateX(-50%)' }),
         ...floatingPanelSx,
       }}>
@@ -223,7 +237,7 @@ export const TimelineBar = () => {
           gap: 4,
           alignItems: 'center',
           minWidth: 0,
-          ...(isMobile && {
+          ...(stacked && {
             order: -1,
             flexBasis: '100%',
             justifyContent: 'space-between',
@@ -264,7 +278,7 @@ export const TimelineBar = () => {
       {!isMobile && <Divider />}
 
       {/* ログ切替・やり直し */}
-      <Box sx={{ display: 'flex', flexShrink: 0, ml: isMobile ? 'auto' : 0 }}>
+      <Box sx={{ display: 'flex', flexShrink: 0, ml: stacked ? 'auto' : 0 }}>
         <IconButton
           onClick={toggleLog}
           tooltip={showLog ? 'ログを閉じる' : 'イベントログ'}

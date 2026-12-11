@@ -30,4 +30,15 @@ describe('fitPadding', () => {
       fitPadding({ width: 100, height: 100, wideFrom: WIDE_FROM })
     ).toEqual({ top: 0, bottom: 0, left: 0, right: 0 })
   })
+
+  it('横向きのスマホでは、1 段の操作バーの分だけ下を空ける', () => {
+    expect(
+      fitPadding({
+        width: 667,
+        height: 319,
+        wideFrom: WIDE_FROM,
+        shortLandscape: true,
+      })
+    ).toEqual({ top: 56, bottom: 92, left: 48, right: 48 })
+  })
 })

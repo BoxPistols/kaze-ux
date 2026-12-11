@@ -57,7 +57,11 @@ import {
 import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
 import { fitPadding } from '~/utils/mapFit'
 import { selectionChanged } from '~/utils/markerSelection'
-import { MONITOR_LAYER, floatingPanelSx } from '~/utils/panelStyles'
+import {
+  MONITOR_LAYER,
+  SHORT_LANDSCAPE_QUERY,
+  floatingPanelSx,
+} from '~/utils/panelStyles'
 import { splitRoute } from '~/utils/route'
 import { isClosed } from '~/utils/shipment'
 
@@ -560,6 +564,7 @@ export const LiveMap = () => {
         width: clientWidth,
         height: clientHeight,
         wideFrom: theme.breakpoints.values.md,
+        shortLandscape: window.matchMedia(SHORT_LANDSCAPE_QUERY).matches,
       }),
       duration: mapDuration('focus', reducedMotionRef.current),
     })

@@ -60,3 +60,10 @@ export const floatingPanelEmphasizedSx: SxProps<Theme> = {
   ...floatingPanelSx,
   bgcolor: (theme: Theme) => PANEL_SURFACE_EMPHASIZED[theme.palette.mode],
 }
+
+/**
+ * 横向きのスマホのように、幅は狭いが高さも無い画面。
+ * 操作バーを 2 段に積むと地図が残らないので、1 段のままにする
+ */
+export const SHORT_LANDSCAPE_QUERY =
+  '(max-height:480px) and (orientation:landscape)'
