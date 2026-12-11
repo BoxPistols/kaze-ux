@@ -4,7 +4,11 @@ export {
   routeLayerIds,
   startRouteFlow,
 } from './mapLayers'
-export { createPlaceMarker, createVehicleMarker } from './mapMarkers'
+export {
+  PLACE_MARKER_INSET,
+  createPlaceMarker,
+  createVehicleMarker,
+} from './mapMarkers'
 export type {
   MapMarkerPalette,
   PlaceMarker,

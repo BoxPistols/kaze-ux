@@ -120,6 +120,8 @@ export const mapMarker = {
   stroke: { normal: 2.5, selected: 3.5 },
   /** 異常を知らせる輪の広がり（半径の始点と終点、1 周の長さ） */
   pulse: { from: 16, to: 22, duration: 1200 },
+  /** 場所の名札の見た目の高さ。押せる領域は size まで外へ広げる */
+  placeHeight: 24,
   /** 名札の文字。12px を下回らない */
   labelFontSize: 12,
 } as const

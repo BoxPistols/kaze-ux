@@ -264,8 +264,8 @@ const DEMO_ICON_PATH =
 const MARKER_DEMO_TEXT = {
   place: '東京',
   placeLabel: '東京の拠点',
-  count: '3件',
-  hint: '押す、または Tab で移って Enter / Space を押すと、選択が切り替わる（輪が太くなる）。',
+  counts: ['3件', '4件', ''],
+  hint: '押す、または Tab で移って Enter / Space を押すと切り替わる。車両は選択（輪が太くなる）、名札は添える数。',
 } as const
 
 type DemoTone = 'success' | 'info' | 'warning' | 'error'
@@ -325,13 +325,19 @@ const MarkerDemo = () => {
     }
     const mounted: HTMLElement[] = []
 
+    let countIndex = 0
     const place = createPlaceMarker({
       label: MARKER_DEMO_TEXT.place,
       color: p.warning.main,
       ariaLabel: MARKER_DEMO_TEXT.placeLabel,
       palette: markerPalette,
+      // 見本では、押すたびに添える数を送る（数が無いときは隠れる）
+      onActivate: () => {
+        countIndex = (countIndex + 1) % MARKER_DEMO_TEXT.counts.length
+        place.setCount(MARKER_DEMO_TEXT.counts[countIndex])
+      },
     })
-    place.setCount(MARKER_DEMO_TEXT.count)
+    place.setCount(MARKER_DEMO_TEXT.counts[countIndex])
     placeRef.current?.appendChild(place.element)
     mounted.push(place.element)
 
@@ -536,6 +542,11 @@ const MapAnd3DPage = () => (
             code('mapMarker.pulse'),
             `半径 ${mapMarker.pulse.from} → ${mapMarker.pulse.to} / ${mapMarker.pulse.duration}ms`,
             '異常を知らせる輪の広がり',
+          ],
+          [
+            code('mapMarker.placeHeight'),
+            `${mapMarker.placeHeight}px`,
+            '場所の名札の見た目の高さ。押せる領域は size まで広げる',
           ],
           [
             code('mapMarker.labelFontSize'),

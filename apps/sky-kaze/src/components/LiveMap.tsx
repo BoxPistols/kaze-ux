@@ -11,6 +11,7 @@ import { useEffect, useRef, useCallback, useState } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
 import {
+  PLACE_MARKER_INSET,
   addColumnLayer,
   addRouteLayers,
   createPlaceMarker,
@@ -70,6 +71,10 @@ const POPUP_TEXTS = {
   stored: '保管中の荷物',
 } as const
 const ROUTE_IDS = routeLayerIds()
+/** 拠点の名札を地点から浮かせる高さ */
+const HUB_LABEL_LIFT = 24
+/** 名札と popup のすき間 */
+const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
 const COUNT_UNIT = '件'
 const VEHICLE_LABEL_SUFFIX = 'の車両'
@@ -369,7 +374,8 @@ export const LiveMap = () => {
         facts
       )
       const popup = new maplibregl.Popup({
-        offset: 16,
+        // 名札の上に出す（名札に重ねると、どの拠点の説明か分からなくなる）
+        offset: HUB_LABEL_LIFT + mapMarker.placeHeight + POPUP_GAP,
         closeButton: false,
         maxWidth: '220px',
       }).setDOMContent(body)
@@ -379,7 +385,12 @@ export const LiveMap = () => {
 
       // 名札は地点の上に浮かせる。地点そのものには車両が重なるので、
       // 真上に置くと拠点名が車両の下に隠れる
-      new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -24] })
+      // 押せる領域は名札より下へはみ出すので、その分だけ戻す
+      new maplibregl.Marker({
+        element: el,
+        anchor: 'bottom',
+        offset: [0, PLACE_MARKER_INSET - HUB_LABEL_LIFT],
+      })
         .setLngLat([hub.longitude, hub.latitude])
         .setPopup(popup)
         .addTo(map)
