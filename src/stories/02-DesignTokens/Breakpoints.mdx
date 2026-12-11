@@ -39,6 +39,9 @@ import { touchTargetSx } from '@/themes/touchTarget'
 const LINK_BUTTON_SX = { minHeight: 24, ...touchTargetSx }
 ```
 
+広がるのは部品の上下だけで、足りない高さの半分ずつ（32px のボタンなら 6px ずつ）。
+縦に積む部品どうしの間隔はこの値以上を空ける。足りないと、後ろに書いた部品の領域が前の部品の端に掛かる。
+
 ## レスポンシブデモ
 
 <Canvas of={Stories.ResponsiveDemo} />
