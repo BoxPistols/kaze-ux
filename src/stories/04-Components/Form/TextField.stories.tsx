@@ -102,6 +102,12 @@ const PasswordToggle = (args: TextFieldProps) => {
 
 export const WithIcons: Story = {
   name: 'アイコン付き',
+  // ソース表示は書いたコードをそのまま使う（動的生成をさせない）。
+  // 動的生成は描画済みの要素を文字列化するが、オブジェクト型の prop
+  // （slotProps）の中に「子要素を持つ React 要素」があると、子要素の
+  // `_owner`（Fiber）から描画ツリー全体を辿り始めて終わらなくなり、
+  // プレビューのメインスレッドが固まる
+  parameters: { docs: { source: { type: 'code' } } },
   render: (args) => (
     <Stack spacing={3} sx={{ maxWidth: 400 }}>
       <TextField
