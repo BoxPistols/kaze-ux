@@ -7,11 +7,16 @@ import { type VariantProps, cva } from 'class-variance-authority'
 import * as React from 'react'
 
 import { KAZE_META, KAZE_STAMP } from '@/themes/kazeMixins'
+import { TOUCH_TARGET_CLASS } from '@/themes/touchTarget'
 import { cn } from '@/utils/className'
 
 const buttonVariants = cva(
-  // Base styles
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-normal cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  // Base styles。TOUCH_TARGET_CLASS は、指で操作する端末で押せる範囲を
+  // 44px まで広げる（見た目の大きさは変えない）
+  [
+    'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-normal cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+    TOUCH_TARGET_CLASS,
+  ],
   {
     variants: {
       variant: {

@@ -6,7 +6,7 @@
  * - 監視: フルスクリーンマップ（フローティングUI）
  * - 結果: 配送サマリー（通常ページ）
  */
-import { Box } from '@mui/material'
+import { Box, GlobalStyles, useMediaQuery } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
 import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
@@ -27,6 +27,22 @@ import { parseTrackingHash } from '~/utils/tracking'
 
 /** トーストを出す位置。ヘッダーの高さ + 余白 */
 const TOAST_OFFSET = { top: HEADER_HEIGHT + 8 }
+/** sonner が狭い画面の配置に切り替える幅 */
+const TOAST_NARROW_QUERY = '(max-width:600px)'
+/**
+ * 狭い画面のライブ監視でトーストを出す位置。
+ * 上はドライバー一覧と対応待ちのパネルが占めるので、再生バーのすぐ上に出す。
+ */
+const TOAST_MONITOR_NARROW_OFFSET = { bottom: 136, left: 12 }
+/**
+ * sonner は狭い画面でトーストを左右対称の幅にする（右の余白を指定できない）。
+ * 右下の地図の操作ボタン（幅 44px + 余白）にかからないよう、幅だけ上書きする
+ */
+const TOAST_MONITOR_NARROW_STYLES = {
+  '[data-sonner-toaster][data-y-position=bottom] [data-sonner-toast]': {
+    width: 'calc(100% - 80px)',
+  },
+}
 
 const SimulationRunner = () => {
   const tick = useSimulation((s) => s.tick)
@@ -89,6 +105,10 @@ const useTrackingRoute = (): string | null =>
 const App = () => {
   const viewMode = useSimulation((s) => s.viewMode)
   const trackingNo = useTrackingRoute()
+  const narrow = useMediaQuery(TOAST_NARROW_QUERY)
+  // 車両の詳細を開いている間は下に詳細パネルが出るので、通知は上へ戻す
+  const detailOpen = useSimulation((s) => s.selectedDriverId !== null)
+  const toastBelow = narrow && viewMode === 'monitor' && !detailOpen
 
   // 追跡ページは別のタブで開く。運行管理のタブでの追加・出発・配達が
   // そちらにも伝わるよう、台帳をタブの間でそろえる
@@ -115,10 +135,12 @@ const App = () => {
       {/* 右上はドライバー一覧と重なるので、中央上に出す */}
       {/* ヘッダー（56px）の下に出す。上端に出すと、表示中はタブを覆って
           画面を切り替えられない */}
+      {toastBelow && <GlobalStyles styles={TOAST_MONITOR_NARROW_STYLES} />}
       <CustomToaster
-        position='top-center'
+        position={toastBelow ? 'bottom-center' : 'top-center'}
         duration={3000}
         offset={TOAST_OFFSET}
+        mobileOffset={toastBelow ? TOAST_MONITOR_NARROW_OFFSET : TOAST_OFFSET}
       />
       <Box
         sx={{
