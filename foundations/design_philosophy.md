@@ -111,6 +111,9 @@
 `src/themes/mapTokens.ts` を単一ソースにする。アプリの中に独自の値を持たない。
 経路と柱の層は `@/components/map`（`addRouteLayers` / `addColumnLayer` /
 `startRouteFlow`）で足す。アプリは色と形だけを渡す。
+場所の名札と動く対象のマーカーも同じ場所の関数（`createPlaceMarker` /
+`createVehicleMarker`）で組む。押せる大きさ・キーボード操作・読み上げ名・
+動きを減らす設定への対応を、アプリごとに書き直さない。
 見本: Storybook の「Design Tokens / Map and 3D」
 
 ---

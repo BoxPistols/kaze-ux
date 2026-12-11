@@ -493,6 +493,14 @@ const buildMapTokens = (): TokenGroup => {
         mapMarker.stackGap,
         '同じ場所に重なる対象をずらす間隔'
       ),
+      ring: dimensionToken(mapMarker.ring, '対象を囲む輪の半径'),
+      strokeNormal: num(mapMarker.stroke.normal, '輪の太さ'),
+      strokeSelected: num(
+        mapMarker.stroke.selected,
+        '選んだ対象の輪の太さ。色に頼らず見分ける'
+      ),
+      pulseDuration: ms(mapMarker.pulse.duration, '異常を知らせる輪の 1 周'),
+      labelFontSize: dimensionToken(mapMarker.labelFontSize, '名札の文字'),
     },
   }
 }
