@@ -11,6 +11,7 @@ import {
   breakpointValues,
   containerMaxWidth,
   muiBreakpoints,
+  touchTargets,
 } from './breakpoints'
 import {
   ON_SURFACE_INKS,
@@ -287,6 +288,10 @@ const componentStyles = {
   MuiOutlinedInput: {
     styleOverrides: {
       notchedOutline: {
+        // MUI は切り欠き（legend）の分だけ枠を上へ 5px 伸ばしている。
+        // 切り欠きを消すなら伸ばしも戻す。残すと枠の上だけ余白が広く、
+        // 文字が下に寄って見える
+        top: 0,
         '& legend': {
           display: 'none',
         },
@@ -404,6 +409,10 @@ const componentStyles = {
   MuiListItemButton: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
+        // 一覧の項目は隣り合うので、指で操作する端末では項目自体を高くする
+        [COARSE_POINTER_QUERY]: {
+          minHeight: touchTargets.minimum,
+        },
         '&:hover': {
           backgroundColor: theme.palette.action.hover,
         },

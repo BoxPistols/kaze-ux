@@ -10,7 +10,9 @@ import {
 import { Link } from 'react-router-dom'
 import type React from 'react'
 
+import { touchTargets } from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
+import { COARSE_POINTER_QUERY } from '@/themes/touchTarget'
 
 import type { MenuItem } from './types'
 
@@ -55,6 +57,12 @@ export const MenuItemButton = ({
   const listItemButtonSx = {
     minHeight: 36,
     height: 36,
+    // 指で操作する端末では、項目そのものを押せる高さまで広げる
+    // （項目どうしが隣り合うので、透明な範囲を足す方法は使えない）
+    [COARSE_POINTER_QUERY]: {
+      minHeight: touchTargets.minimum,
+      height: touchTargets.minimum,
+    },
     px: isOpen ? 2.5 : 0,
     justifyContent: 'center',
     alignItems: 'center',

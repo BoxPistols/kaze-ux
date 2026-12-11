@@ -145,8 +145,9 @@ const CustomTextField = ({
           'aria-label': required ? common.requiredLabel(label) : label,
           style: {
             ...(inputProps?.style as CSSProperties),
-            paddingTop: size === 'small' ? '8px' : '10px',
-            paddingBottom: size === 'small' ? '6px' : '8px',
+            // 上下は同じ値にする（枠の中で文字を縦の中央に置く）
+            paddingTop: size === 'small' ? '7px' : '9px',
+            paddingBottom: size === 'small' ? '7px' : '9px',
             height: 'auto',
           },
         }}
