@@ -270,8 +270,10 @@ export interface VehicleMarker {
 
 /** 車両の名前の札が、丸の下へはみ出す量（px） */
 const VEHICLE_LABEL_DROP = 12
-/** 車両の名前の札の高さ（px）。12px の 1 行 + 上下の余白と縁 */
-const VEHICLE_LABEL_HEIGHT = 20
+/** 車両の名前の札の行の高さ（px）。地図の CSS に左右されないよう明示する */
+const VEHICLE_LABEL_LINE = 20
+/** 車両の名前の札の高さ（px）。1 行 + 上下の余白（1px）と縁（1px） */
+const VEHICLE_LABEL_HEIGHT = VEHICLE_LABEL_LINE + 4
 /**
  * 車両の名前の札の位置。マーカーの中心からのずれと高さ。
  * 幅は名前で変わるので VehicleMarker.labelWidth() で測る
@@ -348,6 +350,7 @@ export const createVehicleMarker = ({
     position:absolute;bottom:-${VEHICLE_LABEL_DROP}px;left:50%;transform:translateX(-50%);
     background:${palette.surface};color:${palette.onSurface};
     font-size:${mapMarker.labelFontSize}px;font-weight:700;
+    line-height:${VEHICLE_LABEL_LINE}px;
     font-family:${MONO_FONT};padding:1px 5px;border-radius:3px;
     white-space:nowrap;border:1px solid;pointer-events:none;
   `

@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mapMarker } from '@/themes/mapTokens'
 
-import { createPlaceMarker, createVehicleMarker } from '../mapMarkers'
+import {
+  VEHICLE_LABEL_BOX,
+  createPlaceMarker,
+  createVehicleMarker,
+} from '../mapMarkers'
 
 import type { MapMarkerPalette, VehicleMarkerState } from '../mapMarkers'
 
@@ -138,6 +142,13 @@ describe('createPlaceMarker', () => {
 })
 
 describe('createVehicleMarker', () => {
+  it('名前の札は行の高さを明示し、判定用の高さと描画を揃える', () => {
+    const { element } = vehicle()
+    const line = parseInt(part(element, 'label').style.lineHeight, 10)
+    // 上下の余白（1px）と縁（1px）を足したものが判定用の高さ
+    expect(line + 4).toBe(VEHICLE_LABEL_BOX.height)
+  })
+
   it('名前を隠しても、読み上げ名は残る', () => {
     const { element, setCompact } = vehicle()
     const label = part(element, 'label')
