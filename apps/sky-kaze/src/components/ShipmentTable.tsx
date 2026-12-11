@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { CustomTextField } from '@/components/Form/CustomTextField'
 import { Button } from '@/components/ui/Button'
 import { ICON_SIZE } from '@/components/ui/icon'
+import { touchTargetSx } from '@/themes/touchTarget'
 
 import { DATA_TABLE_SX, IDENTIFIER_SX } from './dataTableSx'
 import { RouteLine } from './RouteLine'
@@ -55,6 +56,8 @@ const INITIAL_FILTER: ShipmentFilter = {
 /** 追跡番号をリンクに見せるボタン。行全体ではなく、ここが押せる場所 */
 export const LINK_BUTTON_SX = {
   ...IDENTIFIER_SX,
+  // 指で操作する端末では、押せる範囲を縦に 44px まで広げる
+  ...touchTargetSx,
   appearance: 'none',
   font: 'inherit',
   fontWeight: 700,
