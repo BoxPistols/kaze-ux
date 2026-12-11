@@ -292,6 +292,14 @@ const componentStyles = {
       },
     },
   },
+  // FormControl: TextField / Select / Autocomplete と同じ small を既定にする。
+  // Select を FormControl で包むと、ラベルの大きさは FormControl の size で
+  // 決まる。medium のままだとラベルだけ 14px になり、隣の欄と上端もずれる
+  MuiFormControl: {
+    defaultProps: {
+      size: 'small',
+    },
+  },
   // Select: デフォルトサイズsmall
   MuiSelect: {
     defaultProps: {
@@ -301,6 +309,11 @@ const componentStyles = {
       // Select の表示部は input ではなく div。input と同じ高さにし、
       // 行の高さを箱の高さに合わせて文字を中央へ置く
       select: {
+        // 表示値に Typography（<p>）を置くと、自前の行の高さで箱の上に
+        // 寄る。箱の行の高さを受け継がせて中央に置く
+        '& .MuiTypography-root': {
+          lineHeight: 'inherit',
+        },
         '&.MuiOutlinedInput-input': {
           height: 'auto',
           minHeight: FIELD_HEIGHT.medium,

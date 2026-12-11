@@ -2,9 +2,12 @@ import {
   Box,
   Button as MuiButton,
   Chip,
+  FormControl,
+  InputLabel,
   MenuItem,
   MenuList,
   Paper,
+  Select,
   Stack,
   Tab,
   Tabs,
@@ -97,6 +100,18 @@ export const Default: Story = {
             value='a'
             onChange={() => undefined}
           />
+        </Box>
+        {/* MUI を直接組んだ形。FormControl の size と、表示値の Typography の
+            行の高さで、ラベルと文字がずれていた */}
+        <Box data-optical='Select-FormControl' sx={{ width: 200 }}>
+          <FormControl fullWidth>
+            <InputLabel>Select（FormControl）</InputLabel>
+            <Select value='' displayEmpty>
+              <MenuItem value=''>
+                <Typography color='text.secondary'>{OPTICAL_SAMPLE}</Typography>
+              </MenuItem>
+            </Select>
+          </FormControl>
         </Box>
       </Section>
 

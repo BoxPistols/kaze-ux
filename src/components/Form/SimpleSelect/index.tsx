@@ -42,7 +42,7 @@ export const SimpleSelect = ({
   onChange,
   sx,
   fullWidth = true,
-  size = 'medium',
+  size = 'small',
   disabled = false,
   error = false,
   helperText,
