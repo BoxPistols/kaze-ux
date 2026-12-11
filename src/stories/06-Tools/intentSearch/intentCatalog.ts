@@ -203,7 +203,7 @@ export const INTENT_CATALOG: IntentEntry[] = [
       'button',
       'submit',
     ],
-    components: ['Button', 'LoadingButton', 'SaveButton'],
+    components: ['Button', 'LoadingButton', 'SaveButton', 'TailwindButton'],
     reason:
       '1 画面に主ボタンは 1 つ。通信を伴うなら LoadingButton で二度押しを防ぐ。',
   },
@@ -480,5 +480,36 @@ export const INTENT_CATALOG: IntentEntry[] = [
     keywords: ['幅', 'リサイズ', 'ドラッグ', '分割', 'ペイン', 'resize'],
     components: ['ResizableDivider'],
     reason: 'キーボードでも動かせる区切り線。最小幅を必ず決める。',
+  },
+  {
+    id: 'simple-list',
+    intent: '項目を縦に並べて、選ばせたり見せたりしたい',
+    keywords: [
+      'リスト',
+      '項目',
+      '並べる',
+      '縦',
+      'メニュー項目',
+      '箇条書き',
+      'list',
+    ],
+    components: ['List'],
+    reason: '列が 1 つで足りるなら List。列を比べる必要があるなら Table。',
+  },
+  {
+    id: 'ask-help',
+    intent: '使い方をその場で質問できる窓口を置きたい',
+    keywords: [
+      '質問',
+      'チャット',
+      '問い合わせ',
+      'サポート',
+      'AI',
+      '相談',
+      'chat',
+    ],
+    components: ['ChatSupport'],
+    reason:
+      'Storybook 専用。FAQ の検索はオフラインでも動き、AI があれば回答を補う。',
   },
 ]

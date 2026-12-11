@@ -20,6 +20,12 @@ describe('intentCatalog', () => {
     expect(missing).toEqual([])
   })
 
+  it('どの部品にも、少なくとも 1 つの意図から辿り着ける', () => {
+    const reachable = new Set(INTENT_CATALOG.flatMap((e) => e.components))
+    const orphans = [...NAMES].filter((name) => !reachable.has(name))
+    expect(orphans).toEqual([])
+  })
+
   it('id が重複していない', () => {
     const ids = INTENT_CATALOG.map((entry) => entry.id)
     expect(new Set(ids).size).toBe(ids.length)
