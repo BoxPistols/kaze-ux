@@ -34,6 +34,7 @@ import {
   FIELD_HEIGHT,
   FIELD_OPTICAL_NUDGE,
   FIELD_HELPER_LINE_HEIGHT,
+  FIELD_LABEL_LINE_HEIGHT,
   FIELD_TEXT_GAP,
 } from './field'
 import { createFocusVisibleOverrides } from './focus'
@@ -292,6 +293,14 @@ const componentStyles = {
       },
     },
   },
+  // FormControl: TextField / Select / Autocomplete と同じ small を既定にする。
+  // Select を FormControl で包むと、ラベルの大きさは FormControl の size で
+  // 決まる。medium のままだとラベルだけ 14px になり、隣の欄と上端もずれる
+  MuiFormControl: {
+    defaultProps: {
+      size: 'small',
+    },
+  },
   // Select: デフォルトサイズsmall
   MuiSelect: {
     defaultProps: {
@@ -301,6 +310,11 @@ const componentStyles = {
       // Select の表示部は input ではなく div。input と同じ高さにし、
       // 行の高さを箱の高さに合わせて文字を中央へ置く
       select: {
+        // 表示値に Typography（<p>）を置くと、自前の行の高さで箱の上に
+        // 寄る。箱の行の高さを受け継がせて中央に置く
+        '& .MuiTypography-root': {
+          lineHeight: 'inherit',
+        },
         '&.MuiOutlinedInput-input': {
           height: 'auto',
           minHeight: FIELD_HEIGHT.medium,
@@ -336,6 +350,19 @@ const componentStyles = {
           },
         },
       },
+    },
+  },
+  // 入力欄の見本文字（placeholder）。MUI 既定は本文の色を 42% に薄めたもので、
+  // 背景とのコントラストが約 2.7:1 しかなく、WCAG 1.4.3（4.5:1）を割る。
+  // Select の未選択表示と同じ補助の文字色にそろえる
+  MuiInputBase: {
+    styleOverrides: {
+      input: ({ theme }: { theme: Theme }) => ({
+        '&::placeholder': {
+          color: theme.palette.text.secondary,
+          opacity: 1,
+        },
+      }),
     },
   },
   // OutlinedInput: 高さを先に決め、文字は箱の中央に置く（field.ts）
@@ -377,6 +404,22 @@ const componentStyles = {
       },
     },
   },
+  // 日付ピッカーの見本（YYYY/MM/DD）。MUI X は空欄で未入力のとき全体を
+  // 42% に薄めており、入力欄の見本文字（text.secondary）より薄い
+  MuiPickersInputBase: {
+    styleOverrides: {
+      // ownerState を直接読まず variants で条件を書く。MUI X は ownerState を
+      // 渡さずに処理する場面があり、直接読むと描画が落ちる
+      sectionsContainer: ({ theme }: { theme: Theme }) => ({
+        variants: [
+          {
+            props: { isFieldFocused: false, isFieldValueEmpty: true },
+            style: { opacity: 1, color: theme.palette.text.secondary },
+          },
+        ],
+      }),
+    },
+  },
   // 日付ピッカーの入力欄は OutlinedInput とは別の部品。同じ寸法に揃える
   MuiPickersOutlinedInput: {
     styleOverrides: {
@@ -403,6 +446,14 @@ const componentStyles = {
   MuiFormLabel: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
+        // 単独の FormLabel（RadioGroup 等の見出し）は、隣の入力欄のラベル
+        // （InputLabel small）と同じ大きさ・色・行の高さにする
+        fontSize: fontSizesVariant.sm,
+        lineHeight: FIELD_LABEL_LINE_HEIGHT,
+        color: theme.palette.text.primary,
+        // 単独の FormLabel（RadioGroup 等の見出し）も、InputLabel と同じ
+        // 間隔で部品に付ける
+        marginBottom: FIELD_TEXT_GAP,
         '&.Mui-focused': {
           color: theme.palette.text.primary,
         },

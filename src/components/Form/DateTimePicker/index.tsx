@@ -2,31 +2,41 @@
 // DateTimePickerコンポーネント
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline'
 import { Box, FormHelperText, Tooltip, Typography } from '@mui/material'
-import { styled, type SxProps, type Theme } from '@mui/material/styles'
+import { type SxProps, type Theme } from '@mui/material/styles'
 import {
   DatePicker,
   DateTimePicker as MuiDateTimePicker,
   LocalizationProvider,
 } from '@mui/x-date-pickers'
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs'
+import { enUS, jaJP } from '@mui/x-date-pickers/locales'
 import dayjs, { type Dayjs } from 'dayjs'
+import { useId } from 'react'
 import 'dayjs/locale/ja'
 
 import { useDsMessages } from '@/locale'
 
-// ラベルコンテナ
-const LabelContainer = styled(Box)({
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  marginBottom: 4,
-})
+import { LabelContainer, RequiredMark, labelSx } from './label'
 
-// 必須マーク
-const RequiredMark = styled('span')(({ theme }) => ({
-  color: theme.palette.error.main,
-  marginLeft: 2,
-}))
+/**
+ * 日付ピッカーの文言（年・月・日の読み上げ名、ボタン名など）。
+ * adapterLocale だけでは日付の書式しか変わらず、日本語の画面でも
+ * 「Year / Month / Day」と読み上げられていた
+ */
+const PICKER_LOCALE_TEXT = {
+  ja: jaJP.components.MuiLocalizationProvider.defaultProps.localeText,
+  en: enUS.components.MuiLocalizationProvider.defaultProps.localeText,
+} as const
+
+/** 画面には出さず、読み上げにだけ残す */
+const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+} as const
 
 export interface DateTimePickerProps {
   /** ラベル */
@@ -78,7 +88,12 @@ export const DateTimePicker = ({
   fullWidth = true,
   placeholder,
 }: DateTimePickerProps) => {
-  const { dateLocale } = useDsMessages()
+  const { dateLocale, common } = useDsMessages()
+  // 表示ラベルと入力を結ぶ。ラベルを入力の外に自前で置いているので、
+  // 結ばないと読み上げで項目名が伝わらない
+  const baseId = useId()
+  const labelId = `${baseId}-label`
+  const helperId = `${baseId}-helper`
   // フォーマットに時間が含まれるかどうかで表示するピッカーを変える
   const hasTime =
     format.includes('H') || format.includes('h') || format.includes('m')
@@ -89,6 +104,14 @@ export const DateTimePicker = ({
       fullWidth,
       error,
       placeholder,
+      // 必須マーク（*）は読み上げから外しているので、必須は入力側で伝える
+      required,
+      // 項目名と補足は、入力（role=group の section 群）に付ける。MUI X は
+      // 自前の label を渡したときしか結ばないので、InputProps で上書きする
+      InputProps: {
+        'aria-labelledby': labelId,
+        'aria-describedby': helperText ? helperId : undefined,
+      },
       sx: {
         '& .MuiOutlinedInput-root': {
           borderRadius: 1.5,
@@ -98,16 +121,27 @@ export const DateTimePicker = ({
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale={dateLocale}>
+    <LocalizationProvider
+      dateAdapter={AdapterDayjs}
+      adapterLocale={dateLocale}
+      localeText={PICKER_LOCALE_TEXT[dateLocale]}>
       <Box sx={sx}>
         {/* ラベル部分 */}
         <LabelContainer>
           <Typography
             component='label'
+            id={labelId}
             variant='body2'
-            sx={{ fontWeight: 400, color: 'text.primary' }}>
+            sx={labelSx(size)}>
+            {required && <RequiredMark aria-hidden='true'>*</RequiredMark>}
             {label}
-            {required && <RequiredMark>*</RequiredMark>}
+            {/* 入力は role=group で aria-required を持てない。必須は読み上げ用の
+                文言としてラベル（= 入力の項目名）に含める */}
+            {required && (
+              <Box component='span' sx={VISUALLY_HIDDEN}>
+                {common.requiredLabel('')}
+              </Box>
+            )}
           </Typography>
           {tooltip && (
             <Tooltip title={tooltip} arrow placement='top'>
@@ -144,7 +178,9 @@ export const DateTimePicker = ({
 
         {/* ヘルパーテキスト */}
         {helperText && (
-          <FormHelperText error={error}>{helperText}</FormHelperText>
+          <FormHelperText id={helperId} error={error}>
+            {helperText}
+          </FormHelperText>
         )}
       </Box>
     </LocalizationProvider>

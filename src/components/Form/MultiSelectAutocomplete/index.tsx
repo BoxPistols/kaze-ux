@@ -18,6 +18,7 @@ import type { AutocompleteProps, ChipProps } from '@mui/material'
 import type { SyntheticEvent } from 'react'
 
 import { useDsMessages } from '@/locale'
+import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
 
 // オプションの型定義
 export interface OptionType {
@@ -80,7 +81,7 @@ const StyledInputLabel = styled(InputLabel, {
   alignItems: 'center',
   alignSelf: 'start',
   fontWeight: 'bold',
-  marginBottom: '4px',
+  marginBottom: FIELD_TEXT_GAP,
   color: error ? theme.palette.error.main : 'inherit',
 }))
 
@@ -89,7 +90,9 @@ const RequiredMark = styled('span')(({ theme }) => ({
   marginRight: theme.spacing(1),
   marginLeft: 0,
   fontSize: '1.2em',
-  lineHeight: '1.25',
+  // 大きく描く必須マークが行を押し広げないようにする。広がると、必須の欄だけ
+  // ラベルが高くなり、同じ行の隣の欄と枠の上端がずれる
+  lineHeight: 0,
   verticalAlign: 'middle',
 }))
 
@@ -190,7 +193,8 @@ export const MultiSelectAutocomplete = ({
         error={error}
         size={size as 'small' | undefined}
         sx={{
-          lineHeight: size === 'small' ? '1.5' : '1.75',
+          // 入力部品のラベルは行の高さ・間隔を field.ts でそろえる
+          lineHeight: FIELD_LABEL_LINE_HEIGHT,
           color: theme.palette.text.primary,
         }}>
         {required && (
@@ -200,7 +204,7 @@ export const MultiSelectAutocomplete = ({
               fontSize: size === 'small' ? '1.3em' : '1.5em',
               mr: 1,
               ml: 0,
-              lineHeight: '1.25',
+              lineHeight: 0,
               color: theme.palette.error.main,
             }}>
             *

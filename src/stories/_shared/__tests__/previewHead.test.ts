@@ -39,9 +39,9 @@ const COMPONENT_ELEMENTS = [
 /** 書体だけを揃える規則は、部品の見た目（余白・行間・色）を変えない */
 const ONLY_FONT_FAMILY = /^\s*(font-family:[^;]+;?\s*)+$/
 
-/** @media の中身も含め、規則ごとに選択子と宣言を取り出す */
-const selectors = (): string[] =>
-  [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+/** @media の中身も含め、規則ごとに選択子を取り出す（書体だけの規則は除く） */
+const selectorsOf = (css: string): string[] =>
+  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter((m) => !ONLY_FONT_FAMILY.test(m[2]))
     .map((m) => m[1].trim())
     .filter((s) => s.length > 0 && !s.startsWith('@'))
@@ -53,23 +53,50 @@ const targetsElement = (selector: string, element: string): boolean =>
     selector.split(/\s+(?![^(]*\))/).at(-1) ?? ''
   ) || new RegExp(`^:where\\(\\s*${element}[:\\s)]`).test(selector)
 
-describe('preview-head.html', () => {
-  it('部品が素で使う要素への規則は、docs の本文に絞っている', () => {
-    const leaks = selectors().filter(
-      (selector) =>
-        COMPONENT_ELEMENTS.some((el) => targetsElement(selector, el)) &&
-        !selector.includes('.sbdocs-wrapper') &&
-        // 特定のクラス・id・属性の中だけに効く規則は、部品に漏れない
-        !/[.#[][\w-]+/.test(selector.replace(/:not\([^)]*\)/g, ''))
-    )
-    expect(leaks).toEqual([])
+/**
+ * 部品へ漏れる選択子を返す。
+ *
+ * - docs の本文（.sbdocs-wrapper）に絞った規則でも、埋め込みの Story
+ *   （.docs-story）を外していなければ、docs ページの Story に漏れる
+ * - docs 以外の特定のクラス・id・属性の中だけに効く規則は、部品に漏れない
+ */
+const findLeaks = (css: string): string[] =>
+  selectorsOf(css).filter((selector) => {
+    if (!COMPONENT_ELEMENTS.some((el) => targetsElement(selector, el)))
+      return false
+    if (selector.includes('.sbdocs-wrapper'))
+      // `.docs-story` の有無ではなく、その子孫（`.docs-story *` や
+      // `.docs-story p`）を外しているかを見る。`:not(.docs-story)` は
+      // 埋め込みの Story の中身を外さない
+      return !/\.docs-story\s+[\w*]/.test(selector)
+    return !/[.#[][\w-]+/.test(selector.replace(/:not\([^)]*\)/g, ''))
   })
 
-  it('検査が漏れを見つけられる（絞っていない ul の規則を入れると落ちる）', () => {
-    const leaky = 'ul { margin-top: 0.25em !important; }'
-    const found = [...leaky.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) =>
-      m[1].trim()
-    )
-    expect(found.some((s) => targetsElement(s, 'ul'))).toBe(true)
+describe('preview-head.html', () => {
+  it('部品が素で使う要素への規則は、docs の本文に絞り、埋め込みの Story を外している', () => {
+    expect(findLeaks(CSS)).toEqual([])
+  })
+
+  it.each([
+    ['絞っていない', 'ul { margin-top: 0.25em !important; }', ['ul']],
+    [
+      'docs に絞ったが、埋め込みの Story を外していない',
+      '.sbdocs-wrapper ul { margin-top: 0.25em !important; }',
+      ['.sbdocs-wrapper ul'],
+    ],
+    [
+      '埋め込みの Story を外したつもりで、子孫を外していない',
+      '.sbdocs-wrapper ul:not(.docs-story) { margin-top: 0.25em; }',
+      ['.sbdocs-wrapper ul:not(.docs-story)'],
+    ],
+    [
+      'docs に絞り、埋め込みの Story を外している',
+      '.sbdocs-wrapper ul:not(.docs-story *) { margin-top: 0.25em; }',
+      [],
+    ],
+    ['書体だけを揃える', 'p { font-family: Inter !important; }', []],
+    ['特定のクラスの中だけ', '.link-item p { margin: 0; }', []],
+  ])('検査の判定: %s', (_, css, expected) => {
+    expect(findLeaks(css)).toEqual(expected)
   })
 })

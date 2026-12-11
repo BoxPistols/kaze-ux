@@ -11,6 +11,7 @@ import { styled } from '@mui/material/styles'
 import type { CSSProperties } from 'react'
 
 import { useDsMessages } from '@/locale'
+import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
 
 type CustomTextFieldProps = TextFieldProps & {
   label: string
@@ -42,7 +43,7 @@ const StyledInputLabel = styled(InputLabel, {
   alignItems: 'center',
   alignSelf: 'start',
   fontWeight: 'bold',
-  marginBottom: '4px',
+  marginBottom: FIELD_TEXT_GAP,
   color: error ? theme.palette.error.main : 'inherit',
 }))
 
@@ -51,7 +52,9 @@ const RequiredMark = styled('span')(({ theme }) => ({
   marginRight: theme.spacing(1),
   marginLeft: 0,
   fontSize: '1.2em',
-  lineHeight: '1.25',
+  // 大きく描く必須マークが行を押し広げないようにする。広がると、必須の欄だけ
+  // ラベルが高くなり、同じ行の隣の欄と枠の上端がずれる
+  lineHeight: 0,
 }))
 
 const TooltipIcon = styled(HelpOutlineOutlinedIcon)<{
@@ -82,17 +85,20 @@ const CustomTextField = ({
     props.id || `custom-textfield-${label.replace(/\s+/g, '-').toLowerCase()}`
   const inputName = name || inputId
 
+  // ラベルの大きさは FormControl の size で決まる。欄と同じ size を渡す
   return (
-    <StyledFormControl>
+    <StyledFormControl size={size}>
       <StyledInputLabel
         shrink
         htmlFor={inputId}
         error={error}
         size={size as 'small' | undefined}
         sx={{
-          lineHeight: size === 'small' ? '1.5' : '1.75',
+          // 入力部品のラベルは行の高さ・間隔を field.ts でそろえる
+          lineHeight: FIELD_LABEL_LINE_HEIGHT,
           color: theme.palette.text.primary,
-          marginBottom: '4px',
+          // sx の数値は spacing の単位になる（4 → 16px）。px で渡す
+          marginBottom: `${FIELD_TEXT_GAP}px`,
         }}>
         {required && (
           <RequiredMark
@@ -101,7 +107,7 @@ const CustomTextField = ({
               fontSize: size === 'small' ? '1.3em' : '1.5em',
               mr: 1,
               ml: 0,
-              lineHeight: '1.25',
+              lineHeight: 0,
               color: theme.palette.error.main,
             }}>
             *

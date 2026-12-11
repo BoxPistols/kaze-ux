@@ -15,6 +15,7 @@ import {
   FormLabel,
   Grid,
   IconButton,
+  InputAdornment,
   InputLabel,
   MenuItem,
   Radio,
@@ -27,6 +28,9 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 import type { SelectChangeEvent } from '@mui/material'
+
+import { DateTimePicker } from '@/components/Form/DateTimePicker'
+import type { Dayjs } from '@/components/Form/DateTimePicker'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -89,8 +93,8 @@ interface TaskPlanFormState {
   driver: string
   departure: string
   destination: string
-  taskDate: string
-  taskTime: string
+  taskDate: Dayjs | null
+  taskMinutes: string
   purpose: string
   notes: string
 }
@@ -101,8 +105,8 @@ const initialTaskPlan: TaskPlanFormState = {
   driver: '',
   departure: '',
   destination: '',
-  taskDate: '',
-  taskTime: '',
+  taskDate: null,
+  taskMinutes: '',
   purpose: '',
   notes: '',
 }
@@ -214,23 +218,37 @@ const BasicFormContent = () => {
 
               {/* 実施予定日 | 所要時間 */}
               <Grid size={{ xs: 12, md: 6 }}>
-                <TextField
+                {/* 日付はブラウザ標準の欄（type='date'）にしない。空でも
+                    mm/dd/yyyy が本文の色で出て、入力済みに見える */}
+                <DateTimePicker
                   label='実施予定日'
-                  type='date'
+                  format='YYYY/MM/DD'
+                  size='small'
                   required
-                  fullWidth
                   value={form.taskDate}
-                  onChange={handleChange('taskDate')}
+                  onChange={(value) =>
+                    setForm((prev) => ({ ...prev, taskDate: value }))
+                  }
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
+                {/* 所要時間は時刻ではなく長さ。時刻の欄（type='time'）にしない */}
                 <TextField
                   label='所要時間'
-                  type='time'
+                  type='number'
+                  placeholder='例: 90'
                   required
                   fullWidth
-                  value={form.taskTime}
-                  onChange={handleChange('taskTime')}
+                  value={form.taskMinutes}
+                  onChange={handleChange('taskMinutes')}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position='end'>分</InputAdornment>
+                      ),
+                    },
+                    htmlInput: { min: 0, step: 5 },
+                  }}
                 />
               </Grid>
 
@@ -429,7 +447,7 @@ const SettingsFormContent = () => {
               <Grid container spacing={5}>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <FormControl>
-                    <FormLabel sx={{ mb: 1 }}>テーマ</FormLabel>
+                    <FormLabel>テーマ</FormLabel>
                     <RadioGroup
                       value={settings.theme}
                       onChange={handleThemeChange}>

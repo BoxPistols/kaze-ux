@@ -37,3 +37,10 @@ export const FIELD_TEXT_GAP = 4
  * 詰まって読みにくい
  */
 export const FIELD_HELPER_LINE_HEIGHT = 1.5
+
+/**
+ * ラベルの行の高さ。MUI の InputLabel が持つ値（body1 由来）。
+ * InputLabel を使わずにラベルを組む部品（日付ピッカー等）もこれに揃える。
+ * 揃えないと、隣の欄と枠の上端が 2px ずれる
+ */
+export const FIELD_LABEL_LINE_HEIGHT = '1.4375em'
