@@ -262,10 +262,24 @@ export interface VehicleMarker {
   element: HTMLDivElement
   restoreLabel: RestoreLabel
   update: (state: VehicleMarkerState) => void
+  /** 名前を隠して丸だけにする。車両が集まって名前が重なるときに使う */
+  setCompact: (compact: boolean) => void
+  /** 名前の札の幅（px）。重なりの判定に使う */
+  labelWidth: () => number
 }
 
 /** 車両の名前の札が、丸の下へはみ出す量（px） */
 const VEHICLE_LABEL_DROP = 12
+/** 車両の名前の札の高さ（px）。12px の 1 行 + 上下の余白と縁 */
+const VEHICLE_LABEL_HEIGHT = 20
+/**
+ * 車両の名前の札の位置。マーカーの中心からのずれと高さ。
+ * 幅は名前で変わるので VehicleMarker.labelWidth() で測る
+ */
+export const VEHICLE_LABEL_BOX = {
+  height: VEHICLE_LABEL_HEIGHT,
+  offsetY: mapMarker.size / 2 + VEHICLE_LABEL_DROP - VEHICLE_LABEL_HEIGHT / 2,
+} as const
 /**
  * 車両マーカーが実際に見えている範囲（丸 + 下の名前）。
  * 中心からのずれと大きさ。名札の間引きで「どかせる相手」として渡す
@@ -372,5 +386,19 @@ export const createVehicleMarker = ({
   }
   update(state)
   bindActivate(element, onActivate)
-  return { element, restoreLabel, update }
+
+  let compact = false
+  const setCompact = (next: boolean) => {
+    if (next === compact) return
+    compact = next
+    // 読み上げ名は aria-label にあるので、見た目だけ隠す
+    labelEl.style.visibility = compact ? 'hidden' : 'visible'
+  }
+  // 地図に載る前は 0 が返るので、測れるまで測り直す
+  let width = 0
+  const labelWidth = () => {
+    if (width === 0) width = labelEl.offsetWidth
+    return width
+  }
+  return { element, restoreLabel, update, setCompact, labelWidth }
 }

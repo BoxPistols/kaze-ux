@@ -87,7 +87,16 @@ const collapsed = declutter(
     return { x: at.x, y: at.y + offsetY, width, height }
   })
 )
-places.forEach((p) => p.marker.setCompact(collapsed.has(p.id)))`
+places.forEach((p) => p.marker.setCompact(collapsed.has(p.id)))
+
+// 車両の名前も同じ関数で間引く。隠すのは名前だけで、丸は残る
+const hidden = declutter(
+  vehicles.map((v) => {
+    const at = map.project(v.at)
+    return { id: v.id, x: at.x, y: at.y + VEHICLE_LABEL_BOX.offsetY, width: v.view.labelWidth(), height: VEHICLE_LABEL_BOX.height, priority: v.rank }
+  })
+)
+vehicles.forEach((v) => v.view.setCompact(hidden.has(v.id)))`
 
 const VIEW_OPTIONS: { value: MapCameraName; label: string }[] = [
   { value: 'flat', label: '真上（既定）' },

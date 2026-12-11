@@ -13,6 +13,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 import {
   PLACE_MARKER_INSET,
+  VEHICLE_LABEL_BOX,
   VEHICLE_MARKER_FOOTPRINT,
   addColumnLayer,
   addRouteLayers,
@@ -21,6 +22,7 @@ import {
   declutter,
   routeLayerIds,
   startRouteFlow,
+  type DeclutterBox,
   type PlaceMarker,
   type VehicleMarker,
   type VehicleMarkerState,
@@ -98,6 +100,8 @@ const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
     Math.max(...HUBS.map((h) => h.latitude)),
   ],
 ]
+/** 車両の名前が重なったときに残す順（大きいほど残す） */
+const VEHICLE_RANK = { selected: 3, alert: 2, moving: 1, other: 0 }
 /** 止まっている車両の位置と、横に並べたときのずれ（px） */
 interface ParkedVehicle {
   lng: number
@@ -165,6 +169,10 @@ export const LiveMap = () => {
   // 止まっている車両の位置。名札はこれを避けて畳む
   const parkedRef = useRef<ParkedVehicle[]>([])
   const parkedKeyRef = useRef('')
+  // 車両の名前が重なったとき、どれを残すか（大きいほど残す）
+  const vehicleRankRef = useRef<Map<string, number>>(new Map())
+  // 車両の名前の重なりを見直す。地図を作る effect の中で中身を入れる
+  const relayoutVehiclesRef = useRef<() => void>(() => {})
   // 名札の重なりを見直す。地図を作る effect の中で中身を入れる
   const relayoutHubsRef = useRef<() => void>(() => {})
   const shipments = useShipments((s) => s.shipments)
@@ -397,6 +405,26 @@ export const LiveMap = () => {
       })
     }
     relayoutHubsRef.current = relayoutHubs
+    // 車両が集まって名前が重なったら、優先度の低い方の名前を隠して丸だけにする
+    const relayoutVehicles = () => {
+      const boxes: DeclutterBox[] = []
+      driverMarkersRef.current.forEach((marker, id) => {
+        const at = map.project(marker.getLngLat())
+        boxes.push({
+          id,
+          x: at.x + marker.getOffset().x,
+          y: at.y + VEHICLE_LABEL_BOX.offsetY,
+          width: driverViewsRef.current.get(id)?.labelWidth() ?? 0,
+          height: VEHICLE_LABEL_BOX.height,
+          priority: vehicleRankRef.current.get(id) ?? 0,
+        })
+      })
+      const collapsed = declutter(boxes)
+      driverViewsRef.current.forEach((view, id) => {
+        view.setCompact(collapsed.has(id))
+      })
+    }
+    relayoutVehiclesRef.current = relayoutVehicles
     // 動かしている間は 1 コマに 1 回だけ見直す
     let relayoutFrame = 0
     const scheduleRelayout = () => {
@@ -404,6 +432,7 @@ export const LiveMap = () => {
       relayoutFrame = requestAnimationFrame(() => {
         relayoutFrame = 0
         relayoutHubs()
+        relayoutVehicles()
       })
     }
     map.on('move', scheduleRelayout)
@@ -498,6 +527,7 @@ export const LiveMap = () => {
     return () => {
       cancelAnimationFrame(relayoutFrame)
       relayoutHubsRef.current = () => {}
+      relayoutVehiclesRef.current = () => {}
       map.remove()
       mapRef.current = null
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
@@ -611,6 +641,20 @@ export const LiveMap = () => {
         parkedNow.push({ lng: dp.position.lng, lat: dp.position.lat, offsetX })
       })
     }
+    // 名前が重なったときに残す順: 選択中 > 異常 > 走行中 > それ以外
+    vehicleRankRef.current = new Map(
+      positions.map((dp) => [
+        dp.driverId,
+        dp.driverId === selectedDriverId
+          ? VEHICLE_RANK.selected
+          : dp.status === 'incident'
+            ? VEHICLE_RANK.alert
+            : dp.status === 'moving'
+              ? VEHICLE_RANK.moving
+              : VEHICLE_RANK.other,
+      ])
+    )
+    relayoutVehiclesRef.current()
     // 止まっている車両の並びが変わったときだけ、名札の重なりを見直す
     const parkedKey = parkedNow
       .map((v) => `${v.lng},${v.lat},${v.offsetX}`)
