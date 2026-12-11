@@ -1,5 +1,5 @@
 export { declutter } from './mapDeclutter'
-export type { DeclutterBox } from './mapDeclutter'
+export type { DeclutterBox, DeclutterObstacle } from './mapDeclutter'
 export {
   addColumnLayer,
   addRouteLayers,
@@ -8,6 +8,7 @@ export {
 } from './mapLayers'
 export {
   PLACE_MARKER_INSET,
+  VEHICLE_MARKER_FOOTPRINT,
   createPlaceMarker,
   createVehicleMarker,
 } from './mapMarkers'

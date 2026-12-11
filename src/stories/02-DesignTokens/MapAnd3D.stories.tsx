@@ -76,9 +76,16 @@ view.restoreLabel()
 // 状態が変わったら見た目だけ書き換える
 view.update({ color, selected: true, alert: false, heading: 90 })
 
-// 名札が重なったら、優先度の低い方を点だけに畳む（消さない）
+// 名札が重なったら、優先度の低い方を点だけに畳む（消さない）。
+// 第 3 引数に渡した相手（止まっている車両など）には、名札をかぶせない
 const collapsed = declutter(
-  places.map((p) => ({ id: p.id, ...map.project(p.at), width: p.marker.fullWidth(), height: 24, priority: p.rank }))
+  places.map((p) => ({ id: p.id, ...map.project(p.at), width: p.marker.fullWidth(), height: 24, priority: p.rank })),
+  undefined,
+  parked.map((v) => {
+    const at = map.project(v.at)
+    const { width, height, offsetY } = VEHICLE_MARKER_FOOTPRINT
+    return { x: at.x, y: at.y + offsetY, width, height }
+  })
 )
 places.forEach((p) => p.marker.setCompact(collapsed.has(p.id)))`
 

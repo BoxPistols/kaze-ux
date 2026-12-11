@@ -48,4 +48,19 @@ describe('declutter', () => {
     expect(declutter([box('a', 0), box('b', 62)], 4).size).toBe(1)
     expect(declutter([box('a', 0), box('b', 62)], 0).size).toBe(0)
   })
+
+  it('どかせる相手に重なる名札は、優先度が高くても畳む', () => {
+    const obstacle = { x: 10, y: 0, width: 44, height: 48 }
+    const collapsed = declutter(
+      [box('near', 0, 9), box('far', 300, 1)],
+      undefined,
+      [obstacle]
+    )
+    expect([...collapsed]).toEqual(['near'])
+  })
+
+  it('どかせる相手が無ければ、これまでと同じ結果になる', () => {
+    const boxes = [box('low', 0, 1), box('high', 30, 5)]
+    expect([...declutter(boxes, undefined, [])]).toEqual([...declutter(boxes)])
+  })
 })

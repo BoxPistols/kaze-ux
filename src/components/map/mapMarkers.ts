@@ -264,6 +264,18 @@ export interface VehicleMarker {
   update: (state: VehicleMarkerState) => void
 }
 
+/** 車両の名前の札が、丸の下へはみ出す量（px） */
+const VEHICLE_LABEL_DROP = 12
+/**
+ * 車両マーカーが実際に見えている範囲（丸 + 下の名前）。
+ * 中心からのずれと大きさ。名札の間引きで「どかせる相手」として渡す
+ */
+export const VEHICLE_MARKER_FOOTPRINT = {
+  width: mapMarker.size,
+  height: mapMarker.ring + mapMarker.size / 2 + VEHICLE_LABEL_DROP,
+  offsetY: (mapMarker.size / 2 + VEHICLE_LABEL_DROP - mapMarker.ring) / 2,
+} as const
+
 /**
  * 動く対象（車両など）のマーカー。「輪 + 絵 + 名札」。
  * 絵は回さない（逆さの車両は読めない）。進む向きは輪の外の矢じりだけで示す
@@ -319,7 +331,7 @@ export const createVehicleMarker = ({
   const labelEl = document.createElement('div')
   labelEl.className = CLASS.label
   labelEl.style.cssText = `
-    position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
+    position:absolute;bottom:-${VEHICLE_LABEL_DROP}px;left:50%;transform:translateX(-50%);
     background:${palette.surface};color:${palette.onSurface};
     font-size:${mapMarker.labelFontSize}px;font-weight:700;
     font-family:${MONO_FONT};padding:1px 5px;border-radius:3px;
