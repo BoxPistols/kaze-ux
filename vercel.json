@@ -1,6 +1,12 @@
 {
   "buildCommand": "node scripts/vercel-build.mjs",
   "outputDirectory": "dist",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
   "redirects": [
     {
       "source": "/ubereats",
