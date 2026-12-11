@@ -30,7 +30,7 @@ MUIテーマのブレークポイントシステム。kaze-uxに準拠したカ�
 <Canvas of={Stories.TouchTargets} />
 
 指で操作する端末（`pointer: coarse`）では、見た目の高さを変えずに押せる高さだけを 44px まで広げる。
-`Button` は標準で対応済み。MUI の `sx` で組む部品には `touchTargetSx`、Tailwind の部品には
+`Button` と、MUI の `Button` / `IconButton` / `ToggleButton` / 押せる `Chip` はテーマで対応済み。MUI の `sx` で組む部品には `touchTargetSx`、Tailwind の部品には
 `TOUCH_TARGET_CLASS` を足す（どちらも `@/themes/touchTarget`）。
 
 ```tsx

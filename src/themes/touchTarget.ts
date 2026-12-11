@@ -12,11 +12,11 @@ import { touchTargets } from './breakpoints'
 export const COARSE_POINTER_QUERY = '@media (pointer: coarse)'
 
 /**
- * MUI の sx に混ぜる。対象は position: relative になる
- * （absolute / fixed で置く要素には使わない）
+ * 押せる範囲を広げる部分だけ。対象がすでに position を持つ部品
+ * （MUI の ButtonBase 系は relative）に、テーマの styleOverrides から混ぜる。
+ * position を上書きしないので、absolute で置かれた閉じるボタン等も壊さない
  */
-export const touchTargetSx = {
-  position: 'relative',
+export const touchTargetAfterSx = {
   [COARSE_POINTER_QUERY]: {
     '&::after': {
       content: '""',
@@ -28,6 +28,15 @@ export const touchTargetSx = {
       transform: 'translateY(-50%)',
     },
   },
+} as const
+
+/**
+ * MUI の sx に混ぜる。対象は position: relative になる
+ * （absolute / fixed で置く要素には touchTargetAfterSx を使う）
+ */
+export const touchTargetSx = {
+  position: 'relative',
+  ...touchTargetAfterSx,
 } as const
 
 /**
