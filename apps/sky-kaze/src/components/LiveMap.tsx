@@ -82,7 +82,7 @@ const HUB_TYPE_RANK: Record<Hub['type'], number> = {
   depot: 0,
 }
 /** 種類の順を荷物の数より常に優先させるための重み */
-const HUB_RANK_WEIGHT = 1000
+const HUB_RANK_WEIGHT = 1_000_000
 /** 名札と popup のすき間 */
 const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
