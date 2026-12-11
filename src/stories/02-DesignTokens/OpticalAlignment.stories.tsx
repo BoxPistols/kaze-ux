@@ -105,8 +105,10 @@ export const Default: Story = {
             行の高さで、ラベルと文字がずれていた */}
         <Box data-optical='Select-FormControl' sx={{ width: 200 }}>
           <FormControl fullWidth>
-            <InputLabel>Select（FormControl）</InputLabel>
-            <Select value='' displayEmpty>
+            <InputLabel id='optical-select-label'>
+              Select（FormControl）
+            </InputLabel>
+            <Select labelId='optical-select-label' value='' displayEmpty>
               <MenuItem value=''>
                 <Typography color='text.secondary'>{OPTICAL_SAMPLE}</Typography>
               </MenuItem>

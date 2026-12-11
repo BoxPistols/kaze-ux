@@ -65,7 +65,10 @@ const findLeaks = (css: string): string[] =>
     if (!COMPONENT_ELEMENTS.some((el) => targetsElement(selector, el)))
       return false
     if (selector.includes('.sbdocs-wrapper'))
-      return !selector.includes('.docs-story')
+      // `.docs-story` の有無ではなく、その子孫（`.docs-story *` や
+      // `.docs-story p`）を外しているかを見る。`:not(.docs-story)` は
+      // 埋め込みの Story の中身を外さない
+      return !/\.docs-story\s+[\w*]/.test(selector)
     return !/[.#[][\w-]+/.test(selector.replace(/:not\([^)]*\)/g, ''))
   })
 
@@ -80,6 +83,11 @@ describe('preview-head.html', () => {
       'docs に絞ったが、埋め込みの Story を外していない',
       '.sbdocs-wrapper ul { margin-top: 0.25em !important; }',
       ['.sbdocs-wrapper ul'],
+    ],
+    [
+      '埋め込みの Story を外したつもりで、子孫を外していない',
+      '.sbdocs-wrapper ul:not(.docs-story) { margin-top: 0.25em; }',
+      ['.sbdocs-wrapper ul:not(.docs-story)'],
     ],
     [
       'docs に絞り、埋め込みの Story を外している',
