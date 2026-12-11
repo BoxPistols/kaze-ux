@@ -51,6 +51,12 @@ describe('searchIntent', () => {
     expect(components[0]?.component.name).toBe('StatCard')
   })
 
+  it('名前が完全に一致した部品は、部分一致の部品より上に来る', () => {
+    const { components } = searchIntent('button', COMPONENTS)
+    expect(components[0]?.component.name).toBe('Button')
+    expect(components.length).toBeGreaterThan(1)
+  })
+
   it('全角・大文字の揺れを吸収する', () => {
     expect(normalize('ＫＰＩ を 見せたい。')).toBe('kpiを見せたい')
   })

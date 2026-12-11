@@ -30,7 +30,7 @@ describe('入力欄の寸法', () => {
     )
   })
 
-  it.each(['MuiOutlinedInput', 'MuiSelect', 'MuiAutocomplete'] as const)(
+  it.each(['MuiOutlinedInput', 'MuiSelect'] as const)(
     '%s が field.ts の高さを使っている',
     (name) => {
       const overrides = serialize(lightTheme.components?.[name])
@@ -38,10 +38,28 @@ describe('入力欄の寸法', () => {
     }
   )
 
+  it('Autocomplete の small の input は、欄の余白を引いた高さになる', () => {
+    const overrides = lightTheme.components?.MuiAutocomplete
+      ?.styleOverrides as unknown as {
+      root: Record<string, Record<string, Record<string, unknown>>>
+    }
+    const inputRoot =
+      overrides.root['& .MuiOutlinedInput-root.MuiOutlinedInput-root']
+    expect(
+      inputRoot['&.MuiInputBase-sizeSmall .MuiAutocomplete-input'].height
+    ).toBe(FIELD_HEIGHT.small - FIELD_CHIP_BLOCK_PADDING * 2)
+  })
+
   it('日付ピッカーの入力欄も同じ高さに揃えている', () => {
-    const components = lightTheme.components as Record<string, unknown>
-    expect(serialize(components.MuiPickersOutlinedInput)).toContain(
-      String(FIELD_HEIGHT.medium)
-    )
+    const components = lightTheme.components as unknown as Record<
+      string,
+      { styleOverrides: { root: Record<string, unknown> } }
+    >
+    const root = components.MuiPickersOutlinedInput.styleOverrides.root
+    expect(root.minHeight).toBe(FIELD_HEIGHT.medium)
+    // MUI X が small に付けるクラス名と一致していること
+    expect(root['&.MuiPickersInputBase-inputSizeSmall']).toEqual({
+      minHeight: FIELD_HEIGHT.small,
+    })
   })
 })

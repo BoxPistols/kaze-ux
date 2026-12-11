@@ -479,7 +479,7 @@ export const INTENT_CATALOG: IntentEntry[] = [
     intent: '並んだパネルの幅を、利用者に調整させたい',
     keywords: ['幅', 'リサイズ', 'ドラッグ', '分割', 'ペイン', 'resize'],
     components: ['ResizableDivider'],
-    reason: 'キーボードでも動かせる区切り線。最小幅を必ず決める。',
+    reason: 'ドラッグで幅を変える区切り線。最小幅を必ず決める。',
   },
   {
     id: 'simple-list',
