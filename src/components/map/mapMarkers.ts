@@ -1,0 +1,286 @@
+/**
+ * 地図に置くマーカーの DOM。
+ *
+ * MapLibre のマーカーは React の外で組む DOM なので、テーマも sx も届かない。
+ * アプリごとに手で組むと、押せる大きさ・キーボード操作・動きを減らす設定への
+ * 対応が毎回抜ける。ここで一度だけ組む。
+ *
+ * 色は引数で受ける（地図のマーカーはブランドの色で塗るため、DS は決めない）。
+ * 寸法は mapTokens が単一ソース。
+ */
+import { mapMarker } from '@/themes/mapTokens'
+import { motionOf } from '@/themes/motion'
+
+/** マーカーを塗る色。地図の上に載るので、画面の明暗とは別に決める */
+export interface MapMarkerPalette {
+  /** 名札・対象の地 */
+  surface: string
+  /** 地の上の文字 */
+  onSurface: string
+  /** 名札の縁 */
+  edge: string
+  /** 名札の中の区切り */
+  divider: string
+  /** 対象が地図に落とす影 */
+  shadow: string
+  /** 異常を知らせる輪 */
+  alert: string
+  /** 異常のときの地 */
+  alertSurface: string
+  /** キーボードで選んだときの輪 */
+  focus: string
+}
+
+const STYLE_ID = 'kaze-map-marker-style'
+const CLASS = {
+  root: 'kaze-map-marker',
+  pulse: 'kaze-map-marker-pulse',
+  heading: 'kaze-map-marker-heading',
+  headingTip: 'kaze-map-marker-heading-tip',
+  ring: 'kaze-map-marker-ring',
+  icon: 'kaze-map-marker-icon',
+  label: 'kaze-map-marker-label',
+} as const
+const FOCUS_VAR = '--kaze-map-marker-focus'
+const MONO_FONT = "'JetBrains Mono', monospace"
+const CENTER = mapMarker.size / 2
+/** 24px 枠の絵を輪の内側に収める倍率と位置 */
+const ICON_SCALE = 0.75
+const ICON_OFFSET = CENTER - (24 * ICON_SCALE) / 2
+
+/**
+ * マーカー共通の CSS を 1 度だけ入れる。
+ * 動きを減らす設定では輪の広がりと矢じりの回転を止める
+ * （インラインの style では media query を書けない）
+ */
+const ensureStyle = (doc: Document) => {
+  if (doc.getElementById(STYLE_ID)) return
+  const style = doc.createElement('style')
+  style.id = STYLE_ID
+  style.textContent = `
+    @keyframes ${CLASS.pulse} {
+      0% { r: ${mapMarker.pulse.from}; opacity: 0.6; }
+      100% { r: ${mapMarker.pulse.to}; opacity: 0; }
+    }
+    .${CLASS.root}:focus-visible {
+      outline: 2px solid var(${FOCUS_VAR});
+      outline-offset: 2px;
+      border-radius: 9999px;
+    }
+    .${CLASS.pulse} {
+      animation: ${CLASS.pulse} ${mapMarker.pulse.duration}ms ease-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .${CLASS.pulse} { animation: none; opacity: 0.6; }
+      .${CLASS.heading} { transition: none !important; }
+    }
+  `
+  doc.head.appendChild(style)
+}
+
+/** クリックと Enter / Space の両方で同じ動きをさせる */
+const bindActivate = (el: HTMLElement, onActivate: () => void) => {
+  el.addEventListener('click', (e) => {
+    // 地図そのもののクリック（選択解除）へ伝えない
+    e.stopPropagation()
+    onActivate()
+  })
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    e.stopPropagation()
+    onActivate()
+  })
+}
+
+export interface PlaceMarkerOptions {
+  /** 名札に出す短い名前（都市名など） */
+  label: string
+  /** 種類を示す点の色 */
+  color: string
+  /** 読み上げ用の名前 */
+  ariaLabel: string
+  palette: MapMarkerPalette
+}
+
+/**
+ * 読み上げ名を付け直す口。
+ * MapLibre は addTo のときに aria-label を「Map marker」で上書きするので、
+ * 地図に置いたあとに呼ぶ（呼ばないと、どのマーカーも同じ名前で読まれる）
+ */
+type RestoreLabel = () => void
+
+export interface PlaceMarker {
+  element: HTMLDivElement
+  restoreLabel: RestoreLabel
+  /** 名札に添える数。空文字で隠す */
+  setCount: (text: string) => void
+}
+
+/**
+ * 場所（拠点など）の名札。「点 + 名前 + 数」。
+ * 丸の中に略号を詰めると読めないので、名前はそのまま出す
+ */
+export const createPlaceMarker = ({
+  label,
+  color,
+  ariaLabel,
+  palette,
+}: PlaceMarkerOptions): PlaceMarker => {
+  ensureStyle(document)
+  const element = document.createElement('div')
+  element.className = CLASS.root
+  element.style.cssText = `
+    display:flex;align-items:center;gap:5px;cursor:pointer;
+    padding:2px 8px 2px 5px;border-radius:9999px;
+    background:${palette.surface};color:${palette.onSurface};
+    border:1px solid ${palette.edge};
+    font-size:${mapMarker.labelFontSize}px;font-weight:700;line-height:18px;
+    white-space:nowrap;
+  `
+  element.style.setProperty(FOCUS_VAR, palette.focus)
+  const dot = document.createElement('span')
+  dot.style.cssText = `
+    width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;
+  `
+  const count = document.createElement('span')
+  count.style.cssText = `
+    display:none;font-family:${MONO_FONT};font-weight:400;
+    padding-left:5px;border-left:1px solid ${palette.divider};
+  `
+  element.append(dot, label, count)
+  element.setAttribute('role', 'button')
+  const restoreLabel = () => element.setAttribute('aria-label', ariaLabel)
+  restoreLabel()
+
+  const setCount = (text: string) => {
+    count.textContent = text
+    count.style.display = text ? 'inline' : 'none'
+  }
+  return { element, restoreLabel, setCount }
+}
+
+/** 動く対象のいまの見た目 */
+export interface VehicleMarkerState {
+  /** 状態の色（輪・絵・名札の縁） */
+  color: string
+  /** 選ばれている。輪を太くする */
+  selected: boolean
+  /** 異常がある。輪を広げて知らせる */
+  alert: boolean
+  /** 進む向き（度、北が 0）。止まっているときは null */
+  heading: number | null
+}
+
+export interface VehicleMarkerOptions {
+  /** 名札に出す短い名前 */
+  label: string
+  /** 読み上げ用の名前 */
+  ariaLabel: string
+  /** 24px 枠の絵の path */
+  iconPath: string
+  palette: MapMarkerPalette
+  state: VehicleMarkerState
+  /** 押した・Enter / Space を押したとき */
+  onActivate: () => void
+}
+
+export interface VehicleMarker {
+  element: HTMLDivElement
+  restoreLabel: RestoreLabel
+  update: (state: VehicleMarkerState) => void
+}
+
+/**
+ * 動く対象（車両など）のマーカー。「輪 + 絵 + 名札」。
+ * 絵は回さない（逆さの車両は読めない）。進む向きは輪の外の矢じりだけで示す
+ */
+export const createVehicleMarker = ({
+  label,
+  ariaLabel,
+  iconPath,
+  palette,
+  state,
+  onActivate,
+}: VehicleMarkerOptions): VehicleMarker => {
+  ensureStyle(document)
+  const size = mapMarker.size
+  const element = document.createElement('div')
+  element.className = CLASS.root
+  // position は指定しない。MapLibre がマーカーを absolute で置くので、
+  // relative で上書きすると後ろのマーカーが 1 つ分ずつ下へずれる
+  element.style.cssText = `width:${size}px;height:${size}px;cursor:pointer;`
+  element.style.setProperty(FOCUS_VAR, palette.focus)
+  element.setAttribute('role', 'button')
+  const restoreLabel = () => element.setAttribute('aria-label', ariaLabel)
+  restoreLabel()
+  element.tabIndex = 0
+
+  element.innerHTML = `
+    <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"
+      aria-hidden="true"
+      style="filter:drop-shadow(0 3px 4px ${palette.shadow});">
+      <circle class="${CLASS.pulse}" cx="${CENTER}" cy="${CENTER}"
+        r="${mapMarker.pulse.from}" fill="none" stroke="${palette.alert}"
+        stroke-width="2" style="display:none;" />
+      <g class="${CLASS.heading}" style="display:none;
+        transform-origin:${CENTER}px ${CENTER}px;
+        transition:${motionOf(['transform'], 'macro', 'enter')};">
+        <path class="${CLASS.headingTip}"
+          d="M${CENTER} 1 L${CENTER + 5} 8 L${CENTER - 5} 8 Z" />
+      </g>
+      <circle class="${CLASS.ring}" cx="${CENTER}" cy="${CENTER}"
+        r="${mapMarker.ring}" opacity="0.95" />
+      <g transform="translate(${ICON_OFFSET}, ${ICON_OFFSET}) scale(${ICON_SCALE})">
+        <path class="${CLASS.icon}" />
+      </g>
+    </svg>
+  `
+  // 絵の path と名前は文字列として差し込まない（HTML として解釈させない）
+  element.querySelector(`.${CLASS.icon}`)?.setAttribute('d', iconPath)
+  const labelEl = document.createElement('div')
+  labelEl.className = CLASS.label
+  labelEl.style.cssText = `
+    position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
+    background:${palette.surface};color:${palette.onSurface};
+    font-size:${mapMarker.labelFontSize}px;font-weight:700;
+    font-family:${MONO_FONT};padding:1px 5px;border-radius:3px;
+    white-space:nowrap;border:1px solid;pointer-events:none;
+  `
+  labelEl.textContent = label
+  element.appendChild(labelEl)
+
+  const pulse = element.querySelector<SVGCircleElement>(`.${CLASS.pulse}`)
+  const heading = element.querySelector<SVGGElement>(`.${CLASS.heading}`)
+  const tip = element.querySelector(`.${CLASS.headingTip}`)
+  const ring = element.querySelector(`.${CLASS.ring}`)
+  const icon = element.querySelector(`.${CLASS.icon}`)
+
+  const update = (next: VehicleMarkerState) => {
+    ring?.setAttribute('stroke', next.color)
+    ring?.setAttribute(
+      'stroke-width',
+      String(
+        next.selected ? mapMarker.stroke.selected : mapMarker.stroke.normal
+      )
+    )
+    ring?.setAttribute(
+      'fill',
+      next.alert ? palette.alertSurface : palette.surface
+    )
+    icon?.setAttribute('fill', next.color)
+    tip?.setAttribute('fill', next.color)
+    labelEl.style.borderColor = next.color
+    element.setAttribute('aria-pressed', String(next.selected))
+    if (pulse) pulse.style.display = next.alert ? 'block' : 'none'
+    if (heading) {
+      heading.style.display = next.heading === null ? 'none' : 'block'
+      if (next.heading !== null) {
+        heading.style.transform = `rotate(${Math.round(next.heading)}deg)`
+      }
+    }
+  }
+  update(state)
+  bindActivate(element, onActivate)
+  return { element, restoreLabel, update }
+}

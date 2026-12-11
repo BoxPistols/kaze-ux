@@ -36,6 +36,27 @@ export const MARKER_EDGE = 'rgba(255, 255, 255, 0.24)'
 export const MARKER_DIVIDER = 'rgba(255, 255, 255, 0.32)'
 /** 車両が地図に落とす影 */
 export const MARKER_SHADOW = 'rgba(15, 23, 42, 0.35)'
+/** 異常を知らせる輪と、そのときの地 */
+export const MARKER_ALERT = '#EF4444'
+export const MARKER_ALERT_SURFACE = '#1A0000'
+/** 状態の色が決まらない車両 */
+export const MARKER_NEUTRAL = '#64748B'
+
+/** 拠点 popup（MapLibre の白い吹き出し）の文字 */
+export const POPUP_TEXT = LOGI_NAVY
+export const POPUP_MUTED = '#475569'
+
+/** DS の地図マーカーに渡す色の組。地図の上に載るので画面の明暗では変えない */
+export const MAP_MARKER_PALETTE = {
+  surface: LOGI_NAVY,
+  onSurface: '#FFFFFF',
+  edge: MARKER_EDGE,
+  divider: MARKER_DIVIDER,
+  shadow: MARKER_SHADOW,
+  alert: MARKER_ALERT,
+  alertSurface: MARKER_ALERT_SURFACE,
+  focus: LOGI_BLUE,
+} as const
 
 // 拠点タイプごとのカラーマップ
 import type { Hub } from '~/data/logistics'

@@ -13,8 +13,13 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import {
   addColumnLayer,
   addRouteLayers,
+  createPlaceMarker,
+  createVehicleMarker,
   routeLayerIds,
   startRouteFlow,
+  type PlaceMarker,
+  type VehicleMarker,
+  type VehicleMarkerState,
 } from '@/components/map'
 import { IconButton } from '@/components/ui/icon-button'
 import { elevation } from '@/themes/elevation'
@@ -28,7 +33,6 @@ import {
   mapZoom,
   type MapMode,
 } from '@/themes/mapTokens'
-import { motionOf } from '@/themes/motion'
 
 import { HUBS, HUB_TYPE_LABELS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
@@ -39,10 +43,10 @@ import {
 } from '~/data/simulation'
 import {
   HUB_COLORS,
-  LOGI_NAVY,
-  MARKER_DIVIDER,
-  MARKER_EDGE,
-  MARKER_SHADOW,
+  MAP_MARKER_PALETTE,
+  MARKER_NEUTRAL,
+  POPUP_MUTED,
+  POPUP_TEXT,
 } from '~/theme/colors'
 import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
 import { selectionChanged } from '~/utils/markerSelection'
@@ -62,6 +66,9 @@ const HUB_COLUMNS_ID = 'hub-columns'
 // 拠点 popup の件数の表示先を探すための目印
 const HUB_POPUP_COUNT_ATTR = 'data-hub-popup-count'
 const ROUTE_IDS = routeLayerIds()
+/** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
+const COUNT_UNIT = '件'
+const VEHICLE_LABEL_SUFFIX = 'の車両'
 
 const rasterSource = (path: string) => ({
   type: 'raster' as const,
@@ -78,6 +85,8 @@ export const LiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const driverMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map())
+  // マーカーの見た目を書き換える口（車両 ID → DS のマーカー）
+  const driverViewsRef = useRef<Map<string, VehicleMarker>>(new Map())
   // 前回の positions を保持して差分検出に使う
   const prevPositionsRef = useRef<Map<string, DriverPosition>>(new Map())
 
@@ -109,7 +118,7 @@ export const LiveMap = () => {
   // 拠点の柱がいまどこまで立ち上がっているか（0〜1）
   const columnScaleRef = useRef(0)
   // 拠点の名札に添える件数の表示先（拠点コード → 要素）
-  const hubCountElsRef = useRef<Map<string, HTMLSpanElement>>(new Map())
+  const hubMarkersRef = useRef<Map<string, PlaceMarker>>(new Map())
   const shipments = useShipments((s) => s.shipments)
 
   const positions = useSimulation((s) => s.positions)
@@ -163,10 +172,9 @@ export const LiveMap = () => {
     if (!map) return
     const loads = hubLoads(shipments)
     // 高さだけに頼らず、名札にも件数を出す（真上からの表示でも読める）
-    hubCountElsRef.current.forEach((el, code) => {
+    hubMarkersRef.current.forEach((marker, code) => {
       const count = loads.get(code) ?? 0
-      el.textContent = count > 0 ? `${count}件` : ''
-      el.style.display = count > 0 ? 'inline' : 'none'
+      marker.setCount(count > 0 ? `${count}${COUNT_UNIT}` : '')
     })
     const draw = (scale: number) => {
       const source = map.getSource(HUB_COLUMNS_ID) as
@@ -305,32 +313,14 @@ export const LiveMap = () => {
 
     // 拠点マーカー（固定 + クリックでpopup）
     HUBS.forEach((hub) => {
-      // 拠点は「点 + 都市名」。丸の中に略号を詰めると読めない
-      const color = HUB_COLORS[hub.type]
-      const el = document.createElement('div')
-      el.style.cssText = `
-        display:flex;align-items:center;gap:5px;cursor:pointer;
-        padding:2px 8px 2px 5px;border-radius:9999px;
-        background:${LOGI_NAVY};color:#fff;
-        border:1px solid ${MARKER_EDGE};
-        font-size:12px;font-weight:700;line-height:18px;white-space:nowrap;
-      `
-      const dot = document.createElement('span')
-      dot.style.cssText = `
-        width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;
-      `
-      const count = document.createElement('span')
-      count.style.cssText = `
-        display:none;font-family:'JetBrains Mono',monospace;font-weight:400;
-        padding-left:5px;border-left:1px solid ${MARKER_DIVIDER};
-      `
-      hubCountElsRef.current.set(hub.code, count)
-      el.append(dot, hub.city, count)
-      el.setAttribute('role', 'button')
-      el.setAttribute(
-        'aria-label',
-        `${hub.name}（${HUB_TYPE_LABELS[hub.type]}）`
-      )
+      const place = createPlaceMarker({
+        label: hub.city,
+        color: HUB_COLORS[hub.type],
+        ariaLabel: `${hub.name}（${HUB_TYPE_LABELS[hub.type]}）`,
+        palette: MAP_MARKER_PALETTE,
+      })
+      hubMarkersRef.current.set(hub.code, place)
+      const el = place.element
 
       // 拠点popup: 名前・タイプ・荷物数
       // 件数は開くたびに台帳から数え直す（地図を作った時点の数を出し続けない）
@@ -344,9 +334,9 @@ export const LiveMap = () => {
         closeButton: false,
         maxWidth: '220px',
       }).setHTML(`
-        <div style="font-family:inherit;font-size:14px;line-height:1.5;color:#0F172A;">
+        <div style="font-family:inherit;font-size:14px;line-height:1.5;color:${POPUP_TEXT};">
           <div style="font-weight:700;margin-bottom:2px;">${hub.name}</div>
-          <div style="color:#475569;font-size:13px;">${HUB_TYPE_LABELS[hub.type]}・${hub.city}</div>
+          <div style="color:${POPUP_MUTED};font-size:13px;">${HUB_TYPE_LABELS[hub.type]}・${hub.city}</div>
           <div style="margin-top:4px;font-size:14px;">
             処理能力 <strong>${hub.capacity.toLocaleString()}</strong> t/日<br/>
             保管中の荷物 <strong ${HUB_POPUP_COUNT_ATTR}>${countHere()}</strong> 件
@@ -366,6 +356,8 @@ export const LiveMap = () => {
         .setLngLat([hub.longitude, hub.latitude])
         .setPopup(popup)
         .addTo(map)
+      // MapLibre が置くときに読み上げ名を上書きするので付け直す
+      place.restoreLabel()
     })
 
     // マップ空白クリックでドライバー選択解除
@@ -381,61 +373,21 @@ export const LiveMap = () => {
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
       driverMarkersRef.current.clear()
       prevPositionsRef.current.clear()
-      hubCountElsRef.current.clear()
+      driverViewsRef.current.clear()
+      hubMarkersRef.current.clear()
     }
   }, [])
 
-  // ドライバーマーカーDOM生成（一度だけ・クロージャをrefで回避）
-  const createDriverEl = useCallback((dp: DriverPosition) => {
-    const color = DRIVER_STATUS_COLOR[dp.status] ?? '#64748B'
-    const el = document.createElement('div')
-    // position は指定しない。MapLibre がマーカーを absolute で置くので、
-    // relative で上書きすると後ろのマーカーが 1 つ分ずつ下へずれる
-    el.style.cssText = `width:44px;height:44px;cursor:pointer;`
-
-    // パルスリングのCSSアニメーション（インシデント用）
-    const pulseStyle = document.createElement('style')
-    pulseStyle.textContent = `
-      @keyframes incident-pulse-ring {
-        0% { r: 16; opacity: 0.6; }
-        100% { r: 22; opacity: 0; }
-      }
-    `
-    el.appendChild(pulseStyle)
-
-    // 車両は横向きの絵のまま回さない（逆さのトラックは読めない）。
-    // 進む向きは縁の外の矢じりだけを回して示す
-    el.innerHTML += `
-      <svg viewBox="0 0 44 44" width="44" height="44" class="driver-svg"
-        style="filter:drop-shadow(0 3px 4px ${MARKER_SHADOW});">
-        <!-- インシデント時のパルスリング -->
-        <circle class="pulse-ring" cx="22" cy="22" r="16"
-          fill="none" stroke="#EF4444" stroke-width="2"
-          style="display:none;animation:incident-pulse-ring 1.2s ease-out infinite;" />
-        <g class="driver-heading" style="display:none;transform-origin:22px 22px;
-          transition:${motionOf(['transform'], 'macro', 'enter')};">
-          <path class="driver-heading-tip" d="M22 1 L27 8 L17 8 Z" fill="${color}"/>
-        </g>
-        <circle class="driver-circle" cx="22" cy="22" r="14"
-          fill="${LOGI_NAVY}" stroke="${color}" stroke-width="2.5" opacity="0.95"/>
-        <g class="driver-icon" transform="translate(13, 13) scale(0.75)">
-          <path fill="${color}" d="${TRUCK_PATH}"/>
-        </g>
-      </svg>
-      <div class="driver-label" style="
-        position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);
-        background:${LOGI_NAVY};color:#fff;font-size:12px;font-weight:700;
-        font-family:'JetBrains Mono',monospace;padding:1px 5px;border-radius:3px;
-        white-space:nowrap;border:1px solid ${color};pointer-events:none;
-      ">${dp.name.split(' ')[0]}</div>
-    `
-    el.addEventListener('click', (e) => {
-      e.stopPropagation()
-      const cur = selectedRef.current
-      selectDriverRef.current(cur === dp.driverId ? null : dp.driverId)
-    })
-    return el
-  }, [])
+  // 車両のいまの見た目（色・選択・異常・進む向き）
+  const driverState = useCallback(
+    (dp: DriverPosition, selected: boolean): VehicleMarkerState => ({
+      color: DRIVER_STATUS_COLOR[dp.status] ?? MARKER_NEUTRAL,
+      selected,
+      alert: dp.status === 'incident',
+      heading: dp.status === 'moving' ? dp.bearing : null,
+    }),
+    []
+  )
 
   // マーカー・ルート更新（差分検出で変更があったドライバーのみDOM操作）
   useEffect(() => {
@@ -452,10 +404,22 @@ export const LiveMap = () => {
 
       if (!marker) {
         // 新規マーカー作成
-        const el = createDriverEl(dp)
-        marker = new maplibregl.Marker({ element: el })
+        const view = createVehicleMarker({
+          label: dp.name.split(' ')[0],
+          ariaLabel: `${dp.name}${VEHICLE_LABEL_SUFFIX}`,
+          iconPath: TRUCK_PATH,
+          palette: MAP_MARKER_PALETTE,
+          state: driverState(dp, isSelected),
+          onActivate: () => {
+            const cur = selectedRef.current
+            selectDriverRef.current(cur === dp.driverId ? null : dp.driverId)
+          },
+        })
+        driverViewsRef.current.set(dp.driverId, view)
+        marker = new maplibregl.Marker({ element: view.element })
           .setLngLat([dp.position.lng, dp.position.lat])
           .addTo(map)
+        view.restoreLabel()
         existing.set(dp.driverId, marker)
       } else {
         // 位置が変わったドライバーだけ setLngLat
@@ -467,51 +431,18 @@ export const LiveMap = () => {
           marker.setLngLat([dp.position.lng, dp.position.lat])
         }
 
-        // ステータス/選択が変わった場合だけ SVG 色更新
-        const statusChanged = !prev || prev.status !== dp.status
+        // 見た目に関わる値が変わったときだけ DOM を書き換える
         const selChanged = selectionChanged(
           dp.driverId,
           selectedDriverId,
           prevSelectedIdRef.current
         )
-
-        if (statusChanged || selChanged) {
-          const color = DRIVER_STATUS_COLOR[dp.status] ?? '#64748B'
-          const el = marker.getElement()
-          const circle = el.querySelector('.driver-circle')
-          const paths = el.querySelectorAll('.driver-icon path')
-          const label = el.querySelector('.driver-label')
-          const pulseRing = el.querySelector('.pulse-ring')
-          if (circle) {
-            circle.setAttribute('stroke', color)
-            circle.setAttribute('stroke-width', isSelected ? '3.5' : '2.5')
-            circle.setAttribute(
-              'fill',
-              dp.status === 'incident' ? '#1a0000' : LOGI_NAVY
-            )
-          }
-          paths.forEach((p) => p.setAttribute('fill', color))
-          el.querySelector('.driver-heading-tip')?.setAttribute('fill', color)
-          if (label) {
-            ;(label as HTMLElement).style.borderColor = color
-          }
-          // インシデント中: パルスリング表示
-          if (pulseRing) {
-            ;(pulseRing as HTMLElement).style.display =
-              dp.status === 'incident' ? 'block' : 'none'
-          }
-        }
-
-        // 走行中だけ、進む向きの矢じりを出して回す
-        const heading = marker
-          .getElement()
-          .querySelector('.driver-heading') as SVGGElement | null
-        if (heading) {
-          const moving = dp.status === 'moving'
-          heading.style.display = moving ? 'block' : 'none'
-          if (moving && (!prev || prev.bearing !== dp.bearing)) {
-            heading.style.transform = `rotate(${Math.round(dp.bearing)}deg)`
-          }
+        const looksChanged =
+          !prev || prev.status !== dp.status || prev.bearing !== dp.bearing
+        if (looksChanged || selChanged) {
+          driverViewsRef.current
+            .get(dp.driverId)
+            ?.update(driverState(dp, isSelected))
         }
       }
     })
@@ -556,7 +487,9 @@ export const LiveMap = () => {
       const toFeatures = (part: 'traveled' | 'remaining') =>
         moving.map((dp) => ({
           type: 'Feature' as const,
-          properties: { color: DRIVER_STATUS_COLOR[dp.status] ?? '#64748B' },
+          properties: {
+            color: DRIVER_STATUS_COLOR[dp.status] ?? MARKER_NEUTRAL,
+          },
           geometry: {
             type: 'LineString' as const,
             coordinates: splitRoute(dp.route, dp.position, dp.routeProgress)[
@@ -591,7 +524,7 @@ export const LiveMap = () => {
         easing: (t) => t,
       })
     }
-  }, [positions, selectedDriverId, createDriverEl, mapEpoch])
+  }, [positions, selectedDriverId, driverState, mapEpoch])
 
   return (
     <Box

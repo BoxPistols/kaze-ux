@@ -114,6 +114,14 @@ export const mapMarker = {
   size: 44,
   /** 同じ場所に重なる対象どうしをずらす間隔。size より少し狭くして群れに見せる */
   stackGap: 40,
+  /** 対象を囲む輪の半径 */
+  ring: 14,
+  /** 輪の太さ。選んだ対象は太くして、色に頼らず見分ける */
+  stroke: { normal: 2.5, selected: 3.5 },
+  /** 異常を知らせる輪の広がり（半径の始点と終点、1 周の長さ） */
+  pulse: { from: 16, to: 22, duration: 1200 },
+  /** 名札の文字。12px を下回らない */
+  labelFontSize: 12,
 } as const
 
 /** 視点の名前から、MapLibre の easeTo / jumpTo に渡す角度を得る */
