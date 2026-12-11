@@ -52,6 +52,7 @@ import {
   POPUP_TEXT,
 } from '~/theme/colors'
 import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
+import { fitPadding } from '~/utils/mapFit'
 import { selectionChanged } from '~/utils/markerSelection'
 import { MONITOR_LAYER, floatingPanelSx } from '~/utils/panelStyles'
 import { splitRoute } from '~/utils/route'
@@ -96,16 +97,6 @@ const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
     Math.max(...HUBS.map((h) => h.latitude)),
   ],
 ]
-/** 全体を表示するときの余白。上の見出しに拠点を隠させない */
-const FIT_PADDING = { top: 72, left: 48 }
-/**
- * 画面幅で変わる余白。PC は右に一覧が、スマホは下に 2 段の操作バーが重なる。
- * 下は操作バーの上に出る案内の分まで空ける
- */
-const FIT_PADDING_BY_WIDTH = {
-  narrow: { right: 48, bottom: 264 },
-  wide: { right: 376, bottom: 160 },
-}
 /** 名札と popup のすき間 */
 const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
@@ -511,12 +502,13 @@ export const LiveMap = () => {
     const map = mapRef.current
     if (!map) return
     followRef.current = false
-    const wide = map.getContainer().clientWidth >= theme.breakpoints.values.md
+    const { clientWidth, clientHeight } = map.getContainer()
     map.fitBounds(ALL_HUBS_BOUNDS, {
-      padding: {
-        ...FIT_PADDING,
-        ...(wide ? FIT_PADDING_BY_WIDTH.wide : FIT_PADDING_BY_WIDTH.narrow),
-      },
+      padding: fitPadding({
+        width: clientWidth,
+        height: clientHeight,
+        wideFrom: theme.breakpoints.values.md,
+      }),
       duration: mapDuration('focus', reducedMotionRef.current),
     })
   }, [theme])
