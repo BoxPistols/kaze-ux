@@ -292,10 +292,11 @@ const componentStyles = {
         '&.MuiOutlinedInput-input': {
           height: 'auto',
           minHeight: FIELD_HEIGHT.medium,
-          lineHeight: `${FIELD_HEIGHT.medium}px`,
+          // 下の光学補正（余白）の分を引く。引かないと箱が補正の分だけ高くなる
+          lineHeight: `${FIELD_HEIGHT.medium - FIELD_OPTICAL_NUDGE * 2}px`,
           '&.MuiInputBase-inputSizeSmall': {
             minHeight: FIELD_HEIGHT.small,
-            lineHeight: `${FIELD_HEIGHT.small}px`,
+            lineHeight: `${FIELD_HEIGHT.small - FIELD_OPTICAL_NUDGE * 2}px`,
           },
           // 複数選択はチップが折り返すので、行の高さではなく flex で中央へ
           '&.MuiSelect-multiple': {

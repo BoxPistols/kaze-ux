@@ -134,6 +134,18 @@ DS 部品が自分で持つ文言（「前へ」「選択を解除」「ペー�
 - 言語を足すときは `DsMessages` の形をすべて埋める（形の一致はテストで検査）
 - プロダクト固有の文言（画面の見出し等）はプロダクト側で持つ。ここには入れない
 
+## 入力欄の寸法
+
+入力欄は「高さを先に決め、文字は箱の中央に置く」。上下の余白を足し算で合わせない。
+
+- 高さ・光学補正の単一ソースは `src/themes/field.ts`（small 36px / medium 40px）
+- TextField / Select / Autocomplete / DatePicker はテーマが同じ高さに揃える。
+  部品やプロダクトの側で入力欄の上下の余白を上書きしない
+- 数値が対称でも、字面は行の中央より下にある。見た目の中央は画素で測って決める
+  （`FIELD_OPTICAL_NUDGE`）。フォントを替えたら測り直す
+- Story で `slotProps` などオブジェクトの props の中に JSX を置くときは
+  `parameters.docs.source.type = 'code'` を付ける（ソース生成が終わらず固まる）
+
 ## 実装との対応
 
 - 規範の定義と強制手段: `scripts/lib/ds-rules.mjs`
