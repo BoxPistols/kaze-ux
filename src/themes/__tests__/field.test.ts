@@ -5,6 +5,7 @@ import {
   FIELD_CHIP_BLOCK_PADDING,
   FIELD_HEIGHT,
   FIELD_OPTICAL_NUDGE,
+  FIELD_TEXT_GAP,
 } from '../field'
 import { lightTheme } from '../theme'
 
@@ -61,5 +62,18 @@ describe('入力欄の寸法', () => {
     expect(root['&.MuiPickersInputBase-inputSizeSmall']).toEqual({
       minHeight: FIELD_HEIGHT.small,
     })
+  })
+
+  it('補足文はラベルと同じ左端に揃い、枠との間隔はラベルと同じ', () => {
+    const overrides = lightTheme.components?.MuiFormHelperText
+      ?.styleOverrides as unknown as {
+      root: (args: { theme: typeof lightTheme }) => Record<string, unknown>
+      contained: Record<string, unknown>
+    }
+    const root = overrides.root({ theme: lightTheme })
+    expect(root.marginLeft).toBe(0)
+    expect(root.marginRight).toBe(0)
+    expect(root.marginTop).toBe(FIELD_TEXT_GAP)
+    expect(overrides.contained.marginLeft).toBe(0)
   })
 })

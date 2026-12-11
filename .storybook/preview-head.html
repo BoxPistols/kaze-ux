@@ -369,7 +369,21 @@
     overflow: hidden;
   }
   /* Table */
-  :where(p:not(.sb-anchor, .sb-unstyled, .sb-unstyled p)) {
+  /*
+   * docs の本文の段落だけに効かせる。範囲を絞らずに書いていたため、
+   * Story の中の <p>（MUI の補足文・Typography など）まで行間 1.25 と
+   * 上下 0.5em の余白を強制され、アプリと違う見た目で表示されていた
+   */
+  :where(
+    .sbdocs-wrapper
+      p:not(
+        .sb-anchor,
+        .sb-unstyled,
+        .sb-unstyled p,
+        .docs-story p,
+        .sb-story p
+      )
+  ) {
     margin: 0.5em 0 !important;
     line-height: 1.25 !important;
   }
