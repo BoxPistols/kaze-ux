@@ -138,6 +138,16 @@ describe('createPlaceMarker', () => {
 })
 
 describe('createVehicleMarker', () => {
+  it('名前を隠しても、読み上げ名は残る', () => {
+    const { element, setCompact } = vehicle()
+    const label = part(element, 'label')
+    setCompact(true)
+    expect(label.style.visibility).toBe('hidden')
+    expect(element.getAttribute('aria-label')).toBe('佐藤 健の車両')
+    setCompact(false)
+    expect(label.style.visibility).toBe('visible')
+  })
+
   it('押せる大きさを保ち、キーボードで届く', () => {
     const { element } = vehicle()
     expect(element.style.width).toBe(`${mapMarker.size}px`)

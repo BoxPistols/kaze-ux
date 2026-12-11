@@ -8,6 +8,7 @@ export {
 } from './mapLayers'
 export {
   PLACE_MARKER_INSET,
+  VEHICLE_LABEL_BOX,
   VEHICLE_MARKER_FOOTPRINT,
   createPlaceMarker,
   createVehicleMarker,
