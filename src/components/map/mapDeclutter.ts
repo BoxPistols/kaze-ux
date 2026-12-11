@@ -18,23 +18,31 @@ export interface DeclutterBox {
   priority: number
 }
 
-const overlaps = (a: DeclutterBox, b: DeclutterBox, gap: number) =>
+/** 名札をどかせる相手（車両など）。こちらは畳まず、常に残す */
+export type DeclutterObstacle = Pick<
+  DeclutterBox,
+  'x' | 'y' | 'width' | 'height'
+>
+
+const overlaps = (a: DeclutterObstacle, b: DeclutterObstacle, gap: number) =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 + gap &&
   Math.abs(a.y - b.y) < (a.height + b.height) / 2 + gap
 
 /**
  * 畳む名札の id を返す。
  * 優先度の高い順に置いていき、すでに置いた名札と重なるものを畳む。
- * 同じ優先度なら渡した順を保つ（地図を動かすたびに入れ替わらないように）
+ * 同じ優先度なら渡した順を保つ（地図を動かすたびに入れ替わらないように）。
+ * obstacles は最初から置いてあるものとして扱い、重なる名札を畳む
  */
 export const declutter = (
   boxes: readonly DeclutterBox[],
-  gap: number = mapMarker.declutterGap
+  gap: number = mapMarker.declutterGap,
+  obstacles: readonly DeclutterObstacle[] = []
 ): Set<string> => {
   const ordered = boxes
     .map((box, index) => ({ box, index }))
     .sort((a, b) => b.box.priority - a.box.priority || a.index - b.index)
-  const kept: DeclutterBox[] = []
+  const kept: DeclutterObstacle[] = [...obstacles]
   const collapsed = new Set<string>()
   for (const { box } of ordered) {
     if (kept.some((other) => overlaps(box, other, gap))) collapsed.add(box.id)

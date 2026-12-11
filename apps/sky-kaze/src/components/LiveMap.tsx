@@ -13,6 +13,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 import {
   PLACE_MARKER_INSET,
+  VEHICLE_MARKER_FOOTPRINT,
   addColumnLayer,
   addRouteLayers,
   createPlaceMarker,
@@ -97,6 +98,12 @@ const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
     Math.max(...HUBS.map((h) => h.latitude)),
   ],
 ]
+/** 止まっている車両の位置と、横に並べたときのずれ（px） */
+interface ParkedVehicle {
+  lng: number
+  lat: number
+  offsetX: number
+}
 /** 名札と popup のすき間 */
 const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
@@ -155,6 +162,9 @@ export const LiveMap = () => {
   const hubMarkersRef = useRef<Map<string, PlaceMarker>>(new Map())
   // 重なる名札を畳むときに、荷物の多い拠点を残すための件数
   const hubLoadsRef = useRef<Map<string, number>>(new Map())
+  // 止まっている車両の位置。名札はこれを避けて畳む
+  const parkedRef = useRef<ParkedVehicle[]>([])
+  const parkedKeyRef = useRef('')
   // 名札の重なりを見直す。地図を作る effect の中で中身を入れる
   const relayoutHubsRef = useRef<() => void>(() => {})
   const shipments = useShipments((s) => s.shipments)
@@ -367,6 +377,18 @@ export const LiveMap = () => {
             priority:
               HUB_TYPE_RANK[hub.type] * HUB_RANK_WEIGHT +
               (hubLoadsRef.current.get(hub.code) ?? 0),
+          }
+        }),
+        mapMarker.declutterGap,
+        // 止まっている車両に名札をかぶせない。走行中の車両は相手にしない:
+        // 通るたびに名札が開閉して、かえって読みにくくなるので
+        parkedRef.current.map((v) => {
+          const at = map.project([v.lng, v.lat])
+          return {
+            x: at.x + v.offsetX,
+            y: at.y + VEHICLE_MARKER_FOOTPRINT.offsetY,
+            width: VEHICLE_MARKER_FOOTPRINT.width,
+            height: VEHICLE_MARKER_FOOTPRINT.height,
           }
         })
       )
@@ -581,12 +603,22 @@ export const LiveMap = () => {
     for (const dp of positions) {
       existing.get(dp.driverId)?.setOffset([0, 0])
     }
+    const parkedNow: ParkedVehicle[] = []
     for (const group of parked.values()) {
       group.forEach((dp, i) => {
-        existing
-          .get(dp.driverId)
-          ?.setOffset([(i - (group.length - 1) / 2) * mapMarker.stackGap, 0])
+        const offsetX = (i - (group.length - 1) / 2) * mapMarker.stackGap
+        existing.get(dp.driverId)?.setOffset([offsetX, 0])
+        parkedNow.push({ lng: dp.position.lng, lat: dp.position.lat, offsetX })
       })
+    }
+    // 止まっている車両の並びが変わったときだけ、名札の重なりを見直す
+    const parkedKey = parkedNow
+      .map((v) => `${v.lng},${v.lat},${v.offsetX}`)
+      .join('|')
+    parkedRef.current = parkedNow
+    if (parkedKey !== parkedKeyRef.current) {
+      parkedKeyRef.current = parkedKey
+      relayoutHubsRef.current()
     }
 
     // 次回比較用に現在の選択を保持
