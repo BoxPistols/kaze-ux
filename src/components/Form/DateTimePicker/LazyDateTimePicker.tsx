@@ -4,6 +4,12 @@ import { Box, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import { lazy, Suspense } from 'react'
 
+import {
+  FIELD_HEIGHT,
+  FIELD_LABEL_LINE_HEIGHT,
+  FIELD_TEXT_GAP,
+} from '@/themes/field'
+
 import type { DateTimePickerProps } from './index'
 
 // 遅延読み込み。
@@ -19,7 +25,7 @@ const LabelContainer = styled(Box)({
   display: 'flex',
   alignItems: 'center',
   gap: 4,
-  marginBottom: 4,
+  marginBottom: FIELD_TEXT_GAP,
 })
 
 // 必須マーク
@@ -42,7 +48,8 @@ const LoadingPlaceholder = ({
   size = 'medium',
   fullWidth = true,
 }: LoadingPlaceholderProps) => {
-  const height = size === 'small' ? 40 : 56
+  // 読み込み後の入力欄と同じ高さにする（がたつかせない）
+  const height = FIELD_HEIGHT[size]
 
   return (
     <Box sx={{ width: fullWidth ? '100%' : 'auto' }}>
@@ -50,7 +57,12 @@ const LoadingPlaceholder = ({
         <Typography
           component='label'
           variant='body2'
-          sx={{ fontWeight: 400, color: 'text.primary' }}>
+          sx={{
+            fontWeight: 400,
+            color: 'text.primary',
+            // InputLabel と同じ行の高さ。違うと隣の欄と枠の上端がずれる
+            lineHeight: FIELD_LABEL_LINE_HEIGHT,
+          }}>
           {label}
           {required && <RequiredMark>*</RequiredMark>}
         </Typography>

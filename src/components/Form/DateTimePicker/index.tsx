@@ -13,6 +13,8 @@ import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/ja'
 
 import { useDsMessages } from '@/locale'
+import { FIELD_LABEL_LINE_HEIGHT } from '@/themes/field'
+import { fontSizesVariant } from '@/themes/typography'
 
 // ラベルコンテナ
 const LabelContainer = styled(Box)({
@@ -25,7 +27,7 @@ const LabelContainer = styled(Box)({
 // 必須マーク
 const RequiredMark = styled('span')(({ theme }) => ({
   color: theme.palette.error.main,
-  marginLeft: 2,
+  marginRight: theme.spacing(1),
 }))
 
 export interface DateTimePickerProps {
@@ -105,9 +107,18 @@ export const DateTimePicker = ({
           <Typography
             component='label'
             variant='body2'
-            sx={{ fontWeight: 400, color: 'text.primary' }}>
+            sx={{
+              // ほかの DS の入力部品（CustomTextField 等）と同じラベルにする:
+              // 太字、欄の size に応じた大きさ、必須マークは前
+              fontWeight: 700,
+              fontSize:
+                size === 'small' ? fontSizesVariant.sm : fontSizesVariant.md,
+              color: 'text.primary',
+              // 行の高さが違うと、隣の欄と枠の上端がずれる
+              lineHeight: FIELD_LABEL_LINE_HEIGHT,
+            }}>
+            {required && <RequiredMark aria-hidden='true'>*</RequiredMark>}
             {label}
-            {required && <RequiredMark>*</RequiredMark>}
           </Typography>
           {tooltip && (
             <Tooltip title={tooltip} arrow placement='top'>
