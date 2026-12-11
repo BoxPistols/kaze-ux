@@ -44,6 +44,8 @@ const CLASS = {
   label: 'kaze-map-marker-label',
 } as const
 const FOCUS_VAR = '--kaze-map-marker-focus'
+/** 開いた名札の左右の余白（点の側を少し詰める） */
+const PILL_PADDING = '0 8px 0 5px'
 const MONO_FONT = "'JetBrains Mono', monospace"
 const CENTER = mapMarker.size / 2
 /** 24px 枠の絵を輪の内側に収める倍率と位置 */
@@ -128,6 +130,13 @@ export interface PlaceMarker {
   restoreLabel: RestoreLabel
   /** 名札に添える数。空文字で隠す */
   setCount: (text: string) => void
+  /**
+   * 畳む（点だけにする）。近くの名札と重なるときに使う。
+   * 畳んでも押せる領域と読み上げ名は変わらない
+   */
+  setCompact: (compact: boolean) => void
+  /** 畳んでいないときの名札の幅（px）。重なりの判定に使う */
+  fullWidth: () => number
 }
 
 /**
@@ -161,7 +170,7 @@ export const createPlaceMarker = ({
   pill.className = CLASS.pill
   pill.style.cssText = `
     display:flex;align-items:center;gap:5px;box-sizing:border-box;
-    height:${mapMarker.placeHeight}px;padding:0 8px 0 5px;
+    height:${mapMarker.placeHeight}px;padding:${PILL_PADDING};
     border-radius:9999px;white-space:nowrap;
     font-size:${mapMarker.labelFontSize}px;font-weight:700;
   `
@@ -177,7 +186,9 @@ export const createPlaceMarker = ({
     display:none;font-family:${MONO_FONT};font-weight:400;
     padding-left:5px;border-left:1px solid ${palette.divider};
   `
-  pill.append(dot, label, count)
+  const name = document.createElement('span')
+  name.textContent = label
+  pill.append(dot, name, count)
   element.appendChild(pill)
   element.setAttribute('role', 'button')
   // popup の有無に関わらず Tab で届くようにする
@@ -186,11 +197,40 @@ export const createPlaceMarker = ({
   restoreLabel()
   if (onActivate) bindActivate(element, onActivate)
 
-  const setCount = (text: string) => {
-    count.textContent = text
-    count.style.display = text ? 'inline' : 'none'
+  let compact = false
+  let countText = ''
+  let width = 0
+  // 畳んだ見た目と開いた見た目を、いまの状態に合わせて当てる
+  const apply = (asCompact: boolean) => {
+    name.style.display = asCompact ? 'none' : 'inline'
+    count.style.display = !asCompact && countText ? 'inline' : 'none'
+    pill.style.padding = asCompact ? '0' : PILL_PADDING
+    pill.style.width = asCompact ? `${mapMarker.placeHeight}px` : ''
+    pill.style.justifyContent = asCompact ? 'center' : ''
   }
-  return { element, restoreLabel, setCount }
+  // 幅は開いた見た目で測る。畳んでいる間も、開いたときの幅が要る
+  const measure = () => {
+    if (compact) apply(false)
+    width = pill.offsetWidth
+    if (compact) apply(true)
+  }
+  const setCount = (text: string) => {
+    countText = text
+    count.textContent = text
+    apply(compact)
+    measure()
+  }
+  const setCompact = (next: boolean) => {
+    if (next === compact) return
+    compact = next
+    apply(compact)
+  }
+  const fullWidth = () => {
+    if (width === 0) measure()
+    return width
+  }
+  apply(false)
+  return { element, restoreLabel, setCount, setCompact, fullWidth }
 }
 
 /** 動く対象のいまの見た目 */

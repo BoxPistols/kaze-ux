@@ -16,6 +16,7 @@ import {
   addRouteLayers,
   createPlaceMarker,
   createVehicleMarker,
+  declutter,
   routeLayerIds,
   startRouteFlow,
   type PlaceMarker,
@@ -35,7 +36,7 @@ import {
   type MapMode,
 } from '@/themes/mapTokens'
 
-import { HUBS, HUB_TYPE_LABELS } from '~/data/logistics'
+import { HUBS, HUB_TYPE_LABELS, type Hub } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import {
   useSimulation,
@@ -73,6 +74,15 @@ const POPUP_TEXTS = {
 const ROUTE_IDS = routeLayerIds()
 /** 拠点の名札を地点から浮かせる高さ */
 const HUB_LABEL_LIFT = 24
+/** 重なったときに残す順（大きいほど残す）。基幹の拠点ほど見失わせない */
+const HUB_TYPE_RANK: Record<Hub['type'], number> = {
+  center: 3,
+  port: 2,
+  warehouse: 1,
+  depot: 0,
+}
+/** 種類の順を荷物の数より常に優先させるための重み */
+const HUB_RANK_WEIGHT = 1_000_000
 /** 名札と popup のすき間 */
 const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
@@ -128,6 +138,10 @@ export const LiveMap = () => {
   const columnScaleRef = useRef(0)
   // 拠点の名札に添える件数の表示先（拠点コード → 要素）
   const hubMarkersRef = useRef<Map<string, PlaceMarker>>(new Map())
+  // 重なる名札を畳むときに、荷物の多い拠点を残すための件数
+  const hubLoadsRef = useRef<Map<string, number>>(new Map())
+  // 名札の重なりを見直す。地図を作る effect の中で中身を入れる
+  const relayoutHubsRef = useRef<() => void>(() => {})
   const shipments = useShipments((s) => s.shipments)
 
   const positions = useSimulation((s) => s.positions)
@@ -185,6 +199,9 @@ export const LiveMap = () => {
       const count = loads.get(code) ?? 0
       marker.setCount(count > 0 ? `${count}${COUNT_UNIT}` : '')
     })
+    // 数が変わると名札の幅と残す順が変わるので、重なりを見直す
+    hubLoadsRef.current = loads
+    relayoutHubsRef.current()
     const draw = (scale: number) => {
       const source = map.getSource(HUB_COLUMNS_ID) as
         maplibregl.GeoJSONSource | undefined
@@ -320,6 +337,39 @@ export const LiveMap = () => {
       if (e.originalEvent instanceof KeyboardEvent) followRef.current = false
     })
 
+    // 近い拠点の名札が重なったら、優先度の低い方を点だけに畳む
+    const relayoutHubs = () => {
+      const collapsed = declutter(
+        HUBS.map((hub) => {
+          const at = map.project([hub.longitude, hub.latitude])
+          return {
+            id: hub.code,
+            x: at.x,
+            y: at.y - HUB_LABEL_LIFT - mapMarker.placeHeight / 2,
+            width: hubMarkersRef.current.get(hub.code)?.fullWidth() ?? 0,
+            height: mapMarker.placeHeight,
+            priority:
+              HUB_TYPE_RANK[hub.type] * HUB_RANK_WEIGHT +
+              (hubLoadsRef.current.get(hub.code) ?? 0),
+          }
+        })
+      )
+      hubMarkersRef.current.forEach((marker, code) => {
+        marker.setCompact(collapsed.has(code))
+      })
+    }
+    relayoutHubsRef.current = relayoutHubs
+    // 動かしている間は 1 コマに 1 回だけ見直す
+    let relayoutFrame = 0
+    const scheduleRelayout = () => {
+      if (relayoutFrame) return
+      relayoutFrame = requestAnimationFrame(() => {
+        relayoutFrame = 0
+        relayoutHubs()
+      })
+    }
+    map.on('move', scheduleRelayout)
+
     // 拠点マーカー（固定 + クリックでpopup）
     HUBS.forEach((hub) => {
       const place = createPlaceMarker({
@@ -398,6 +448,8 @@ export const LiveMap = () => {
       place.restoreLabel()
     })
 
+    relayoutHubs()
+
     // マップ空白クリックでドライバー選択解除
     map.on('click', () => {
       selectDriverRef.current(null)
@@ -406,6 +458,8 @@ export const LiveMap = () => {
     mapRef.current = map
     setMapEpoch((n) => n + 1)
     return () => {
+      cancelAnimationFrame(relayoutFrame)
+      relayoutHubsRef.current = () => {}
       map.remove()
       mapRef.current = null
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない

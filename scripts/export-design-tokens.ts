@@ -504,6 +504,10 @@ const buildMapTokens = (): TokenGroup => {
         mapMarker.placeHeight,
         '場所の名札の見た目の高さ'
       ),
+      declutterGap: dimensionToken(
+        mapMarker.declutterGap,
+        '名札どうしに最低限あける間隔'
+      ),
       labelFontSize: dimensionToken(mapMarker.labelFontSize, '名札の文字'),
     },
   }

@@ -1,3 +1,5 @@
+export { declutter } from './mapDeclutter'
+export type { DeclutterBox } from './mapDeclutter'
 export {
   addColumnLayer,
   addRouteLayers,
