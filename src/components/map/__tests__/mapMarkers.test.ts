@@ -72,6 +72,34 @@ describe('createPlaceMarker', () => {
     expect(count.style.display).toBe('none')
   })
 
+  it('畳むと点だけになり、開くと名前と数が戻る', () => {
+    const { element, setCount, setCompact } = createPlaceMarker({
+      label: '東京',
+      color: '#ff8800',
+      ariaLabel: '東京センター',
+      palette,
+    })
+    setCount('3件')
+    const pill = element.firstElementChild as HTMLElement
+    const [, name, count] = Array.from(pill.children) as HTMLElement[]
+
+    setCompact(true)
+    expect(name.style.display).toBe('none')
+    expect(count.style.display).toBe('none')
+    // 畳んでも押せる領域と読み上げ名は変わらない
+    expect(element.style.minHeight).toBe(`${mapMarker.size}px`)
+    expect(element.getAttribute('aria-label')).toBe('東京センター')
+
+    // 畳んでいる間に数が変わっても、畳んだままにする
+    setCount('4件')
+    expect(count.style.display).toBe('none')
+
+    setCompact(false)
+    expect(name.style.display).toBe('inline')
+    expect(count.style.display).toBe('inline')
+    expect(count.textContent).toBe('4件')
+  })
+
   it('Tab で届き、渡した動きを Enter / Space でも起こす', () => {
     const onActivate = vi.fn()
     const { element } = createPlaceMarker({

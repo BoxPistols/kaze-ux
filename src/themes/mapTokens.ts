@@ -122,6 +122,8 @@ export const mapMarker = {
   pulse: { from: 16, to: 22, duration: 1200 },
   /** 場所の名札の見た目の高さ。押せる領域は size まで外へ広げる */
   placeHeight: 24,
+  /** 名札どうしに最低限あける間隔。これより近いと優先度の低い方を畳む */
+  declutterGap: 4,
   /** 名札の文字。12px を下回らない */
   labelFontSize: 12,
 } as const

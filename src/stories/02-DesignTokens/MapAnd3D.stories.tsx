@@ -74,7 +74,13 @@ new maplibregl.Marker({ element: view.element }).setLngLat(at).addTo(map)
 view.restoreLabel()
 
 // 状態が変わったら見た目だけ書き換える
-view.update({ color, selected: true, alert: false, heading: 90 })`
+view.update({ color, selected: true, alert: false, heading: 90 })
+
+// 名札が重なったら、優先度の低い方を点だけに畳む（消さない）
+const collapsed = declutter(
+  places.map((p) => ({ id: p.id, ...map.project(p.at), width: p.marker.fullWidth(), height: 24, priority: p.rank }))
+)
+places.forEach((p) => p.marker.setCompact(collapsed.has(p.id)))`
 
 const VIEW_OPTIONS: { value: MapCameraName; label: string }[] = [
   { value: 'flat', label: '真上（既定）' },
@@ -547,6 +553,11 @@ const MapAnd3DPage = () => (
             code('mapMarker.placeHeight'),
             `${mapMarker.placeHeight}px`,
             '場所の名札の見た目の高さ。押せる領域は size まで広げる',
+          ],
+          [
+            code('mapMarker.declutterGap'),
+            `${mapMarker.declutterGap}px`,
+            '名札どうしの最低限の間隔。これより近いと優先度の低い方を点だけに畳む',
           ],
           [
             code('mapMarker.labelFontSize'),
