@@ -17,6 +17,8 @@ import type { SelectProps } from '@mui/material'
 import type { SelectChangeEvent } from '@mui/material'
 import type React from 'react'
 
+import { useDsMessages } from '@/locale'
+
 // 定数定義
 const CONSTANTS = {
   MENU_MAX_HEIGHT: 300,
@@ -191,7 +193,7 @@ export const CustomSelect = ({
   name,
   inputProps,
   multiple = false,
-  placeholder = multiple ? '複数の選択が可能です' : '選択してください',
+  placeholder: placeholderProp,
   // 既定値を置かない。置くと `value` を渡していないときも propValue が
   // 埋まってしまい、制御・非制御の判別（undefined かどうか）が成立しない。
   // 未指定のときの値は useSelectState 側の getInitialValue が決める
@@ -201,6 +203,10 @@ export const CustomSelect = ({
   ...props
 }: CustomSelectProps) => {
   const theme = useTheme()
+  const { common, form } = useDsMessages()
+  const placeholder =
+    placeholderProp ??
+    (multiple ? form.multiSelectPlaceholder : form.selectPlaceholder)
   const inputId = createInputId(id, label)
   const inputName = name || inputId
 
@@ -261,10 +267,10 @@ export const CustomSelect = ({
           },
           py: 1.5, // パディングを少し広めに
         }}>
-        すべての選択を解除
+        {form.clearAll}
       </MenuItem>
     )
-  }, [multiple, clearable, value, required, handleClear, theme])
+  }, [multiple, clearable, value, required, handleClear, theme, form])
 
   // カスタムメニュー設定
   const customMenuProps = {
@@ -323,7 +329,6 @@ export const CustomSelect = ({
         sx={{
           lineHeight: size === 'small' ? '1.5' : '1.75',
           color: theme.palette.text.primary,
-          marginBottom: 0,
         }}>
         {required && (
           <RequiredMark
@@ -380,8 +385,8 @@ export const CustomSelect = ({
               <ClearButton
                 onClick={handleClear}
                 size='small'
-                aria-label={`${label}の選択を解除`}
-                title='選択を解除'>
+                aria-label={form.clearSelectionOf(label)}
+                title={form.clearSelection}>
                 <ClearIcon fontSize='small' />
               </ClearButton>
             )}
@@ -391,7 +396,7 @@ export const CustomSelect = ({
         MenuProps={customMenuProps}
         inputProps={{
           ...inputProps,
-          'aria-label': `${label}${required ? '（必須）' : ''}`,
+          'aria-label': required ? common.requiredLabel(label) : label,
         }}
         sx={{
           '& .MuiSelect-icon': {

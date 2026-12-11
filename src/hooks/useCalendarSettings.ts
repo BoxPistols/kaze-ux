@@ -10,6 +10,8 @@ import {
   useState,
 } from 'react'
 
+import { useDsMessages } from '@/locale'
+
 // 週開始曜日の型定義
 // 0 = 日曜, 1 = 月曜, 6 = 土曜
 export type WeekStart = 0 | 1 | 6
@@ -44,11 +46,14 @@ dayjs.extend(updateLocale)
 /**
  * 週開始曜日に基づいた曜日配列を生成
  */
-export const getDaysOfWeekByStart = (weekStart: WeekStart): string[] => {
+export const getDaysOfWeekByStart = (
+  weekStart: WeekStart,
+  names: readonly string[] = ALL_DAYS
+): string[] => {
   const result: string[] = []
   for (let i = 0; i < 7; i++) {
     const dayIndex = (weekStart + i) % 7
-    result.push(ALL_DAYS[dayIndex])
+    result.push(names[dayIndex])
   }
   return result
 }
@@ -124,6 +129,7 @@ export const initCalendarSettings = (): CalendarSettings => {
  * Provider用の状態管理フック
  */
 export const useCalendarSettingsState = (): CalendarSettingsContextValue => {
+  const { weekdaysShort } = useDsMessages().calendar
   const [settings, setSettings] = useState<CalendarSettings>(() =>
     initCalendarSettings()
   )
@@ -144,8 +150,8 @@ export const useCalendarSettingsState = (): CalendarSettingsContextValue => {
 
   // weekStartに基づいた曜日配列を取得
   const getDaysOfWeek = useCallback(
-    () => getDaysOfWeekByStart(settings.weekStart),
-    [settings.weekStart]
+    () => getDaysOfWeekByStart(settings.weekStart, weekdaysShort),
+    [settings.weekStart, weekdaysShort]
   )
 
   // 土曜判定

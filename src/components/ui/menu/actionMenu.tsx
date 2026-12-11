@@ -9,6 +9,8 @@ import {
 } from '@mui/material'
 import { useState, type ReactNode, type MouseEvent } from 'react'
 
+import { useDsMessages } from '@/locale'
+
 export interface ActionMenuItem {
   /** メニューアイテムのID */
   id: string
@@ -48,8 +50,10 @@ export const ActionMenu = ({
   icon,
   size = 'small',
   disabled = false,
-  ariaLabel = '操作メニュー',
+  ariaLabel: ariaLabelProp,
 }: ActionMenuProps) => {
+  const { common } = useDsMessages()
+  const ariaLabel = ariaLabelProp ?? common.actionMenu
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const open = Boolean(anchorEl)
 

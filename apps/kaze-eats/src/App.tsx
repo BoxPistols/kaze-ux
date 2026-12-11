@@ -32,6 +32,7 @@ import { AppSwitcher } from '@/components/ui/AppSwitcher'
 import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
 import { CustomToaster } from '@/components/ui/toast'
+import { DsLocaleProvider } from '@/locale'
 
 import { CartBar } from '~/components/CartBar'
 import { selectItemCount, useCartStore } from '~/data/cart'
@@ -418,12 +419,14 @@ const App = () => {
   }, [])
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <HashRouter future={ROUTER_FUTURE}>
-        <AppContent mode={mode} onToggleMode={toggleMode} />
-      </HashRouter>
-    </ThemeProvider>
+    <DsLocaleProvider locale='en'>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <HashRouter future={ROUTER_FUTURE}>
+          <AppContent mode={mode} onToggleMode={toggleMode} />
+        </HashRouter>
+      </ThemeProvider>
+    </DsLocaleProvider>
   )
 }
 

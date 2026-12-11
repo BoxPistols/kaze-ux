@@ -35,6 +35,7 @@ import {
   type AccountMenuType,
   type MenuItem as SidebarMenuItem,
 } from '@/layouts/sidebar'
+import { DsLocaleProvider } from '@/locale'
 import { CalendarSettingsProvider } from '@/providers/CalendarSettingsProvider'
 import { APP_LINKS } from '@/utils/appLinks'
 
@@ -281,13 +282,15 @@ const AppContent = () => {
 
 const App = () => {
   return (
-    <ThemeProvider>
-      <CalendarSettingsProvider>
-        <Router future={ROUTER_FUTURE}>
-          <AppContent />
-        </Router>
-      </CalendarSettingsProvider>
-    </ThemeProvider>
+    <DsLocaleProvider locale='en'>
+      <ThemeProvider>
+        <CalendarSettingsProvider>
+          <Router future={ROUTER_FUTURE}>
+            <AppContent />
+          </Router>
+        </CalendarSettingsProvider>
+      </ThemeProvider>
+    </DsLocaleProvider>
   )
 }
 

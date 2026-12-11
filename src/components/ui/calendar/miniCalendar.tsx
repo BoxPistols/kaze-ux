@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from 'react'
 
 import { useCalendarSettings } from '@/hooks'
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 import type { Dayjs } from 'dayjs'
@@ -84,8 +85,10 @@ export const MiniCalendar = ({
   defaultOpen = true,
   open,
   onOpenChange,
-  title = 'カレンダー',
+  title: titleProp,
 }: MiniCalendarProps) => {
+  const { calendar } = useDsMessages()
+  const title = titleProp ?? calendar.miniTitle
   const { settings } = useCalendarSettings()
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
   const isOpen = open ?? uncontrolledOpen
@@ -143,9 +146,7 @@ export const MiniCalendar = ({
             </Typography>
             <IconButton
               size='small'
-              aria-label={
-                isOpen ? 'ミニカレンダーを閉じる' : 'ミニカレンダーを開く'
-              }
+              aria-label={isOpen ? calendar.closeMini : calendar.openMini}
               onClick={() => setOpen(!isOpen)}>
               {isOpen ? <ChevronLeftIcon /> : <ChevronRightIcon />}
             </IconButton>

@@ -10,6 +10,7 @@ import {
 import { useTheme } from '@mui/material/styles'
 import { useEffect, useState } from 'react'
 
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 import { AccountMenu } from './accountMenu'
@@ -206,102 +207,105 @@ const SidebarContent = ({
   onToggleExpanded,
   pathname = '',
   solid,
-}: SidebarContentProps) => (
-  <Box
-    sx={{
-      height: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      // 重ねて開く面は背後が本文なので、透かすと文字が読めなくなる
-      ...(solid
-        ? { backgroundColor: 'background.paper' }
-        : {
-            backgroundColor: (theme) => `${theme.palette.background.paper}CC`,
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-          }),
-      overflow: 'hidden',
-    }}>
-    {/* サイドバーヘッダー */}
-    <SidebarHeader
-      isOpen={isOpen}
-      onClose={onClose}
-      onToggle={onToggle}
-      appName={appName}
-      defaultUrl={defaultUrl}
-      titleColor={titleColor}
-      titleBackgroundColor={titleBackgroundColor}
-    />
-
-    {/* 折りたたみ時の開くボタン */}
-    {!isOpen && onToggle && (
-      <>
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            pt: 2,
-            pb: 2,
-            mt: 1,
-            mb: 1,
-          }}>
-          <IconButton
-            size='small'
-            onClick={onToggle}
-            aria-label='サイドバーを開く'
-            sx={{
-              color: 'text.secondary',
-              '&:hover': {
-                backgroundColor: 'action.hover',
-              },
-            }}>
-            <MenuIcon fontSize='small' />
-          </IconButton>
-        </Box>
-        <Divider sx={{ mx: 2 }} />
-      </>
-    )}
-
-    {/* メニューコンテンツエリア */}
+}: SidebarContentProps) => {
+  const { layout } = useDsMessages()
+  return (
     <Box
       sx={{
+        height: '100vh',
         display: 'flex',
         flexDirection: 'column',
-        flexGrow: 1,
-        py: 1,
-        overflowX: 'hidden',
-        minHeight: 0,
-        justifyContent: 'space-between',
+        // 重ねて開く面は背後が本文なので、透かすと文字が読めなくなる
+        ...(solid
+          ? { backgroundColor: 'background.paper' }
+          : {
+              backgroundColor: (theme) => `${theme.palette.background.paper}CC`,
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+            }),
+        overflow: 'hidden',
       }}>
-      <Stack
-        divider={<Divider sx={{ mx: 2 }} />}
-        spacing={0}
-        sx={{
-          minHeight: 0,
-          flex: 1,
-          overflowY: 'auto',
-        }}>
-        {menuCategories.map(([category, items]) => (
-          <MenuCategory
-            key={category}
-            category={category}
-            items={items}
-            isOpen={isOpen}
-            onClose={onClose}
-            expandedItems={expandedItems}
-            onToggleExpanded={onToggleExpanded}
-            pathname={pathname}
-          />
-        ))}
-      </Stack>
-      {accountMenu && (
-        <AccountMenu
-          userName={accountMenu.userName}
-          userEmail={accountMenu.userEmail}
-          menuItems={accountMenu.menuItems}
-          isOpen={isOpen}
-        />
+      {/* サイドバーヘッダー */}
+      <SidebarHeader
+        isOpen={isOpen}
+        onClose={onClose}
+        onToggle={onToggle}
+        appName={appName}
+        defaultUrl={defaultUrl}
+        titleColor={titleColor}
+        titleBackgroundColor={titleBackgroundColor}
+      />
+
+      {/* 折りたたみ時の開くボタン */}
+      {!isOpen && onToggle && (
+        <>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'center',
+              pt: 2,
+              pb: 2,
+              mt: 1,
+              mb: 1,
+            }}>
+            <IconButton
+              size='small'
+              onClick={onToggle}
+              aria-label={layout.openSidebar}
+              sx={{
+                color: 'text.secondary',
+                '&:hover': {
+                  backgroundColor: 'action.hover',
+                },
+              }}>
+              <MenuIcon fontSize='small' />
+            </IconButton>
+          </Box>
+          <Divider sx={{ mx: 2 }} />
+        </>
       )}
+
+      {/* メニューコンテンツエリア */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          flexGrow: 1,
+          py: 1,
+          overflowX: 'hidden',
+          minHeight: 0,
+          justifyContent: 'space-between',
+        }}>
+        <Stack
+          divider={<Divider sx={{ mx: 2 }} />}
+          spacing={0}
+          sx={{
+            minHeight: 0,
+            flex: 1,
+            overflowY: 'auto',
+          }}>
+          {menuCategories.map(([category, items]) => (
+            <MenuCategory
+              key={category}
+              category={category}
+              items={items}
+              isOpen={isOpen}
+              onClose={onClose}
+              expandedItems={expandedItems}
+              onToggleExpanded={onToggleExpanded}
+              pathname={pathname}
+            />
+          ))}
+        </Stack>
+        {accountMenu && (
+          <AccountMenu
+            userName={accountMenu.userName}
+            userEmail={accountMenu.userEmail}
+            menuItems={accountMenu.menuItems}
+            isOpen={isOpen}
+          />
+        )}
+      </Box>
     </Box>
-  </Box>
-)
+  )
+}

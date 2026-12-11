@@ -32,6 +32,7 @@ import {
   motionOf,
   reducedMotionOverrides,
 } from './motion'
+import { COARSE_POINTER_QUERY, touchTargetAfterSx } from './touchTarget'
 import {
   fontSizesVariant,
   typographyComponentsOverrides,
@@ -40,6 +41,9 @@ import {
 
 import type { ColorScheme, DarkColorScheme, ThemeColors } from './colorToken'
 import type { AppTheme } from '../types/theme'
+
+/** 指で操作する端末での、押せるチップの高さ（上下に 6px ずつ広げて 44px に届く） */
+const CHIP_COARSE_HEIGHT = 32
 
 // Button共通
 const CommomButtonStyles = {
@@ -140,6 +144,7 @@ const componentStyles = {
         textTransform: 'none',
         borderRadius: 6,
         minWidth: 80,
+        ...touchTargetAfterSx,
       },
       sizeSmall: {
         padding: '0.25em 1.2em',
@@ -360,6 +365,7 @@ const componentStyles = {
   MuiToggleButton: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
+        ...touchTargetAfterSx,
         color: theme.palette.text.primary,
         borderColor: theme.palette.divider,
         '&.Mui-selected': {
@@ -483,6 +489,15 @@ const componentStyles = {
         '& .MuiChip-label': {
           paddingLeft: 8,
           paddingRight: 8,
+        },
+        // 押せるチップは、指で操作する端末では少し高くしたうえで押せる範囲を広げる
+        // （24px のままだと、折り返した上下の行に範囲が掛かる）
+        '&.MuiChip-clickable': {
+          ...touchTargetAfterSx,
+          [COARSE_POINTER_QUERY]: {
+            ...touchTargetAfterSx[COARSE_POINTER_QUERY],
+            minHeight: CHIP_COARSE_HEIGHT,
+          },
         },
         // outlined Chip の色は MUI 既定 (text.primary 相当) で十分なため
         // 強制しない。複合セレクタは sx より詳細度が高く、sx や
@@ -759,6 +774,7 @@ const componentStyles = {
         '&:hover': {
           backgroundColor: theme.palette.action.hover,
         },
+        ...touchTargetAfterSx,
       }),
       sizeSmall: {
         padding: 6,

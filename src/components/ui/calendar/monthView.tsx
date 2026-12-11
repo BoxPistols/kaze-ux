@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material'
 import dayjs from 'dayjs'
 
 import { useCalendarSettings } from '@/hooks'
+import { useDsMessages } from '@/locale'
 
 import type { Dayjs } from 'dayjs'
 
@@ -27,6 +28,9 @@ export interface MonthViewProps {
 }
 
 type ScheduleTone = 'primary' | 'warning' | 'success' | 'secondary'
+
+/** 題名を畳むマスの幅。時刻（5 文字）に題名が数文字しか入らない幅 */
+const NARROW_CELL_QUERY = '@container (max-width: 88px)'
 
 /**
  * 種別をセマンティック色に対応づける。
@@ -55,6 +59,7 @@ export const MonthView = ({
   onDateClick,
   onScheduleClick,
 }: MonthViewProps) => {
+  const { calendar } = useDsMessages()
   const { getDaysOfWeek, isSaturday, isSunday } = useCalendarSettings()
   const daysOfWeek = getDaysOfWeek()
 
@@ -153,6 +158,8 @@ export const MonthView = ({
                     minHeight: 100,
                     // CSS Gridのデフォルト(min-width: auto)で内容に引っ張られるのを防ぐ
                     minWidth: 0,
+                    // マスの幅で予定の出し方を変える（下の @container）
+                    containerType: 'inline-size',
                     p: 0.5,
                     borderRight: dayIndex < 6 ? '1px solid' : 'none',
                     borderColor: 'divider',
@@ -227,8 +234,25 @@ export const MonthView = ({
                           '&:hover': {
                             opacity: 0.9,
                           },
+                          // 狭いマスに題名まで入れると「10:0…」と時刻すら読めない。
+                          // 時刻だけを欠けずに出し、題名は日表示や詳細で読む
+                          [NARROW_CELL_QUERY]: {
+                            px: '1px',
+                            textAlign: 'center',
+                            textOverflow: 'clip',
+                            // 見た目だけ畳む（読み上げには題名を残す）
+                            '& > span': {
+                              position: 'absolute',
+                              width: '1px',
+                              height: '1px',
+                              overflow: 'hidden',
+                              clipPath: 'inset(50%)',
+                              whiteSpace: 'nowrap',
+                            },
+                          },
                         }}>
-                        {schedule.time} {schedule.title}
+                        {schedule.time}
+                        <span> {schedule.title}</span>
                       </Box>
                     ))}
                     {hasMore && (
@@ -239,7 +263,7 @@ export const MonthView = ({
                           fontSize: '12px',
                           pl: 0.5,
                         }}>
-                        +{daySchedules.length - 3}件
+                        {calendar.more(daySchedules.length - 3)}
                       </Typography>
                     )}
                   </Box>

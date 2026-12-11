@@ -3,6 +3,7 @@ import { Box, IconButton, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 
 import { KazeLogo } from '@/components/ui/logo'
+import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 /**
@@ -44,6 +45,7 @@ export const SidebarHeader = ({
   titleColor,
   titleBackgroundColor,
 }: SidebarHeaderProps) => {
+  const { layout } = useDsMessages()
   return (
     <Box
       sx={{
@@ -96,7 +98,7 @@ export const SidebarHeader = ({
             <IconButton
               size='small'
               onClick={onToggle}
-              aria-label='サイドバーを閉じる'
+              aria-label={layout.closeSidebar}
               sx={{
                 color: 'text.secondary',
                 '&:hover': {

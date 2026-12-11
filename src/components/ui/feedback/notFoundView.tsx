@@ -10,6 +10,8 @@ import {
 } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 
+import { useDsMessages } from '@/locale'
+
 export interface NotFoundViewProps {
   /** ホームへのパス */
   homePath?: string
@@ -18,6 +20,7 @@ export interface NotFoundViewProps {
 }
 
 export const NotFoundView = ({ homePath = '/', sx }: NotFoundViewProps) => {
+  const messages = useDsMessages()
   const navigate = useNavigate()
 
   const handleGoHome = () => {
@@ -58,7 +61,7 @@ export const NotFoundView = ({ homePath = '/', sx }: NotFoundViewProps) => {
             color: 'text.primary',
             fontWeight: 400,
           }}>
-          ページが見つかりません
+          {messages.notFound.title}
         </Typography>
         <Typography
           variant='body1'
@@ -67,8 +70,7 @@ export const NotFoundView = ({ homePath = '/', sx }: NotFoundViewProps) => {
             color: 'text.secondary',
             maxWidth: 500,
           }}>
-          お探しのページは存在しないか、移動された可能性があります。
-          URLをご確認いただくか、ホームページに戻ってください。
+          {messages.notFound.description}
         </Typography>
       </Box>
 
@@ -89,7 +91,7 @@ export const NotFoundView = ({ homePath = '/', sx }: NotFoundViewProps) => {
             py: 1.5,
             borderRadius: 2,
           }}>
-          前のページに戻る
+          {messages.notFound.back}
         </Button>
         <Button
           variant='contained'
@@ -101,7 +103,7 @@ export const NotFoundView = ({ homePath = '/', sx }: NotFoundViewProps) => {
             py: 1.5,
             borderRadius: 2,
           }}>
-          ホームに戻る
+          {messages.notFound.home}
         </Button>
       </Box>
     </Container>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { touchTargets } from '../breakpoints'
+import { lightTheme } from '../theme'
 import {
   COARSE_POINTER_QUERY,
   TOUCH_TARGET_CLASS,
+  touchTargetAfterSx,
   touchTargetSx,
 } from '../touchTarget'
 
@@ -25,5 +27,14 @@ describe('touchTarget', () => {
     expect(scoped.every((c) => c.startsWith('[@media(pointer:coarse)]:'))).toBe(
       true
     )
+  })
+
+  it('テーマ用は position を上書きしない（absolute で置いたボタンを壊さない）', () => {
+    expect('position' in touchTargetAfterSx).toBe(false)
+  })
+
+  it('MUI の Button はテーマで押せる範囲を広げている', () => {
+    const root = lightTheme.components?.MuiButton?.styleOverrides?.root
+    expect(root).toMatchObject(touchTargetAfterSx)
   })
 })
