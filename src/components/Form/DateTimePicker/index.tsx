@@ -2,7 +2,7 @@
 // DateTimePickerコンポーネント
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline'
 import { Box, FormHelperText, Tooltip, Typography } from '@mui/material'
-import { styled, type SxProps, type Theme } from '@mui/material/styles'
+import { type SxProps, type Theme } from '@mui/material/styles'
 import {
   DatePicker,
   DateTimePicker as MuiDateTimePicker,
@@ -13,22 +13,9 @@ import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/ja'
 
 import { useDsMessages } from '@/locale'
-import { FIELD_LABEL_LINE_HEIGHT } from '@/themes/field'
-import { fontSizesVariant } from '@/themes/typography'
 
-// ラベルコンテナ
-const LabelContainer = styled(Box)({
-  display: 'flex',
-  alignItems: 'center',
-  gap: 4,
-  marginBottom: 4,
-})
+import { LabelContainer, RequiredMark, labelSx } from './label'
 
-// 必須マーク
-const RequiredMark = styled('span')(({ theme }) => ({
-  color: theme.palette.error.main,
-  marginRight: theme.spacing(1),
-}))
 
 export interface DateTimePickerProps {
   /** ラベル */
@@ -104,19 +91,7 @@ export const DateTimePicker = ({
       <Box sx={sx}>
         {/* ラベル部分 */}
         <LabelContainer>
-          <Typography
-            component='label'
-            variant='body2'
-            sx={{
-              // ほかの DS の入力部品（CustomTextField 等）と同じラベルにする:
-              // 太字、欄の size に応じた大きさ、必須マークは前
-              fontWeight: 700,
-              fontSize:
-                size === 'small' ? fontSizesVariant.sm : fontSizesVariant.md,
-              color: 'text.primary',
-              // 行の高さが違うと、隣の欄と枠の上端がずれる
-              lineHeight: FIELD_LABEL_LINE_HEIGHT,
-            }}>
+          <Typography component='label' variant='body2' sx={labelSx(size)}>
             {required && <RequiredMark aria-hidden='true'>*</RequiredMark>}
             {label}
           </Typography>
