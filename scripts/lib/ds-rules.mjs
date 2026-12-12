@@ -367,6 +367,47 @@ const fontSizeUnder12px = (raw) => {
   return hits
 }
 
+/** 文字の太さとして使ってよい値（T02） */
+const ALLOWED_FONT_WEIGHTS = new Set(['400', '700', 'normal', 'bold'])
+
+/**
+ * Tailwind の太さのクラスのうち、400 / 700 以外になるもの。
+ * font-normal（400）と font-bold（700）だけを使う
+ */
+const TAILWIND_OFF_WEIGHT =
+  /(?<![\w-])font-(thin|extralight|light|medium|semibold|extrabold|black)(?![\w-])/g
+
+/**
+ * 400 / 700 以外のフォントウェイト（T02）。
+ *
+ * `check:typo` は実描画を測る本命の検査だが、リポジトリの中でしか動かない。
+ * DS を MCP で引いて別リポジトリで UI を組むアプリ（kaze-ec など）は、
+ * これまで T02 を確かめる手段が無く、`font-semibold` が全画面で使われていた。
+ * 書かれた値から判る分を見る。MUI の既定値（Button の 500 等）はソースに
+ * 現れないので、テーマで上書きしたうえで check:typo で測る
+ */
+const fontWeightNotTwoValues = (raw) => {
+  const src = stripComments(raw)
+  const hits = []
+  const push = (index, text) =>
+    hits.push({ line: src.slice(0, index).split('\n').length, text })
+
+  // sx / style / CSS: fontWeight: 600 / '600' / font-weight: 500
+  for (const m of src.matchAll(
+    /font-?[Ww]eight\s*:\s*[`'"]?\s*([a-z]+|\d{3})[`'"]?/g
+  )) {
+    if (!ALLOWED_FONT_WEIGHTS.has(m[1]) && /^(\d{3}|bolder|lighter)$/.test(m[1]))
+      push(m.index, m[0].trim())
+  }
+  // JSX の prop: fontWeight={600} / fontWeight='600'
+  for (const m of src.matchAll(/fontWeight=\{?\s*[`'"]?(\d{3})[`'"]?/g)) {
+    if (!ALLOWED_FONT_WEIGHTS.has(m[1])) push(m.index, m[0])
+  }
+  // Tailwind: font-semibold など
+  for (const m of src.matchAll(TAILWIND_OFF_WEIGHT)) push(m.index, m[0])
+  return hits
+}
+
 /** `src[open]` の `{` に対応する `}` の位置。閉じていなければ null */
 const matchingBrace = (src, open) => {
   let depth = 0
@@ -620,8 +661,8 @@ export const DS_RULES = [
     category: 'タイポグラフィ',
     forbidden: '400 / 700 以外のフォントウェイト',
     instead: '400 か 700。中間のウェイトは使わない',
-    enforcedBy: 'check:typo（実描画の測定）',
-    detect: null,
+    enforcedBy: 'check:typo（実描画の測定） / check_rule（書かれた値）',
+    detect: fontWeightNotTwoValues,
   },
 
   // --- アクセシビリティ ---
