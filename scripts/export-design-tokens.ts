@@ -92,7 +92,10 @@ const fontSizes = {
   xs: { value: pxToRem(10), px: 10 },
 }
 
-const fontWeights = { light: 300, regular: 400, medium: 500, bold: 700 }
+// T02: 文字の太さは 400 と 700 だけ。テーマ（typography.ts）も 2 値に寄せている。
+// light（300）と medium（500）を配っていたため、トークンを引く側（MCP 経由の
+// アプリ）には中間の太さも使ってよい値に見えていた
+const fontWeights = { regular: 400, bold: 700 }
 
 const fontFamily =
   'Inter, "Noto Sans JP", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'

@@ -367,6 +367,80 @@ const fontSizeUnder12px = (raw) => {
   return hits
 }
 
+/** 文字の太さとして使ってよい値（T02） */
+const ALLOWED_FONT_WEIGHTS = new Set(['400', '700', 'normal', 'bold'])
+
+/**
+ * Tailwind の太さのクラスのうち、400 / 700 以外になるもの。
+ * font-normal（400）と font-bold（700）だけを使う
+ */
+const TAILWIND_OFF_WEIGHT =
+  /(?<![\w-])font-(thin|extralight|light|medium|semibold|extrabold|black)(?![\w-])/g
+
+/**
+ * 400 / 700 以外のフォントウェイト（T02）。
+ *
+ * `check:typo` は実描画を測る本命の検査だが、リポジトリの中でしか動かない。
+ * DS を MCP で引いて別リポジトリで UI を組むアプリ（kaze-ec など）は、
+ * これまで T02 を確かめる手段が無く、`font-semibold` が全画面で使われていた。
+ * 書かれた値から判る分を見る。MUI の既定値（Button の 500 等）はソースに
+ * 現れないので、テーマで上書きしたうえで check:typo で測る
+ */
+const fontWeightNotTwoValues = (raw) => {
+  const src = stripComments(raw)
+  const hits = []
+  const push = (index, text) =>
+    hits.push({ line: src.slice(0, index).split('\n').length, text })
+  /** 数値（100〜1000）と bolder / lighter を違反とみなす。normal / bold は可 */
+  const isOff = (v) =>
+    !ALLOWED_FONT_WEIGHTS.has(v) && /^(\d{3,4}|bolder|lighter)$/.test(v)
+  /** レスポンシブ指定（{ xs: 600 } / [600, 700]）の中の値を 1 つずつ見る */
+  const checkValues = (body, at, label) => {
+    for (const v of body.matchAll(
+      /[`'"]?(\d{3,4}|[a-z]+)[`'"]?\s*(?=[,}\]\s]|$)/g
+    ))
+      if (isOff(v[1])) push(at, `${label}: ${v[1]}`)
+  }
+
+  // sx / style / CSS: fontWeight: 600 / 'fontWeight': '600' / font-weight: 500
+  // / fontWeight: { xs: 600 } / fontWeight: [600, 700]
+  for (const m of src.matchAll(/[`'"]?font-?[Ww]eight[`'"]?\s*:\s*/g)) {
+    const at = m.index + m[0].length
+    const head = src[at]
+    if (head === '{') {
+      const close = matchingBrace(src, at)
+      if (close !== null)
+        checkValues(src.slice(at + 1, close), m.index, 'fontWeight')
+      continue
+    }
+    if (head === '[') {
+      const close = src.indexOf(']', at)
+      if (close > 0)
+        checkValues(src.slice(at + 1, close), m.index, 'fontWeight')
+      continue
+    }
+    const v = src.slice(at).match(/^[`'"]?\s*(\d{3,4}|[a-z]+)/)
+    if (v && isOff(v[1])) push(m.index, `${m[0].trim()} ${v[1]}`)
+  }
+  // JSX の prop: fontWeight={600} / fontWeight='600' / fontWeight={{ xs: 600 }}
+  for (const m of src.matchAll(/fontWeight=\{\s*\{/g)) {
+    const open = m.index + m[0].length - 1
+    const close = matchingBrace(src, open)
+    if (close !== null)
+      checkValues(src.slice(open + 1, close), m.index, 'fontWeight')
+  }
+  for (const m of src.matchAll(/fontWeight=\{?\s*[`'"]?(\d{3,4})[`'"]?/g)) {
+    if (isOff(m[1])) push(m.index, m[0])
+  }
+  // Tailwind: font-semibold など
+  for (const m of src.matchAll(TAILWIND_OFF_WEIGHT)) push(m.index, m[0])
+  // Tailwind の任意値: font-[600]
+  for (const m of src.matchAll(/(?<![\w-])font-\[(\d{3,4})\]/g)) {
+    if (isOff(m[1])) push(m.index, m[0])
+  }
+  return hits
+}
+
 /** `src[open]` の `{` に対応する `}` の位置。閉じていなければ null */
 const matchingBrace = (src, open) => {
   let depth = 0
@@ -620,8 +694,8 @@ export const DS_RULES = [
     category: 'タイポグラフィ',
     forbidden: '400 / 700 以外のフォントウェイト',
     instead: '400 か 700。中間のウェイトは使わない',
-    enforcedBy: 'check:typo（実描画の測定）',
-    detect: null,
+    enforcedBy: 'check:typo（実描画の測定） / check_rule（書かれた値）',
+    detect: fontWeightNotTwoValues,
   },
 
   // --- アクセシビリティ ---

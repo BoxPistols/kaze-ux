@@ -68,7 +68,9 @@ const findLeaks = (css: string): string[] =>
       // `.docs-story` の有無ではなく、その子孫（`.docs-story *` や
       // `.docs-story p`）を外しているかを見る。`:not(.docs-story)` は
       // 埋め込みの Story の中身を外さない
-      return !/\.docs-story\s+[\w*]/.test(selector)
+      // さらに、それが :not(...) の中にあること。`.sbdocs-wrapper .docs-story ul`
+      // は逆に、埋め込みの Story の中だけに効く
+      return !/:not\([^)]*\.docs-story\s+[\w*][^)]*\)/.test(selector)
     return !/[.#[][\w-]+/.test(selector.replace(/:not\([^)]*\)/g, ''))
   })
 
@@ -88,6 +90,11 @@ describe('preview-head.html', () => {
       '埋め込みの Story を外したつもりで、子孫を外していない',
       '.sbdocs-wrapper ul:not(.docs-story) { margin-top: 0.25em; }',
       ['.sbdocs-wrapper ul:not(.docs-story)'],
+    ],
+    [
+      '埋め込みの Story を外さず、逆にその中を指している',
+      '.sbdocs-wrapper .docs-story ul { margin-top: 0.25em; }',
+      ['.sbdocs-wrapper .docs-story ul'],
     ],
     [
       'docs に絞り、埋め込みの Story を外している',
