@@ -283,3 +283,56 @@ describe('検出器の両側を固定する（片側だけの検体で通さな�
     })
   }
 })
+
+/**
+ * T02 は書き方が多い。レビューで取りこぼしを 4 種類指摘された
+ * （Tailwind の任意値・レスポンシブ指定・引用符付きの名前・4 桁の値）ので、
+ * 書き方ごとに違反と正しい例を確かめる
+ */
+describe('T02（文字の太さ）の書き方ごとの検出', () => {
+  it.each([
+    ['sx の数値', 'const sx = { fontWeight: 600 }'],
+    ['引用符付きの名前', "const sx = { 'fontWeight': 600 }"],
+    ['文字列の値', "const sx = { fontWeight: '500' }"],
+    ['4 桁の値', 'const css = `font-weight: 1000;`'],
+    [
+      'レスポンシブ（オブジェクト）',
+      'const sx = { fontWeight: { xs: 600, md: 700 } }',
+    ],
+    ['レスポンシブ（配列）', 'const sx = { fontWeight: [700, 600] }'],
+    ['JSX の prop', 'const C = () => <Typography fontWeight={600} />'],
+    [
+      'JSX の prop（レスポンシブ）',
+      'const C = () => <Box fontWeight={{ xs: 600 }} />',
+    ],
+    ['Tailwind の名前', 'const C = () => <p className="font-medium" />'],
+    ['Tailwind の任意値', 'const C = () => <p className="font-[600]" />'],
+    ['bolder', 'const sx = { fontWeight: "bolder" }'],
+  ])('%s は違反', async (_, code) => {
+    expect(await run(code)).toContain('[T02]')
+  })
+
+  it.each([
+    ['400 / 700', 'const sx = { fontWeight: 700, b: { fontWeight: 400 } }'],
+    [
+      'normal / bold',
+      "const sx = { fontWeight: 'bold', b: { fontWeight: 'normal' } }",
+    ],
+    ['引用符付きの 700', "const sx = { 'fontWeight': 700 }"],
+    [
+      'レスポンシブがすべて 2 値',
+      'const sx = { fontWeight: { xs: 400, md: 700 } }',
+    ],
+    [
+      'テーマの参照',
+      'const sx = { fontWeight: theme.typography.fontWeightBold }',
+    ],
+    ['Tailwind の任意値 700', 'const C = () => <p className="font-[700]" />'],
+    [
+      'font-bold / font-normal',
+      'const C = () => <p className="font-bold font-normal" />',
+    ],
+  ])('%s は違反ではない', async (_, code) => {
+    expect(await run(code)).not.toContain('[T02]')
+  })
+})

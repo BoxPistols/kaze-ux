@@ -391,20 +391,53 @@ const fontWeightNotTwoValues = (raw) => {
   const hits = []
   const push = (index, text) =>
     hits.push({ line: src.slice(0, index).split('\n').length, text })
-
-  // sx / style / CSS: fontWeight: 600 / '600' / font-weight: 500
-  for (const m of src.matchAll(
-    /font-?[Ww]eight\s*:\s*[`'"]?\s*([a-z]+|\d{3})[`'"]?/g
-  )) {
-    if (!ALLOWED_FONT_WEIGHTS.has(m[1]) && /^(\d{3}|bolder|lighter)$/.test(m[1]))
-      push(m.index, m[0].trim())
+  /** 数値（100〜1000）と bolder / lighter を違反とみなす。normal / bold は可 */
+  const isOff = (v) =>
+    !ALLOWED_FONT_WEIGHTS.has(v) && /^(\d{3,4}|bolder|lighter)$/.test(v)
+  /** レスポンシブ指定（{ xs: 600 } / [600, 700]）の中の値を 1 つずつ見る */
+  const checkValues = (body, at, label) => {
+    for (const v of body.matchAll(
+      /[`'"]?(\d{3,4}|[a-z]+)[`'"]?\s*(?=[,}\]\s]|$)/g
+    ))
+      if (isOff(v[1])) push(at, `${label}: ${v[1]}`)
   }
-  // JSX の prop: fontWeight={600} / fontWeight='600'
-  for (const m of src.matchAll(/fontWeight=\{?\s*[`'"]?(\d{3})[`'"]?/g)) {
-    if (!ALLOWED_FONT_WEIGHTS.has(m[1])) push(m.index, m[0])
+
+  // sx / style / CSS: fontWeight: 600 / 'fontWeight': '600' / font-weight: 500
+  // / fontWeight: { xs: 600 } / fontWeight: [600, 700]
+  for (const m of src.matchAll(/[`'"]?font-?[Ww]eight[`'"]?\s*:\s*/g)) {
+    const at = m.index + m[0].length
+    const head = src[at]
+    if (head === '{') {
+      const close = matchingBrace(src, at)
+      if (close !== null)
+        checkValues(src.slice(at + 1, close), m.index, 'fontWeight')
+      continue
+    }
+    if (head === '[') {
+      const close = src.indexOf(']', at)
+      if (close > 0)
+        checkValues(src.slice(at + 1, close), m.index, 'fontWeight')
+      continue
+    }
+    const v = src.slice(at).match(/^[`'"]?\s*(\d{3,4}|[a-z]+)/)
+    if (v && isOff(v[1])) push(m.index, `${m[0].trim()} ${v[1]}`)
+  }
+  // JSX の prop: fontWeight={600} / fontWeight='600' / fontWeight={{ xs: 600 }}
+  for (const m of src.matchAll(/fontWeight=\{\s*\{/g)) {
+    const open = m.index + m[0].length - 1
+    const close = matchingBrace(src, open)
+    if (close !== null)
+      checkValues(src.slice(open + 1, close), m.index, 'fontWeight')
+  }
+  for (const m of src.matchAll(/fontWeight=\{?\s*[`'"]?(\d{3,4})[`'"]?/g)) {
+    if (isOff(m[1])) push(m.index, m[0])
   }
   // Tailwind: font-semibold など
   for (const m of src.matchAll(TAILWIND_OFF_WEIGHT)) push(m.index, m[0])
+  // Tailwind の任意値: font-[600]
+  for (const m of src.matchAll(/(?<![\w-])font-\[(\d{3,4})\]/g)) {
+    if (isOff(m[1])) push(m.index, m[0])
+  }
   return hits
 }
 
