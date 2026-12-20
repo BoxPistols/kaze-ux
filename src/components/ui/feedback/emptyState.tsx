@@ -1,14 +1,13 @@
 import { Box, Typography, type SxProps, type Theme } from '@mui/material'
+import type { ReactNode } from 'react'
 
-export interface EmptyStateProps {
+interface EmptyStateBaseProps {
   /** 何が無いのかを述べる。「データがありません」で終わらせない */
   title: string
   /** 次に何をすればよいかを述べる */
   description?: string
-  /** 状態を表すアイコン。装飾なので支援技術からは隠す */
-  icon?: React.ReactNode
   /** 次の一手。ボタンやリンクを渡す */
-  action?: React.ReactNode
+  action?: ReactNode
   /** 一覧の中に差し込むときは 'compact'、画面全体なら 'page' */
   size?: 'compact' | 'page'
   /**
@@ -18,6 +17,25 @@ export interface EmptyStateProps {
   titleComponent?: 'h1' | 'h2' | 'h3' | 'p'
   sx?: SxProps<Theme>
 }
+
+/** アイコンで状態を示す（既定。compact でも出る） */
+interface EmptyStateWithIcon extends EmptyStateBaseProps {
+  /** 状態を表すアイコン。装飾なので支援技術からは隠す */
+  icon?: ReactNode
+  art?: never
+}
+
+/**
+ * 意匠の絵（DepthStack など）で示す。icon とは同時に渡せない。
+ * 画面全体（size='page'）のときだけ出す。一覧の中（compact）では作業面に
+ * 意匠を置かない（1 画面 1 つ・作業の邪魔をしない）ので出さない
+ */
+interface EmptyStateWithArt extends EmptyStateBaseProps {
+  art?: ReactNode
+  icon?: never
+}
+
+export type EmptyStateProps = EmptyStateWithIcon | EmptyStateWithArt
 
 const SIZE = {
   compact: { py: 6, iconSize: 40, titleVariant: 'subtitle1' as const },
@@ -41,12 +59,15 @@ export const EmptyState = ({
   title,
   description,
   icon,
+  art,
   action,
   size = 'page',
   titleComponent = 'p',
   sx,
 }: EmptyStateProps) => {
   const s = SIZE[size]
+  // 意匠は画面全体のときだけ。compact では icon も art も無ければ何も出さない
+  const showArt = Boolean(art) && size === 'page'
 
   return (
     <Box
@@ -54,7 +75,15 @@ export const EmptyState = ({
         { textAlign: 'center', px: 3, py: s.py },
         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
       ]}>
-      {icon && (
+      {showArt && (
+        <Box
+          aria-hidden='true'
+          data-empty-state-art=''
+          sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
+          {art}
+        </Box>
+      )}
+      {icon && !art && (
         <Box
           aria-hidden='true'
           sx={{

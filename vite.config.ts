@@ -5,6 +5,12 @@ import { defineConfig } from 'vite'
 import dts from 'vite-plugin-dts'
 import type { PluginOption } from 'vite' // 型をインポート
 
+import {
+  THREE_DEDUPE,
+  THREE_EXTERNAL,
+  THREE_OPTIMIZE_DEPS,
+} from './scripts/spatial-boundary.mjs'
+
 export default defineConfig(({ mode }) => {
   // Storybookビルド時はライブラリモードを無効化
   const isStorybook = process.argv.some((arg) => arg.includes('storybook'))
@@ -45,12 +51,19 @@ export default defineConfig(({ mode }) => {
     base: isGitHubPages ? (process.env.VITE_BASE_PATH || '/kaze-ux/') : '/',
     // build.target は本番ビルドにしか効かない。dev サーバーの依存事前バンドルは
     // optimizeDeps 側の esbuild が担うため、同じ手当てをこちらにも入れる
+    // three 系は dev の事前バンドルに最初から入れる。初回の遅延読み込みで
+    // 発見されると dev サーバーが依存を組み直してページを再読み込みし、
+    // 3D の画面を開いた瞬間に状態が消える
     optimizeDeps: {
+      include: THREE_OPTIMIZE_DEPS,
       esbuildOptions: {
         target: 'esnext',
         supported: { destructuring: true },
       },
     },
+    // manualChunks は使わない（禁止。pnpm check:3d-boundary が止める）。
+    // three を 1 チャンクにまとめると、そのチャンクが入口から静的に import され、
+    // 初期読み込みに three が乗る（実測で確認済み）。分割は動的 import に任せる
     build: {
       // esbuild の target を esnext に固定して、
       // MUI/framer-motion 等の destructuring が降格でエラーになるのを回避
@@ -72,6 +85,8 @@ export default defineConfig(({ mode }) => {
               fileName: (format) => `index.${format === 'es' ? 'es.js' : 'js'}`,
             },
             rollupOptions: {
+              // three 系は利用側に持たせる。ライブラリに同梱すると、利用側の
+              // three と 2 つのインスタンスになり instanceof と描画が壊れる
               external: [
                 'react',
                 'react-dom',
@@ -80,6 +95,7 @@ export default defineConfig(({ mode }) => {
                 '@emotion/react',
                 '@emotion/styled',
                 '@mui/system',
+                ...THREE_EXTERNAL,
               ],
               output: {
                 globals: {
@@ -105,6 +121,9 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(__dirname, 'src'),
       },
+      // three が 2 つ読み込まれると「Multiple instances of Three.js」の警告と
+      // instanceof の失敗が起きる。どこから import されても 1 つに寄せる
+      dedupe: THREE_DEDUPE,
     },
     server: {
       open: false,

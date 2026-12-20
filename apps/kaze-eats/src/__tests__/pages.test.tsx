@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
+import { DsLocaleProvider } from '@/locale/DsLocaleProvider'
+import { EN_MESSAGES } from '@/locale/messages'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, it, expect } from 'vitest'
 
@@ -12,6 +14,9 @@ import { OrderHistoryPage } from '~/pages/OrderHistoryPage'
 import { OrderTrackingPage } from '~/pages/OrderTrackingPage'
 import { ProfilePage } from '~/pages/ProfilePage'
 
+/** アプリと同じ React Router の future フラグ（警告を出さず、本番と同じ挙動で描く） */
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true }
+
 const TestProviders = ({
   children,
   initialEntries = ['/'],
@@ -21,9 +26,14 @@ const TestProviders = ({
 }) => {
   const { theme } = hookUseTheme()
   return (
-    <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={initialEntries}>{children}</MemoryRouter>
-    </ThemeProvider>
+    // アプリ（App.tsx）と同じく、DS の文言は英語で出す
+    <DsLocaleProvider locale='en'>
+      <ThemeProvider theme={theme}>
+        <MemoryRouter future={ROUTER_FUTURE} initialEntries={initialEntries}>
+          {children}
+        </MemoryRouter>
+      </ThemeProvider>
+    </DsLocaleProvider>
   )
 }
 
@@ -50,7 +60,7 @@ describe('KazeEats Pages - Smoke Tests', () => {
 
   it('renders RestaurantPage 404 for missing restaurant', () => {
     renderPage(<RestaurantPage />, '/restaurant/nonexistent', '/restaurant/:id')
-    expect(screen.getByText('ページが見つかりません')).toBeTruthy()
+    expect(screen.getByText(EN_MESSAGES.notFound.title)).toBeTruthy()
   })
 
   it('renders CartPage without crashing', () => {
@@ -70,7 +80,7 @@ describe('KazeEats Pages - Smoke Tests', () => {
 
   it('renders OrderTrackingPage 404 for missing order', () => {
     renderPage(<OrderTrackingPage />, '/orders/nonexistent', '/orders/:id')
-    expect(screen.getByText('ページが見つかりません')).toBeTruthy()
+    expect(screen.getByText(EN_MESSAGES.notFound.title)).toBeTruthy()
   })
 
   it('renders ProfilePage without crashing', () => {

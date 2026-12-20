@@ -3,11 +3,13 @@ import DarkModeIcon from '@mui/icons-material/DarkMode'
 import PersonIcon from '@mui/icons-material/Person'
 import SettingsIcon from '@mui/icons-material/Settings'
 import TuneIcon from '@mui/icons-material/Tune'
+import ViewInArIcon from '@mui/icons-material/ViewInAr'
 import { Box, Grid, Tab, Tabs, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { SpatialPreferences } from '@/components/spatial/core'
 import { CustomAccordion } from '@/components/ui/accordion'
 import { UserAvatar } from '@/components/ui/avatar'
 import { SaveButton } from '@/components/ui/button/saveButton'
@@ -16,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/text'
 import { ThemeToggle } from '@/components/ui/themeToggle'
 import { toast } from '@/components/ui/toast'
+import { useDsMessages } from '@/locale'
 
 export const SettingsPage = () => {
   const [tabValue, setTabValue] = useState(0)
@@ -24,6 +27,8 @@ export const SettingsPage = () => {
   const [company, setCompany] = useState('Kaze Technologies')
   const [language, setLanguage] = useState('en')
   const [timezone, setTimezone] = useState('Asia/Tokyo')
+  // 3D と動きの設定の見出しは DS の文言（DsLocaleProvider の言語）から引く
+  const spatialT = useDsMessages().spatial.preferences
 
   const handleSave = () => {
     toast.success('Settings saved successfully')
@@ -223,6 +228,27 @@ export const SettingsPage = () => {
               label='Week Start Day'
               description='Choose which day the week starts on.'
             />
+          </CardContent>
+        </Card>
+      </Grid>
+
+      {/* 動きを減らす・立体表示の品質。地図の柱と負荷の山の表示に効く */}
+      <Grid size={{ xs: 12, md: 6 }}>
+        <Card>
+          <CardHeader>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              {sectionIcon(
+                <ViewInArIcon fontSize='small' aria-hidden='true' />,
+                'primary.textContrast',
+                'action.hover'
+              )}
+              <CardTitle component='h2' className='text-base'>
+                {spatialT.title}
+              </CardTitle>
+            </Box>
+          </CardHeader>
+          <CardContent>
+            <SpatialPreferences showTitle={false} />
           </CardContent>
         </Card>
       </Grid>

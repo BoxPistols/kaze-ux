@@ -18,6 +18,7 @@ import { Box, Typography } from '@mui/material'
 import { useEffect, useState, type FormEvent } from 'react'
 
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { JourneyScene, type JourneyStage } from '@/components/spatial/journey'
 import { Button } from '@/components/ui/Button'
 import { ChoiceCardGroup } from '@/components/ui/choice-card'
 import { ICON_SIZE } from '@/components/ui/icon'
@@ -25,13 +26,16 @@ import { STATUS_TONE_SX, type StatusTone } from '@/components/ui/status-badge'
 import { sceneEnterSx } from '@/themes/motion'
 
 import { IDENTIFIER_SX } from './dataTableSx'
-import { JourneyScene } from './JourneyScene'
 import { Panel } from './Panel'
 
 import type { SvgIconComponent } from '@mui/icons-material'
 import type { HandoverMethod, Shipment } from '~/data/logistics'
 
-import { liveProgressOf, useLiveProgress } from '~/data/liveProgress'
+import {
+  LIVE_INTERVAL_MS,
+  liveProgressOf,
+  useLiveProgress,
+} from '~/data/liveProgress'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import { HANDOVER_ICON } from '~/utils/iconMeta'
@@ -50,6 +54,7 @@ import {
   hubCity,
   localDay,
   routeStage,
+  type RouteStage,
   type ShipmentMilestone,
 } from '~/utils/shipment'
 import { PRIORITY_META } from '~/utils/statusMeta'
@@ -69,6 +74,15 @@ const HEADLINE_ICON: Record<StatusTone, SvgIconComponent> = {
   warning: ErrorOutlineIcon,
   error: ErrorOutlineIcon,
   neutral: ScheduleIcon,
+}
+
+/** 運行の段階を、DS の道のりの段階へ写す */
+const JOURNEY_STAGE: Record<RouteStage, JourneyStage> = {
+  pending: 'waiting',
+  moving: 'moving',
+  closed: 'arrived',
+  returned: 'returned',
+  cancelled: 'stopped',
 }
 
 const HANDOVER_OPTIONS = HANDOVER_CHOICES.map((choice) => {
@@ -271,12 +285,19 @@ const TrackingResult = ({ shipment }: { shipment: Shipment }) => {
         </Box>
       </Box>
 
+      {/* 条件がそろう端末（tier medium 以上・画面内・idle）でだけ WebGL で描く。
+          それ以外は DS の SVG の図のまま */}
       <JourneyScene
-        origin={origin}
-        destination={destination}
+        carrier='truck'
+        allowWebGL
+        originLabel={origin}
+        destinationLabel={destination}
         progress={trackingProgress(shipment, liveProgress)}
-        stage={routeStage(shipment)}
-        label={`${origin}から${destination}までの道のり。${headline.title}`}
+        stage={JOURNEY_STAGE[routeStage(shipment)]}
+        stepMs={LIVE_INTERVAL_MS}
+        ariaLabel={`${origin}から${destination}までの道のり。${headline.title}`}
+        viewId='sky-kaze-tracking-journey'
+        titleComponent='h2'
       />
 
       <Panel title='これまでの動き'>

@@ -25,6 +25,16 @@ export const kazeTokens = {
     hair: 'rgba(10, 10, 10, 0.12)',
     mist: 'rgba(10, 10, 10, 0.04)',
   },
+  /**
+   * 影の色（`rgba()` に入れる R, G, B）。elevation（CSS の影）と
+   * 3D の落ち影（spatialShadow）が同じ物理に乗るよう、ここを単一ソースにする。
+   * ライトは背景の寒色ニュートラルと色相を揃えた slate-900、
+   * ダークは暗い背景に沈むよう純黒
+   */
+  shadowRgb: {
+    light: '15, 23, 42',
+    dark: '0, 0, 0',
+  },
   radius: {
     sharp: 2,
     soft: 8,

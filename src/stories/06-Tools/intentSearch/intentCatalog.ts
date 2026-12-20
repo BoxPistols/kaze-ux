@@ -187,8 +187,9 @@ export const INTENT_CATALOG: IntentEntry[] = [
       'date',
       'time',
     ],
-    components: ['DateTimePicker'],
-    reason: 'format に時刻を含めるかどうかで、日付だけ・日時の両方に使える。',
+    components: ['DateTimePicker', 'Calendar'],
+    reason:
+      'format に時刻を含めるかどうかで、日付だけ・日時の両方に使える。予定を日・週・月で一覧しながら選ぶなら Calendar。',
   },
   {
     id: 'primary-action',
@@ -470,9 +471,11 @@ export const INTENT_CATALOG: IntentEntry[] = [
   {
     id: 'show-map',
     intent: '地図の上に位置や経路を見せたい',
-    keywords: ['地図', 'マップ', '位置', '経路', 'ルート', '3D', 'map'],
+    keywords: ['地図', 'マップ', '位置', '経路', 'ルート', 'map'],
     components: ['MapLibre', 'Map3D'],
-    reason: '平面は MapLibre。建物や高度を見せたいなら Map3D。',
+    // 方針: 地図の既定は平面（真上）。立体は量を比べるときだけで、見た目のためには使わない
+    reason:
+      '位置と経路は MapLibre（真上から見る平面）。地点ごとの量を柱で比べたいときだけ Map3D を使い、既定は平面のまま立体は使う人が選ぶ。高さは必ず量を表し、数値を添える。建物や地形の見た目のために立体にしない。',
   },
   {
     id: 'resize-panels',
@@ -511,5 +514,98 @@ export const INTENT_CATALOG: IntentEntry[] = [
     components: ['ChatSupport'],
     reason:
       'Storybook 専用。FAQ の検索はオフラインでも動き、AI があれば回答を補う。',
+  },
+  {
+    id: 'compare-quantity-3d',
+    intent:
+      '行 × 列の量（担当者 × 週の負荷、発地 × 着地の件数など）を見比べたい',
+    keywords: [
+      '行列',
+      '負荷',
+      'ヒートマップ',
+      '立体',
+      '柱',
+      '3D',
+      'OD',
+      '担当者別',
+      '見比べ',
+    ],
+    components: ['Columns3D', 'Map3D', 'SceneObjectList'],
+    reason:
+      'Columns3D。既定は平面（色の行列）で、立体は使う人が選ぶ。高さには必ず数値の名札と表が付く。地点ごとの量なら Map3D。単系列の時系列は立体にせず 2D の棒・折れ線にする。',
+  },
+  {
+    id: 'show-shape-arrangement',
+    intent: '荷台やコンテナの中に、荷物がどう積まれているかを見せたい',
+    keywords: [
+      '積み付け',
+      '積載',
+      '荷台',
+      'コンテナ',
+      '配置',
+      '荷物',
+      '形',
+      'container',
+    ],
+    components: ['ContainerView3D'],
+    reason:
+      'ContainerView3D。形と配置は平面図・立体・表で同じ情報を持つ。編集はドラッグだけでなく、キーボードの MoveMode と数値入力でもできる。',
+  },
+  {
+    id: 'show-progress-journey',
+    intent: '配達や配送が、いまどこまで進んだかを道のりで見せたい',
+    keywords: [
+      '道のり',
+      '進み具合',
+      '配達',
+      '追跡',
+      'あと何分',
+      'どこまで',
+      'トラッキング',
+      'journey',
+    ],
+    components: ['JourneyScene', 'Stepper'],
+    reason:
+      'JourneyScene。既定は SVG と CSS の遠近で、allowWebGL のときだけ tier・画面内・idle を確かめて立体を遅延読み込みする。段階を手順として示すだけなら Stepper。',
+  },
+  {
+    id: 'brand-atmosphere',
+    intent: '空の状態・404・LP のヒーローに、奥行きのある世界観の絵を添えたい',
+    keywords: [
+      '世界観',
+      '奥行き',
+      '装飾',
+      '意匠',
+      'ヒーロー',
+      '添え絵',
+      '浮く',
+      'decor',
+    ],
+    components: ['DepthStack', 'DecorStage', 'DepthCard'],
+    reason:
+      '意匠は CSS 3D の DepthStack（静止画にも戻る）。WebGL の DecorStage は LP のヒーローだけ。カードを浅く浮かせるなら DepthCard。意匠は情報・状態色・文字を持たず、1 画面 1 つだけ置く。',
+  },
+  {
+    id: 'view-controls',
+    intent: '立体や地図の視点（回転・傾き・ズーム・リセット）を操作させたい',
+    keywords: [
+      '視点',
+      '回転',
+      '傾き',
+      'ズーム',
+      'リセット',
+      'カメラ',
+      '表示の切り替え',
+      '平面と立体',
+      '3D 設定',
+    ],
+    components: [
+      'ViewControls',
+      'ViewModeToggle',
+      'SpatialPreferences',
+      'SceneObjectList',
+    ],
+    reason:
+      '視点のボタンは ViewControls（ジェスチャーとキー操作の代わり。NavigationControl は置かない）。平面 / 立体 / 表の切り替えは ViewModeToggle。動きと品質の設定は SpatialPreferences。',
   },
 ]

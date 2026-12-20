@@ -8,6 +8,7 @@
  * 色は引数で受ける（地図のマーカーはブランドの色で塗るため、DS は決めない）。
  * 寸法は mapTokens が単一ソース。
  */
+import { prefersReducedMotion } from '@/hooks/useReducedMotion'
 import { mapMarker } from '@/themes/mapTokens'
 import { motionOf } from '@/themes/motion'
 
@@ -44,6 +45,12 @@ const CLASS = {
   label: 'kaze-map-marker-label',
 } as const
 const FOCUS_VAR = '--kaze-map-marker-focus'
+/**
+ * アプリ内の「動きを減らす」（useReducedMotion）を DOM へ渡す属性。
+ * OS の設定は CSS の media query が受けるが、アプリ内の設定は CSS から
+ * 見えないので、この属性で同じ止め方をする
+ */
+const REDUCED_ATTR = 'data-reduced-motion'
 /** 開いた名札の左右の余白（点の側を少し詰める） */
 const PILL_PADDING = '0 8px 0 5px'
 const MONO_FONT = "'JetBrains Mono', monospace"
@@ -82,6 +89,12 @@ const ensureStyle = (doc: Document) => {
     @media (prefers-reduced-motion: reduce) {
       .${CLASS.pulse} { animation: none; opacity: 0.6; }
       .${CLASS.heading} { transition: none !important; }
+    }
+    .${CLASS.root}[${REDUCED_ATTR}='true'] .${CLASS.pulse} {
+      animation: none; opacity: 0.6;
+    }
+    .${CLASS.root}[${REDUCED_ATTR}='true'] .${CLASS.heading} {
+      transition: none !important;
     }
   `
   doc.head.appendChild(style)
@@ -256,6 +269,11 @@ export interface VehicleMarkerOptions {
   state: VehicleMarkerState
   /** 押した・Enter / Space を押したとき */
   onActivate: () => void
+  /**
+   * 動きを減らすか。React 側の useReducedMotion() の値を渡す
+   * （OS とアプリ内の設定の OR）。省略時は OS の設定だけを見る
+   */
+  reducedMotion?: boolean
 }
 
 export interface VehicleMarker {
@@ -266,6 +284,8 @@ export interface VehicleMarker {
   setCompact: (compact: boolean) => void
   /** 名前の札の幅（px）。重なりの判定に使う */
   labelWidth: () => number
+  /** 動きを減らす設定の変更を渡す（useReducedMotion() の値） */
+  setReducedMotion: (reduced: boolean) => void
 }
 
 /** 車両の名前の札が、丸の下へはみ出す量（px） */
@@ -303,6 +323,7 @@ export const createVehicleMarker = ({
   palette,
   state,
   onActivate,
+  reducedMotion = prefersReducedMotion(),
 }: VehicleMarkerOptions): VehicleMarker => {
   ensureStyle(document)
   const size = mapMarker.size
@@ -316,6 +337,9 @@ export const createVehicleMarker = ({
   const restoreLabel = () => element.setAttribute('aria-label', ariaLabel)
   restoreLabel()
   element.tabIndex = 0
+  const setReducedMotion = (reduced: boolean) =>
+    element.setAttribute(REDUCED_ATTR, String(reduced))
+  setReducedMotion(reducedMotion)
 
   element.innerHTML = `
     <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"
@@ -403,5 +427,12 @@ export const createVehicleMarker = ({
     if (width === 0) width = labelEl.offsetWidth
     return width
   }
-  return { element, restoreLabel, update, setCompact, labelWidth }
+  return {
+    element,
+    restoreLabel,
+    update,
+    setCompact,
+    labelWidth,
+    setReducedMotion,
+  }
 }

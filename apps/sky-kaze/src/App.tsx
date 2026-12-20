@@ -11,6 +11,7 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { lazy, Suspense, useEffect, useRef, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 
+import { SpatialSettingsProvider } from '@/components/spatial/core/SpatialSettingsProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { CustomToaster } from '@/components/ui/toast'
@@ -120,53 +121,58 @@ const App = () => {
   if (trackingNo !== null)
     return (
       <ThemeProvider theme={skyTheme}>
-        <CssBaseline />
-        <PageErrorBoundary resetKey={trackingNo}>
-          <Suspense fallback={<PageLoading variant='fill' />}>
-            <TrackingView trackingNo={trackingNo} />
-          </Suspense>
-        </PageErrorBoundary>
+        <SpatialSettingsProvider>
+          <CssBaseline />
+          <PageErrorBoundary resetKey={trackingNo}>
+            <Suspense fallback={<PageLoading variant='fill' />}>
+              <TrackingView trackingNo={trackingNo} />
+            </Suspense>
+          </PageErrorBoundary>
+        </SpatialSettingsProvider>
       </ThemeProvider>
     )
 
   return (
     <ThemeProvider theme={skyTheme}>
-      <CssBaseline />
-      {/* 右上はドライバー一覧と重なるので、中央上に出す */}
-      {/* ヘッダー（56px）の下に出す。上端に出すと、表示中はタブを覆って
+      {/* 空間表示の設定（動き・立体の品質）と canvas の枠。ヘッダーの表示設定が書き込む */}
+      <SpatialSettingsProvider>
+        <CssBaseline />
+        {/* 右上はドライバー一覧と重なるので、中央上に出す */}
+        {/* ヘッダー（56px）の下に出す。上端に出すと、表示中はタブを覆って
           画面を切り替えられない */}
-      {toastBelow && <GlobalStyles styles={TOAST_MONITOR_NARROW_STYLES} />}
-      <CustomToaster
-        position={toastBelow ? 'bottom-center' : 'top-center'}
-        duration={3000}
-        offset={TOAST_OFFSET}
-        mobileOffset={toastBelow ? TOAST_MONITOR_NARROW_OFFSET : TOAST_OFFSET}
-      />
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100vh',
-          overflow: 'hidden',
-        }}>
-        <SimulationRunner />
+        {toastBelow && <GlobalStyles styles={TOAST_MONITOR_NARROW_STYLES} />}
+        <CustomToaster
+          position={toastBelow ? 'bottom-center' : 'top-center'}
+          duration={3000}
+          offset={TOAST_OFFSET}
+          mobileOffset={toastBelow ? TOAST_MONITOR_NARROW_OFFSET : TOAST_OFFSET}
+        />
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100vh',
+            overflow: 'hidden',
+          }}>
+          <SimulationRunner />
 
-        {/* 共通ヘッダー（通常フロー） */}
-        <HeaderBar />
+          {/* 共通ヘッダー（通常フロー） */}
+          <HeaderBar />
 
-        {/* フェーズ別コンテンツ */}
-        {viewMode === 'prepare' && <PrepareView />}
-        {/* ビューの取得に失敗しても、ヘッダーから別のビューへ移れるようにする */}
-        <PageErrorBoundary resetKey={viewMode}>
-          <Suspense fallback={<PageLoading variant='fill' />}>
-            {viewMode === 'monitor' && <MonitorView />}
-            {viewMode === 'complete' && <CompleteView />}
-          </Suspense>
-        </PageErrorBoundary>
+          {/* フェーズ別コンテンツ */}
+          {viewMode === 'prepare' && <PrepareView />}
+          {/* ビューの取得に失敗しても、ヘッダーから別のビューへ移れるようにする */}
+          <PageErrorBoundary resetKey={viewMode}>
+            <Suspense fallback={<PageLoading variant='fill' />}>
+              {viewMode === 'monitor' && <MonitorView />}
+              {viewMode === 'complete' && <CompleteView />}
+            </Suspense>
+          </PageErrorBoundary>
 
-        {/* 荷物の詳細。どのビューの一覧からでも開く */}
-        <ShipmentDrawer />
-      </Box>
+          {/* 荷物の詳細。どのビューの一覧からでも開く */}
+          <ShipmentDrawer />
+        </Box>
+      </SpatialSettingsProvider>
     </ThemeProvider>
   )
 }

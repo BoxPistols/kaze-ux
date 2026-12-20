@@ -4,11 +4,15 @@ import {
   JOURNEY_PATH,
   JOURNEY_POINTS,
   JOURNEY_VIEW,
+  JOURNEY_WORLD_RADIUS,
   ROAD_OUTLINE,
   depthScale,
   journeyPoint,
+  journeyWorldPoint,
+  journeyWorldSegment,
+  remainingPath,
   traveledPath,
-} from '~/utils/journeyPath'
+} from '../journeyPath'
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y)
@@ -79,5 +83,42 @@ describe('奥行き', () => {
     const mid = pts.length / 2
     const widthAtGoal = dist(pts[mid - 1], pts[mid])
     expect(widthAtGoal).toBeGreaterThan(widthAtStart * 1.3)
+  })
+})
+
+// 以下は DS へ移したときに足したもの（残りの道・立体への写し）
+describe('残りの道', () => {
+  it('着いたら線を引かず、出発前は道の全体', () => {
+    expect(remainingPath(1)).toBe('')
+    expect(remainingPath(0)).toBe(JOURNEY_PATH)
+  })
+
+  it('途中なら車の位置から始まる', () => {
+    const p = journeyPoint(0.4)
+    expect(
+      remainingPath(0.4).startsWith(`M${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    ).toBe(true)
+  })
+})
+
+describe('立体への写し', () => {
+  it('上（発地）が奥（-z）、下（届け先）が手前（+z）になる', () => {
+    const [, zStart] = journeyWorldPoint(journeyPoint(0))
+    const [, zGoal] = journeyWorldPoint(journeyPoint(1))
+    expect(zStart).toBeLessThan(zGoal)
+  })
+
+  it('道の点はすべて外接半径の内にある', () => {
+    for (const p of JOURNEY_POINTS) {
+      const [x, z] = journeyWorldPoint(p)
+      expect(Math.hypot(x, z)).toBeLessThanOrEqual(JOURNEY_WORLD_RADIUS)
+    }
+  })
+
+  it('区間は両端の点で始まり終わる。長さ 0 なら空', () => {
+    const seg = journeyWorldSegment(0.2, 0.6)
+    expect(seg[0]).toEqual(journeyWorldPoint(journeyPoint(0.2)))
+    expect(seg[seg.length - 1]).toEqual(journeyWorldPoint(journeyPoint(0.6)))
+    expect(journeyWorldSegment(0.5, 0.5)).toEqual([])
   })
 })

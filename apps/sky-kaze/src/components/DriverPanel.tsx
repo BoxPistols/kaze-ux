@@ -16,6 +16,7 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ICON_SIZE } from '@/components/ui/icon'
 import { IconButton } from '@/components/ui/icon-button'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { motionOf } from '@/themes/motion'
 
 import { LINK_BUTTON_SX } from './ShipmentTable'
@@ -115,6 +116,8 @@ const Meter = ({
   marker?: boolean
 }) => {
   const clamped = Math.min(100, Math.max(0, value))
+  // 動きを減らす設定（OS とアプリ内の表示設定）では、帯と車両を結果へ置く
+  const reducedMotion = useReducedMotion()
   return (
     <Box
       role='progressbar'
@@ -141,7 +144,9 @@ const Meter = ({
                 : tone === 'warning'
                   ? 'warning.main'
                   : 'text.secondary',
-            transition: motionOf(['width'], 'scene', 'enter'),
+            transition: reducedMotion
+              ? 'none'
+              : motionOf(['width'], 'scene', 'enter'),
           }}
         />
       </Box>
@@ -162,7 +167,9 @@ const Meter = ({
             bgcolor: 'background.paper',
             color: 'text.primary',
             boxShadow: 1,
-            transition: motionOf(['left'], 'scene', 'enter'),
+            transition: reducedMotion
+              ? 'none'
+              : motionOf(['left'], 'scene', 'enter'),
           }}>
           <LocalShippingIcon sx={{ fontSize: 14 }} />
         </Box>
@@ -185,6 +192,8 @@ export const DriverPanel = () => {
   const selectDriver = useSimulation((s) => s.selectDriver)
   const selectIncident = useSimulation((s) => s.selectIncident)
   const isMobile = useMediaQuery('(max-width:768px)')
+  // 動きを減らす設定（OS とアプリ内の表示設定）では、詳細を滑らせずに出す
+  const reducedMotion = useReducedMotion()
 
   /** 未解決のインシデントを抱えるドライバー */
   const attentionIds = useMemo(
@@ -387,12 +396,11 @@ export const DriverPanel = () => {
               top: 'auto',
               width: 'auto',
               maxHeight: '55%',
-              animation: 'slideUp 0.25s ease',
+              animation: reducedMotion ? 'none' : 'slideUp 0.25s ease',
               '@keyframes slideUp': {
                 from: { opacity: 0, transform: 'translateY(24px)' },
                 to: { opacity: 1, transform: 'translateY(0)' },
               },
-              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
             }
           : {
               top: 12,

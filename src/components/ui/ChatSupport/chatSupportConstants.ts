@@ -126,6 +126,7 @@ sm=768px, md=1366px(メイン), lg=1920px | タッチ最小44px
 UI: Button, Card, Accordion, Alert, Badge/Chip, Tooltip, FAB, Pagination, SplitButton, ThemeToggle
 Form: CustomTextField, CustomSelect, MultiSelectAutocomplete, DateTimePicker
 Layout: MainGrid, SettingDrawer | Map: Map3D, MapLibre
+Spatial（3D・既定は平面、three は lazy）: Columns3D, ContainerView3D, JourneyScene, ViewModeToggle, ViewControls, SceneObjectList, SpatialPreferences | 意匠: DepthStack, DecorStage(LPヒーローのみ), DepthCard
 Navigation: AppBar+Drawer, Breadcrumbs, Tabs
 Table: CustomTable
 

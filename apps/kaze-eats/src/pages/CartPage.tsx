@@ -1,11 +1,11 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { Box, Typography } from '@mui/material'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { DepthStack } from '@/components/spatial/decor/DepthStack'
 import { Button } from '@/components/ui/Button'
 import { LoadingButton } from '@/components/ui/button/loadingButton'
 import { EmptyState } from '@/components/ui/feedback'
@@ -71,7 +71,8 @@ export const CartPage = () => {
     return (
       <Box sx={{ maxWidth: 800, mx: 'auto', px: 4, pt: 6 }}>
         <EmptyState
-          icon={<ShoppingCartOutlinedIcon />}
+          // 空の状態は和紙の層の絵で示す（意匠。読み上げない）
+          art={<DepthStack scene='empty' size='page' />}
           title='Your cart is empty'
           titleComponent='h1'
           description='Add items from a restaurant to get started.'

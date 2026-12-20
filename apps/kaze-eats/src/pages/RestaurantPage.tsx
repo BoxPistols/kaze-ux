@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { NotFoundView } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 
 import { CartPanel } from '~/components/CartPanel'
 import { FilterChip } from '~/components/FilterChip'
@@ -27,13 +28,10 @@ const POPULAR_ID = 'popular'
 const sectionDomId = (id: string) =>
   `menu-${id.toLowerCase().replace(/\s+/g, '-')}`
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const scrollToSection = (id: string) => {
+// 動きを減らすかは OS の設定とアプリ内の設定（Account の SpatialPreferences）の両方で決める
+const scrollToSection = (id: string, reducedMotion: boolean) => {
   document.getElementById(sectionDomId(id))?.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    behavior: reducedMotion ? 'auto' : 'smooth',
     block: 'start',
   })
 }
@@ -111,6 +109,7 @@ const MenuItemRow = ({
 export const RestaurantPage = () => {
   const { id } = useParams()
   const restaurant = restaurants.find((r) => r.id === id)
+  const reducedMotion = useReducedMotion()
 
   const cartItems = useCartStore((s) => s.items)
   const cartRestaurant = useCartStore((s) => s.restaurant)
@@ -304,7 +303,7 @@ export const RestaurantPage = () => {
                 key={section.id}
                 label={section.title}
                 selected={false}
-                onClick={() => scrollToSection(section.id)}
+                onClick={() => scrollToSection(section.id, reducedMotion)}
               />
             ))}
           </Box>

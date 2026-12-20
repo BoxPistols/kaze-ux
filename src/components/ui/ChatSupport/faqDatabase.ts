@@ -26,6 +26,15 @@ const SYNONYM_MAP: Record<string, string[]> = {
   テスト: ['test', 'vitest', 'testing'],
   型: ['type', 'TypeScript', 'interface'],
   コマンド: ['pnpm', 'npm', 'スクリプト'],
+  // 空間（3D）
+  立体: ['3D', 'spatial', 'WebGL'],
+  '3D': ['立体', 'spatial', 'WebGL'],
+  WebGL: ['3D', 'three', 'tier'],
+  three: ['three.js', 'WebGL', 'runtime'],
+  酔い: ['3D酔い', 'reduced motion', 'カメラ'],
+  視点: ['カメラ', 'camera', 'pitch', 'ViewControls'],
+  積み付け: ['ContainerView3D', '荷台', 'shape'],
+  奥行き: ['depth', '遠近', 'DepthStack'],
 }
 
 // ---------------------------------------------------------------------------
@@ -1352,6 +1361,179 @@ src/components/ui/
 2. AIが生成したコードが **既存コンポーネントと矛盾しないか** 確認
 3. 「どう見えるか」より **「どういう意味か」** をAIに伝える
 4. 生成コードは必ず **Storybook** で動作確認`,
+  },
+  {
+    keywords: [
+      '3Dをいつ',
+      '3D を使う',
+      '立体にする',
+      '立体表示',
+      'いつ3D',
+      'いつ立体',
+      'spatial',
+      'Columns3D',
+      '平面と立体',
+      '積み付け',
+      'ContainerView3D',
+    ],
+    title: '3D（立体）をいつ使うか',
+    answer: `## 3D（立体）をいつ使うか
+
+### 原則: 既定は平面。立体は意味があるときだけ
+情報の立体（data）は、平面では伝わらない次の 3 つに限る。
+
+| 符号化 | 何を見せるか | 部品 |
+|---|---|---|
+| compare | 行 × 列の量（負荷の行列・OD 行列） | \`Columns3D\` / \`Map3D\` |
+| shape | 形と配置（積み付け） | \`ContainerView3D\` |
+| progress | 道のりの進み具合 | \`JourneyScene\` |
+
+### 使わないとき
+- 単系列の時系列（2D の棒・折れ線の方が正確に比べられる）
+- フォーム・表・設定・ダイアログの中
+- 「かっこいいから」だけの理由
+
+### 守ること
+- 既定は平面。立体は使う人が \`ViewModeToggle\` で選ぶ（S03）
+- 高さには必ず数値を添える（S04）
+- 表や要約（\`SceneObjectList\`）で同じ情報を DOM に持つ
+
+\`\`\`tsx
+import { Columns3D } from '@/components/spatial'
+
+<Columns3D title='担当者別の未完了タスク' rows={members} columns={weeks} values={load} unit='件' viewId='team-load' />
+\`\`\`
+
+詳しくは Design Philosophy/Spatial Design と foundations/spatial_design.md を参照。`,
+  },
+  {
+    keywords: [
+      'WebGL',
+      'WebGLが無い',
+      'WebGL が使えない',
+      'tier',
+      '低性能',
+      'SwiftShader',
+      'context lost',
+    ],
+    title: 'WebGL が無いとき・低性能端末での 3D',
+    answer: `## WebGL が無いとき
+
+DS の空間部品は、WebGL が無くても必ず動く。立体を描けないときは平面・静止画に戻る。
+
+### 描画の段（tier）
+| tier | 条件 | 表示 |
+|---|---|---|
+| off | WebGL が無い / forced-colors / 利用者が切った | 平面・表だけ |
+| low | ソフトウェアレンダラー・メモリやコア数が 2 以下・Save-Data | 平面（立体は選べるが軽く） |
+| medium | coarse pointer・判定できない | 立体を選べる |
+| high | それ以外 | 立体を選べる |
+
+- 判定: \`useRenderTier()\` / \`resolveRenderTier()\`
+- 上書き: localStorage の \`kaze:3d-tier\`、URL の \`?3d=off\` など
+- 立体を選べないとき、\`ViewModeToggle\` は項目を消さずに aria-disabled にし、理由を出す
+- 描画中に context lost になったら平面に戻し、読み上げで知らせる
+
+### 読み込み
+three は初期チャンクに 0 バイト。立体を選んだとき（data）や、条件がそろったとき（progress / decor）だけ lazy で読み込む。`,
+  },
+  {
+    keywords: [
+      '3D酔い',
+      '酔い',
+      '酔う',
+      '気持ち悪',
+      'reduced motion',
+      'prefers-reduced-motion',
+      'pitch',
+      'FOV',
+    ],
+    title: '3D 酔いを防ぐには',
+    answer: `## 3D 酔いを防ぐ
+
+### DS が決めている値（spatialTokens）
+- FOV は 36.87° で固定（30〜45° の外にしない）
+- pitch の上限は 60°。ロールはしない
+- 回転と傾きに慣性を付けない。情報の立体は自動回転しない
+- 視点の移動時間は距離に合わせる（\`cameraTransitionMs\`）
+- 視差は 8px まで。意匠の動きは 5 秒で止める
+
+### reduced motion
+\`prefers-reduced-motion\`（または \`SpatialPreferences\` の「減らす」）のときは、
+視点の移動・慣性・視差・柱の立ち上がり・意匠の動きを省き、結果へ直接切り替える（S08）。
+高さ・陰影・遮蔽は残す。
+
+\`\`\`tsx
+import { useSpatialReducedMotion } from '@/components/spatial'
+import { spatialDuration } from '@/themes/spatialTokens'
+
+const reduced = useSpatialReducedMotion()
+const ms = spatialDuration('focus', reduced) // reduced のとき 0
+\`\`\`
+
+詳しくは Guide/Spatial Ergonomics を参照。`,
+  },
+  {
+    keywords: [
+      'three',
+      'three.js',
+      '@react-three',
+      'react-three-fiber',
+      'drei',
+      'import three',
+      'three を直接',
+      'threeを直接',
+    ],
+    title: 'three.js を直接使ってよいか',
+    answer: `## three.js を直接使ってよいか
+
+**使わない。** three / @react-three/* / camera-controls を値として import してよいのは
+\`src/components/spatial/three\` の中だけ（S01）。アプリや他の部品からは DS の空間部品を使う。
+
+### なぜ
+- 初期チャンクに three を 0 バイトに保つため（殻から runtime へは lazy だけで繋ぐ）
+- tier・reduced motion・canvas の予算（同時に 2 つまで）・context lost の扱いを、部品が一括で守るため
+
+### 代わりに使うもの
+| やりたいこと | 部品 |
+|---|---|
+| 量を比べる | \`Columns3D\` / \`Map3D\` |
+| 形と配置 | \`ContainerView3D\` |
+| 道のり | \`JourneyScene\` |
+| 意匠 | \`DepthStack\` / \`DecorStage\` / \`DepthCard\` |
+
+### 検査
+ESLint（\`kaze/spatial-runtime-boundary\`）、\`pnpm check:3d-boundary\`、\`pnpm check:3d-bundle\` が止める。
+drei の Text / Environment など外部資産を取りに行く API も禁止（S02）。`,
+  },
+  {
+    keywords: [
+      '意匠',
+      'decor',
+      '情報の立体',
+      '意匠の立体',
+      '装飾',
+      '意匠と情報',
+      'DepthStack',
+      'DecorStage',
+    ],
+    title: '意匠の立体と情報の立体の違い',
+    answer: `## 意匠（decor）と情報（data）の違い
+
+| | 情報の立体（data） | 意匠の立体（decor） |
+|---|---|---|
+| 役割 | 量・形・進み具合を伝える | 世界観を添える（取り除いても情報が減らない） |
+| 部品 | \`Columns3D\` / \`ContainerView3D\` / \`JourneyScene\` / \`Map3D\` | \`DepthStack\` / \`DecorStage\` / \`DepthCard\` |
+| 色 | トークンの面係数（無照明） | 墨・和紙・浅葱と primary の淡色だけ |
+| 読み上げ | 等価物（表・要約）を必ず持つ | aria-hidden。フォーカスしない |
+| 置き場所 | 必要な画面 | 指定の場所に 1 画面 1 つだけ |
+
+### 混ぜない
+- 意匠に状態色・数値・文字を持たせない（S05）
+- 作業面（フォーム・表・設定・ダイアログ・地図の中）に意匠を置かない（S06）
+- 意匠は量に見えない形に限る
+
+WebGL の意匠（\`DecorStage\`）は LP のヒーローだけ。それ以外の意匠は CSS 3D（\`DepthStack\`）で描く。`,
   },
 ]
 

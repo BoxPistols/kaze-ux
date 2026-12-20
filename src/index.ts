@@ -85,6 +85,11 @@ export {
   reducedMotionOverrides,
 } from './themes/motion'
 export type { KazeEasing, KazeDuration } from './themes/motion'
+// 地図と空間（3D）のトークン・純関数・型。three は含まない（runtime は公開しない）
+export * from './themes/mapTokens'
+export * from './themes/spatialTokens'
+export * from './themes/spatialMath'
+export type * from './types/spatial'
 export {
   colorData,
   getGrey,

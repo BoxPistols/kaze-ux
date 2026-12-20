@@ -3,6 +3,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import { Box, Typography } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { JourneyScene } from '@/components/spatial/journey'
 import { UserAvatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/Button'
 import { NotFoundView } from '@/components/ui/feedback'
@@ -16,7 +17,9 @@ import { formatOrderNumber, useOrders, type Order } from '~/data/orders'
 import { restaurants } from '~/data/restaurants'
 import { formatOrderDateTime, formatPrice, formatTime } from '~/utils/format'
 import {
+  JOURNEY_STAGE,
   ORDER_STATUS_META,
+  deliveryProgress,
   getOrderStatus,
   getTrackingSteps,
   isActiveStatus,
@@ -49,6 +52,26 @@ const sublineFor = (order: Order, status: OrderStatus) => {
   return status === 'preparing'
     ? `${order.restaurantName} is preparing your order. Estimated arrival ${eta}.`
     : `Your courier is on the way. Estimated arrival ${eta}.`
+}
+
+/** 位置の更新の間隔。useNow（30 秒おき）に合わせ、その間を補間でつなぐ */
+const JOURNEY_STEP_MS = 30_000
+
+/** 図に出す届け先の名前。住所の先頭（番地と町名）だけにして、図の中で折り返さない */
+const shortAddress = (address: string) => address.split(',')[0].trim()
+
+/** 道のりの図の読み上げ。「いまどこか」を 1 文で言う */
+const journeyLabelFor = (
+  order: Order,
+  status: OrderStatus,
+  progress: number
+) => {
+  const from = order.restaurantName
+  if (status === 'cancelled') return `Delivery from ${from} was cancelled.`
+  if (status === 'delivered') return `Delivered from ${from} to your address.`
+  if (status === 'preparing')
+    return `${from} is preparing your order. The courier has not left yet.`
+  return `Your courier is ${Math.round(progress * 100)}% of the way from ${from} to your address.`
 }
 
 const StepMarker = ({ state }: { state: TrackingStep['state'] }) => (
@@ -163,6 +186,7 @@ export const OrderTrackingPage = () => {
   const isActive = isActiveStatus(status)
   const steps = getTrackingSteps(status)
   const hasCourier = Boolean(order.courierName) && status !== 'preparing'
+  const progress = deliveryProgress(order, now)
 
   const handleReorder = () => {
     const reorder = buildReorder(order, restaurants)
@@ -228,9 +252,31 @@ export const OrderTrackingPage = () => {
         }}>
         {headlineFor(order, status, now)}
       </Typography>
-      <Typography color='text.secondary' sx={{ mt: 1, mb: 6 }}>
+      <Typography color='text.secondary' sx={{ mt: 1, mb: 4 }}>
         {sublineFor(order, status)}
       </Typography>
+
+      {/* 届くまでの道のり。情報の正本は h1 と Progress の工程で、図はその補い。
+          WebGL は tier が medium 以上・画面内・idle のときだけ DS が遅延で読み、
+          それ以外（低性能端末・読み込み前・失敗）は SVG と CSS の遠近で描く */}
+      <JourneyScene
+        carrier='scooter'
+        size='hero'
+        intro
+        stepMs={JOURNEY_STEP_MS}
+        allowWebGL
+        viewId={`kaze-eats-journey-${order.id}`}
+        progress={progress}
+        stage={JOURNEY_STAGE[status]}
+        originLabel={order.restaurantName}
+        destinationLabel={shortAddress(order.deliveryAddress)}
+        originCaption='Restaurant'
+        destinationCaption='Deliver to'
+        title='Delivery route'
+        titleComponent='h2'
+        ariaLabel={journeyLabelFor(order, status, progress)}
+        sx={{ mb: 6 }}
+      />
 
       <Box
         sx={{

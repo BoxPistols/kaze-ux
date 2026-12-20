@@ -153,14 +153,22 @@ const allowedTermsOn = (line) =>
  * 追跡された瞬間に CI だけが落ちる。実際にこの検査を入れた PR で、
  * まだ未追跡だった説明文書を手元で見逃して CI で落ちた。
  */
-const listFiles = () =>
-  execSync('git ls-files --cached --others --exclude-standard', {
-    encoding: 'utf8',
-  })
+const gitList = (args) =>
+  execSync(`git ls-files ${args}`, { encoding: 'utf8' })
     .split('\n')
     .filter(Boolean)
+
+/**
+ * 作業ツリーで消したファイル（まだ index に残っている）は読めないが、
+ * 次のコミットには入らないので「未検査」にも数えない
+ */
+const listFiles = () => {
+  const deleted = new Set(gitList('--deleted'))
+  return gitList('--cached --others --exclude-standard')
+    .filter((f) => !deleted.has(f))
     .filter((f) => TARGET_EXT.test(f))
     .filter((f) => !EXCLUDED_PATHS.some((p) => f.startsWith(p)))
+}
 
 /**
  * 正規表現に埋め込む前にメタ文字を殺す。
@@ -251,7 +259,7 @@ for (const file of files) {
     content = readFileSync(file, 'utf8')
   } catch {
     // 黙って飛ばすと、読めないファイルが「異常なし」に含まれる
-    unreadable.push(file.replace(ROOT + '/', ''))
+    unreadable.push(file)
     continue
   }
   const lines = content.split('\n')

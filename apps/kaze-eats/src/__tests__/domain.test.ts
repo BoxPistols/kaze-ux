@@ -10,7 +10,9 @@ import {
   pluralize,
 } from '~/utils/format'
 import {
+  JOURNEY_STAGE,
   PREPARING_SHARE,
+  deliveryProgress,
   getOrderStatus,
   getTrackingSteps,
   minutesUntil,
@@ -156,6 +158,48 @@ describe('orderStatus', () => {
       true
     )
     expect(getTrackingSteps('cancelled')).toEqual([])
+  })
+})
+
+describe('deliveryProgress（届くまでの道のりの位置）', () => {
+  const order = makeOrder({
+    placedAt: minutesFromNow(0),
+    estimatedDelivery: minutesFromNow(40),
+  })
+  const at = (minutes: number) =>
+    deliveryProgress(order, new Date(NOW.getTime() + minutes * 60_000))
+
+  it('調理中はお店を出ていないので 0', () => {
+    expect(at(0)).toBe(0)
+    expect(at(40 * PREPARING_SHARE - 1)).toBe(0)
+  })
+
+  it('配達中は (r − PREPARING_SHARE) / (1 − PREPARING_SHARE) で進む', () => {
+    expect(at(40 * PREPARING_SHARE)).toBeCloseTo(0, 6)
+    const minutes = 30
+    const r = minutes / 40
+    expect(at(minutes)).toBeCloseTo(
+      (r - PREPARING_SHARE) / (1 - PREPARING_SHARE),
+      6
+    )
+    // 時間が経つほど届け先に近づく（戻らない）
+    expect(at(35)).toBeGreaterThan(at(30))
+    expect(at(39.9)).toBeLessThan(1)
+  })
+
+  it('配達済みは 1、キャンセルは 0', () => {
+    expect(at(40)).toBe(1)
+    expect(at(120)).toBe(1)
+    expect(deliveryProgress(makeOrder({ cancelled: true }), NOW)).toBe(0)
+  })
+
+  it('注文の状態を道のりの段階に写す', () => {
+    expect(JOURNEY_STAGE).toEqual({
+      preparing: 'waiting',
+      'on-the-way': 'moving',
+      delivered: 'arrived',
+      cancelled: 'stopped',
+    })
   })
 })
 

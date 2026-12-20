@@ -24,16 +24,19 @@
  * 距離を示す遠方影を重ねることで、面が空間に存在して見える。
  */
 
+import { kazeTokens } from './kazeTokens'
+
 import type { Theme } from '@mui/material/styles'
 
 /** MUI の elevation は 0-24 の 25 段 */
 const ELEVATION_STEPS = 25
 
+// 影の色は kazeTokens.shadowRgb が単一ソース（3D の落ち影と共有する）
 /** ライトモードの影色（slate-900）。背景の寒色ニュートラルと色相を揃える */
-const LIGHT_SHADOW_RGB = '15, 23, 42'
+const LIGHT_SHADOW_RGB = kazeTokens.shadowRgb.light
 
 /** ダークモードの影色。暗い背景で沈むよう純黒を使う */
-const DARK_SHADOW_RGB = '0, 0, 0'
+const DARK_SHADOW_RGB = kazeTokens.shadowRgb.dark
 
 /** 小数第 3 位までに丸める（CSS 出力を安定させる） */
 const round3 = (n: number) => Number(n.toFixed(3))

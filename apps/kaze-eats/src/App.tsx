@@ -28,6 +28,8 @@ import {
   useNavigate,
 } from 'react-router-dom'
 
+// 初期チャンクを小さく保つため、殻の入口（index）ではなく部品のファイルから直接読む
+import { SpatialSettingsProvider } from '@/components/spatial/core/SpatialSettingsProvider'
 import { AppSwitcher } from '@/components/ui/AppSwitcher'
 import { PageErrorBoundary, PageLoading } from '@/components/ui/feedback'
 import { IconButton } from '@/components/ui/icon-button'
@@ -420,12 +422,16 @@ const App = () => {
 
   return (
     <DsLocaleProvider locale='en'>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <HashRouter future={ROUTER_FUTURE}>
-          <AppContent mode={mode} onToggleMode={toggleMode} />
-        </HashRouter>
-      </ThemeProvider>
+      {/* 動きを減らす・立体の品質の設定（Account で変える）と canvas の枠を全画面に配る。
+          reduce のとき、DS の useReducedMotion() も配下でまとめて true になる */}
+      <SpatialSettingsProvider>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <HashRouter future={ROUTER_FUTURE}>
+            <AppContent mode={mode} onToggleMode={toggleMode} />
+          </HashRouter>
+        </ThemeProvider>
+      </SpatialSettingsProvider>
     </DsLocaleProvider>
   )
 }

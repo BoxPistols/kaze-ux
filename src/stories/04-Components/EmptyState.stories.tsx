@@ -3,6 +3,7 @@ import SearchIcon from '@mui/icons-material/Search'
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined'
 import { Box, Paper } from '@mui/material'
 
+import { DepthStack } from '@/components/spatial/decor'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/feedback'
 
@@ -23,6 +24,10 @@ const meta = {
           '',
           '404 のような「経路の誤り」には NotFoundView を使う。',
           'こちらは「経路は正しいが中身が無い」ときのもの。',
+          '',
+          "画面全体（`size='page'`）のときだけ、`art` に意匠の絵（DepthStack）を渡せる。",
+          '`icon` とは同時に渡せない。一覧の中（compact）では作業面に意匠を置かないので出さない。',
+          '意匠は aria-hidden で、題名と説明だけで意味が通るように書く。',
         ].join('\n'),
       },
     },
@@ -102,5 +107,40 @@ export const TitleOnly: Story = {
     <Box sx={{ maxWidth: 480 }}>
       <EmptyState {...args} />
     </Box>
+  ),
+}
+
+/**
+ * 画面全体の空の状態に、意匠の絵（DepthStack 'empty'）を添える。
+ * 絵は CSS 3D で three を読まない。aria-hidden で、題名と説明だけで意味が通る
+ */
+export const WithArt: Story = {
+  args: {
+    title: 'カートは空です',
+    description: '店舗から商品を追加すると、ここに表示されます',
+    titleComponent: 'h1',
+  },
+  render: (args) => (
+    <EmptyState
+      title={args.title}
+      description={args.description}
+      titleComponent={args.titleComponent}
+      art={<DepthStack scene='empty' size='page' />}
+      action={<Button variant='default'>店舗を探す</Button>}
+    />
+  ),
+}
+
+/** compact では art を渡しても出さない（作業面に意匠を置かない） */
+export const ArtIgnoredWhenCompact: Story = {
+  args: { title: '未割当のタスクはありません', size: 'compact' },
+  render: (args) => (
+    <Paper variant='outlined' sx={{ maxWidth: 480, borderRadius: 2 }}>
+      <EmptyState
+        title={args.title}
+        size='compact'
+        art={<DepthStack scene='empty' size='page' />}
+      />
+    </Paper>
   ),
 }

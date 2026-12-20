@@ -2,9 +2,10 @@
  * Kaze UX — CSS custom properties
  *
  * 生成物です。手で編集しないでください（pnpm export-css で再生成）。
- * 生成元: src/themes/colorToken.ts, src/themes/motion.ts
+ * 生成元: src/themes/colorToken.ts, src/themes/motion.ts, src/themes/spatialTokens.ts
  *
- * MUI は不要です。この 1 枚を読み込めば --color-* / --motion-* が使えます。
+ * MUI は不要です。この 1 枚を読み込めば --color-* / --motion-* / --kaze-3d-* が使えます。
+ * --kaze-3d-* の動きに関わる値は prefers-reduced-motion: reduce で 0 になります。
  * ダークは prefers-color-scheme に加えて
  * [data-theme='dark'] / [data-mui-color-scheme='dark'] / .dark を見ます。
  * 別スキームは [data-kaze-scheme='dracula'] のように指定してください。
@@ -68,6 +69,25 @@
   --motion-duration-macro: 240ms;
   --motion-duration-long: 320ms;
   --motion-duration-scene: 480ms;
+  --kaze-3d-perspective: 1000px;
+  --kaze-3d-tilt-text: 4deg;
+  --kaze-3d-tilt-art: 6deg;
+  --kaze-3d-lift: 8px;
+  --kaze-3d-parallax: 8px;
+  --kaze-3d-layer-gap: 46px;
+  --kaze-3d-return: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --kaze-3d-perspective: 1000px;
+    --kaze-3d-tilt-text: 0deg;
+    --kaze-3d-tilt-art: 0deg;
+    --kaze-3d-lift: 0px;
+    --kaze-3d-parallax: 0px;
+    --kaze-3d-layer-gap: 46px;
+    --kaze-3d-return: 0ms;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

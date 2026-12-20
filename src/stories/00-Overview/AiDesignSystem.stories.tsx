@@ -556,6 +556,13 @@ const OverviewContent = () => {
             />
           </Grid>
         </Grid>
+        <Typography variant='body2' color='text.secondary' sx={{ mt: 2 }}>
+          3 つのアプリと LP は、同じ 3D の部品（three.js / WebGL
+          は遅延読み込み）も 共有しています:{' '}
+          <StoryLink storyId='patterns-3d-in-products--overview'>
+            3D in Products
+          </StoryLink>
+        </Typography>
       </Section>
 
       {/* 人の側 */}
@@ -572,6 +579,20 @@ const OverviewContent = () => {
             規約から外れたコードが進まない 3 つの層と、実際に破ったときの出力:{' '}
             <StoryLink storyId='guide-governance--overview'>
               Governance
+            </StoryLink>
+          </Typography>
+          <Typography component='li'>
+            立体（3D）を情報と意匠に分けて扱う指針と、入力・人間工学のガイド:{' '}
+            <StoryLink storyId='design-philosophy-spatial-design--principles'>
+              Spatial Design
+            </StoryLink>{' '}
+            /{' '}
+            <StoryLink storyId='guide-spatial-interaction--overview'>
+              Spatial Interaction
+            </StoryLink>{' '}
+            /{' '}
+            <StoryLink storyId='guide-spatial-ergonomics--overview'>
+              Spatial Ergonomics
             </StoryLink>
           </Typography>
           <Typography component='li'>

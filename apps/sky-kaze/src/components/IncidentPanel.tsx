@@ -6,6 +6,7 @@ import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useEffect, useRef } from 'react'
 
 import { ICON_SIZE } from '@/components/ui/icon'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
 
@@ -41,6 +42,8 @@ const BUTTON_RESET_SX = {
 
 export const IncidentPanel = () => {
   const isMobile = useMediaQuery('(max-width:768px)')
+  // 動きを減らす設定（OS とアプリ内の表示設定）では、行を滑り込ませない
+  const reducedMotion = useReducedMotion()
   const incidents = useSimulation((s) => s.incidents)
   const activeIncidentId = useSimulation((s) => s.activeIncidentId)
   const selectIncident = useSimulation((s) => s.selectIncident)
@@ -349,13 +352,12 @@ export const IncidentPanel = () => {
                   outlineColor: 'primary.main',
                   outlineOffset: -2,
                 },
-                animation: `slideIn ${kazeDuration.macro}ms ${kazeEasing.enter}`,
+                animation: reducedMotion
+                  ? 'none'
+                  : `slideIn ${kazeDuration.macro}ms ${kazeEasing.enter}`,
                 '@keyframes slideIn': {
                   from: { opacity: 0, transform: 'translateX(-16px)' },
                   to: { opacity: 1, transform: 'translateX(0)' },
-                },
-                '@media (prefers-reduced-motion: reduce)': {
-                  animation: 'none',
                 },
               }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>

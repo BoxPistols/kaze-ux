@@ -4,6 +4,7 @@ import DeliveryDiningIcon from '@mui/icons-material/DeliveryDining'
 import SoupKitchenIcon from '@mui/icons-material/SoupKitchen'
 import { createElement, type ReactElement } from 'react'
 
+import type { JourneyStage } from '@/components/spatial/journey/journeyTypes'
 import type { StatusTone } from '@/components/ui/status-badge'
 
 import type { Order } from '~/data/orders'
@@ -68,6 +69,38 @@ export const getOrderStatus = (order: Order, now: Date): OrderStatus => {
   return (current - placed) / span >= PREPARING_SHARE
     ? 'on-the-way'
     : 'preparing'
+}
+
+/** 注文の時間のうち、どこまで経ったか（0〜1）。注文時刻が 0、到着予定が 1 */
+const elapsedRatio = (order: Order, now: Date) => {
+  const placed = new Date(order.placedAt).getTime()
+  const eta = new Date(order.estimatedDelivery).getTime()
+  const span = eta - placed
+  if (span <= 0) return 1
+  return Math.min(1, Math.max(0, (now.getTime() - placed) / span))
+}
+
+/**
+ * 届くまでの道のりの位置（0 = お店、1 = 届け先）。
+ *
+ * 調理中はまだお店を出ていないので 0。配達中は、調理に充てた時間
+ * （PREPARING_SHARE）を除いた残りの時間の経過で進める。
+ * 届いたら 1。キャンセルは動いていないので 0 に置く
+ */
+export const deliveryProgress = (order: Order, now: Date): number => {
+  const status = getOrderStatus(order, now)
+  if (status === 'delivered') return 1
+  if (status !== 'on-the-way') return 0
+  const r = elapsedRatio(order, now)
+  return Math.min(1, Math.max(0, (r - PREPARING_SHARE) / (1 - PREPARING_SHARE)))
+}
+
+/** 注文の状態を、道のりの図（JourneyScene）の段階に写す */
+export const JOURNEY_STAGE: Record<OrderStatus, JourneyStage> = {
+  preparing: 'waiting',
+  'on-the-way': 'moving',
+  delivered: 'arrived',
+  cancelled: 'stopped',
 }
 
 export const isActiveStatus = (status: OrderStatus) =>

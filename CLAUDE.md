@@ -70,6 +70,8 @@ This project uses both Japanese and English:
 **フォント**: Inter + Noto Sans JP, baseFontSize = 14px
 **スペーシング**: 4px 基準 (`spacing(1)=4px`, `spacing(2)=8px`)
 **角丸**: xs=4, sm=6, md=8, lg=10, xl=12, 2xl=16, full=9999
+**3D**: 情報の立体（data）は既定が平面。pitch ≤ 60°, FOV = 36.87° 固定, 意匠の動きは 5 秒で停止。単一ソースは `spatialTokens.ts`、three を import してよいのは `src/components/spatial/three` だけ
+**3D の意匠**: `DecorStage`（WebGL。LP ヒーローだけ・1 画面 1 つ）/ `DepthStack`（CSS 3D の静止画。404・空の状態の `EmptyState art`・帯）/ `DepthCard`（カードの包み。data には使わない）
 
 **コンポーネント使用例**:
 
@@ -89,14 +91,15 @@ This project uses both Japanese and English:
 
 ### タスク別読み込み
 
-| タスク               | 読むファイル                                                       |
-| -------------------- | ------------------------------------------------------------------ |
-| 単体コンポーネント   | この CLAUDE.md のみ                                                |
-| フォーム画面         | + `metadata/components.json` (Form カテゴリ)                       |
-| テーマ/カラー変更    | + `src/themes/colorToken.ts` + `design-tokens/tokens.json`         |
-| 新コンポーネント追加 | + `foundations/prohibited.md` + `foundations/design_philosophy.md` |
-| Storybook Story 作成 | + `src/stories/` の既存 Story を参照                               |
-| プロダクト画面構築   | + `apps/saas-dashboard/` or `apps/kaze-eats/`                      |
+| タスク               | 読むファイル                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 単体コンポーネント   | この CLAUDE.md のみ                                                                                                        |
+| フォーム画面         | + `metadata/components.json` (Form カテゴリ)                                                                               |
+| テーマ/カラー変更    | + `src/themes/colorToken.ts` + `design-tokens/tokens.json`                                                                 |
+| 新コンポーネント追加 | + `foundations/prohibited.md` + `foundations/design_philosophy.md`                                                         |
+| Storybook Story 作成 | + `src/stories/` の既存 Story を参照                                                                                       |
+| プロダクト画面構築   | + `apps/saas-dashboard/` or `apps/kaze-eats/`                                                                              |
+| 3D 画面              | + `foundations/spatial_design.md` + `src/themes/spatialTokens.ts`（置き場所は `design_philosophy.md`「空間（3D）の構造」） |
 
 ### 禁止パターン（要約）
 
@@ -105,7 +108,9 @@ This project uses both Japanese and English:
 - ハードコード色値 → トークン参照 (`primary.main`)
 - `window.confirm()` → `ConfirmDialog` コンポーネント
 - **アプリから MUI の UI 部品を直 import**（DS に同等品があるもの）→ DS を使う
-- 詳細: `foundations/prohibited.md`
+- **`three` / `@react-three/*` の直 import**（`src/components/spatial/three` の外）→ DS の空間部品（`SceneFrame` / `Columns3D` 等）を使う
+- 3D: data を既定で立体にする / 高さだけで量を示す / 意匠に状態色・数値を持たせる / `frameloop='always'` / `manualChunks`
+- 詳細: `foundations/prohibited.md`（3D は S01〜S13）
 
 ### DS ファースト（アプリを作るとき）
 
@@ -138,6 +143,7 @@ DS 部品が持つ文言は `src/locale/messages.ts` に集約。既定は日本
 | `design-tokens/tokens.json`        | W3C DTCG 形式のデザイントークン                                          |
 | `foundations/prohibited.md`        | 禁止パターン一覧                                                         |
 | `foundations/design_philosophy.md` | 設計思想・7原則                                                          |
+| `foundations/spatial_design.md`    | 3D のインタラクション・人間工学・デザイニング（値の表は生成）            |
 | `mcp/`                             | 上記 3 つを外部 AI エージェントへ供給する MCP サーバー (`mcp/README.md`) |
 | `DESIGN.md`                        | 横断アーキテクチャ（MCP / Skills / SubAgent / Hook / Plugin の役割分担） |
 

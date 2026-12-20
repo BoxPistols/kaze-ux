@@ -21,6 +21,7 @@ import {
   useNavigate,
 } from 'react-router-dom'
 
+import { SpatialSettingsProvider } from '@/components/spatial/core'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import {
   NotFoundView,
@@ -283,13 +284,17 @@ const AppContent = () => {
 const App = () => {
   return (
     <DsLocaleProvider locale='en'>
-      <ThemeProvider>
-        <CalendarSettingsProvider>
-          <Router future={ROUTER_FUTURE}>
-            <AppContent />
-          </Router>
-        </CalendarSettingsProvider>
-      </ThemeProvider>
+      {/* 動きを減らす・立体の品質の設定（Settings で変える）を全画面に配る。
+          reduce のとき、DS の useReducedMotion() も配下でまとめて true になる */}
+      <SpatialSettingsProvider>
+        <ThemeProvider>
+          <CalendarSettingsProvider>
+            <Router future={ROUTER_FUTURE}>
+              <AppContent />
+            </Router>
+          </CalendarSettingsProvider>
+        </ThemeProvider>
+      </SpatialSettingsProvider>
     </DsLocaleProvider>
   )
 }

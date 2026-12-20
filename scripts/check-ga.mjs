@@ -28,13 +28,20 @@ const die = (...lines) => {
   process.exit(1)
 }
 
-// git が知っているファイルだけを見る。生成物や node_modules は対象外
-const files = execFileSync(
-  'git',
-  ['ls-files', '--cached', '--others', '--exclude-standard'],
-  { cwd: ROOT, encoding: 'utf-8', maxBuffer: 32 * 1024 * 1024 }
-)
-  .split('\n')
+const gitList = (args) =>
+  execFileSync('git', ['ls-files', ...args], {
+    cwd: ROOT,
+    encoding: 'utf-8',
+    maxBuffer: 32 * 1024 * 1024,
+  })
+    .split('\n')
+    .filter(Boolean)
+
+// git が知っているファイルだけを見る。生成物や node_modules は対象外。
+// 作業ツリーで消したファイル（index には残っている）は次のコミットに入らないので除く
+const deleted = new Set(gitList(['--deleted']))
+const files = gitList(['--cached', '--others', '--exclude-standard'])
+  .filter((f) => !deleted.has(f))
   .filter((f) => /\.(ts|tsx|js|jsx|cjs|mjs|html)$/.test(f))
 
 const found = new Map() // id -> [場所]

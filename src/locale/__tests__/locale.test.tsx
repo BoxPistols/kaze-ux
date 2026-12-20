@@ -23,9 +23,33 @@ const shape = (value: unknown): unknown => {
 
 const JAPANESE = /[぀-ヿ一-鿿]/
 
+/**
+ * どの項目を読んでも値が返る引数（要約のように object を受ける文言関数用）。
+ * 文字列にすると 1、数値の書式化にも 1 を返す
+ */
+const anyArg: unknown = new Proxy(() => anyArg, {
+  get: (_target, prop) => {
+    if (prop === Symbol.toPrimitive) return () => 1
+    if (prop === 'toLocaleString' || prop === 'toString' || prop === 'toFixed')
+      return () => '1'
+    return anyArg
+  },
+})
+
+const callMessage = (fn: (...args: unknown[]) => unknown) => {
+  try {
+    return String(fn('X', 'X', 'X'))
+  } catch {
+    // 文字列ではなく object・数値を受ける関数
+    return String(fn(anyArg, anyArg, anyArg))
+  }
+}
+
 const collectStrings = (value: unknown): string[] => {
   if (typeof value === 'string') return [value]
-  if (typeof value === 'function') return [String(value('X'))]
+  if (typeof value === 'function') {
+    return [callMessage(value as (...args: unknown[]) => unknown)]
+  }
   if (value && typeof value === 'object') {
     return Object.values(value).flatMap(collectStrings)
   }

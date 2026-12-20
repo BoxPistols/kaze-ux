@@ -8,9 +8,18 @@ import { Box, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 import { motion, useInView, useScroll, useTransform } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
+import { Columns3D } from '@/components/spatial/columns'
+import {
+  DecorStage,
+  DepthCard,
+  DepthStack,
+  type DecorSceneId,
+} from '@/components/spatial/decor'
 import { KazeLogo } from '@/components/ui/logo'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { parseColor } from '@/themes/contrast'
 import { motionOf } from '@/themes/motion'
+import { spatialDecor } from '@/themes/spatialTokens'
 import { ANALYTICS_EVENTS, trackEvent } from '@/utils/analytics'
 import {
   APP_LINKS,
@@ -20,10 +29,6 @@ import {
 } from '@/utils/appLinks'
 import type { DevPorts } from '@/utils/appLinks'
 
-// framer-motion の useReducedMotion は初期値を保持するだけなので、
-// 表示中の設定変更にも追従するメディアクエリで判定する
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
 // アンビエント（オーブ・粒子・グロー）は同じ色を何段もの alpha で重ねるため、
 // `rgba(r,g,b,` までを組んで末尾の alpha を呼び出し側が足す形にしている。
 // 値を手打ちするとトークンと二重管理になるので、必ず色から導出する
@@ -32,167 +37,34 @@ const rgbaPrefix = (color: string) => {
   return `rgba(${r},${g},${b},`
 }
 
-// ヒーロー背景 — グラデーションオーブ + グリッドライン + パーティクル
-const HeroBackground = () => {
-  const theme = useTheme()
-  const isDark = theme.palette.mode === 'dark'
-  const brand = rgbaPrefix(theme.palette.primary.main)
-  const brandAlt = rgbaPrefix(
-    isDark ? theme.palette.primary.dark : theme.palette.primary.light
-  )
-
-  return (
-    <Box
-      sx={{
-        position: 'absolute',
-        inset: 0,
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        zIndex: 0,
-      }}>
-      {/* メイングラデーションオーブ — 右上 */}
+// ヒーローの意匠 — 風の庭（DecorStage scene='kaze'）
+// 取り除いても情報が減らない場所に 1 画面 1 つだけ置く。LCP は DOM の見出しが担い、
+// 寸法は DecorStage のポスター（DepthStack）が先に確保する。
+// md 未満は文字と重なるので WebGL を起こさず、静止画を文字の背後に薄く敷く
+const HeroDecor = ({ narrow }: { narrow: boolean }) => {
+  if (narrow) {
+    return (
       <Box
-        sx={{
-          position: 'absolute',
-          width: '80vw',
-          height: '80vw',
-          maxWidth: 1000,
-          maxHeight: 1000,
-          top: '-20%',
-          right: '-15%',
-          borderRadius: '50%',
-          background: `radial-gradient(circle, ${brand}${isDark ? '0.18' : '0.12'}) 0%, ${brand}${isDark ? '0.06' : '0.04'}) 40%, transparent 70%)`,
-          animation: 'orbDrift 16s ease-in-out infinite',
-          filter: 'blur(40px)',
-        }}
-      />
-
-      {/* サブオーブ — 左下 */}
-      <Box
-        sx={{
-          position: 'absolute',
-          width: '50vw',
-          height: '50vw',
-          maxWidth: 600,
-          maxHeight: 600,
-          bottom: '-15%',
-          left: '-10%',
-          borderRadius: '50%',
-          background: `radial-gradient(circle, ${brandAlt}${isDark ? '0.12' : '0.08'}) 0%, transparent 65%)`,
-          animation: 'orbDrift 20s ease-in-out infinite reverse',
-          filter: 'blur(30px)',
-        }}
-      />
-
-      {/* 第3オーブ — 中央やや上 */}
-      <Box
-        sx={{
-          position: 'absolute',
-          width: '30vw',
-          height: '30vw',
-          maxWidth: 400,
-          maxHeight: 400,
-          top: '20%',
-          left: '40%',
-          borderRadius: '50%',
-          background: `radial-gradient(circle, ${brand}${isDark ? '0.08' : '0.05'}) 0%, transparent 60%)`,
-          animation: 'orbFloat 12s ease-in-out infinite',
-          filter: 'blur(50px)',
-        }}
-      />
-
-      {/* グリッドライン */}
-      <Box
+        data-testid='hero-decor'
         sx={{
           position: 'absolute',
           inset: 0,
-          opacity: isDark ? 0.06 : 0.05,
-          backgroundImage: `
-            linear-gradient(${brand}0.3) 1px, transparent 1px),
-            linear-gradient(90deg, ${brand}0.3) 1px, transparent 1px)
-          `,
-          backgroundSize: '80px 80px',
-          maskImage:
-            'radial-gradient(ellipse 90% 70% at 65% 35%, black 10%, transparent 60%)',
-          WebkitMaskImage:
-            'radial-gradient(ellipse 90% 70% at 65% 35%, black 10%, transparent 60%)',
-        }}
-      />
-
-      {/* 浮遊パーティクル */}
-      {[...Array(8)].map((_, i) => (
-        <Box
-          key={i}
-          sx={{
-            position: 'absolute',
-            width: 3 + (i % 3) * 2,
-            height: 3 + (i % 3) * 2,
-            borderRadius: '50%',
-            bgcolor: `${brand}${isDark ? '0.4' : '0.3'})`,
-            top: `${10 + i * 10}%`,
-            left: `${15 + ((i * 11) % 70)}%`,
-            animation: `particle ${6 + i * 2}s ease-in-out infinite`,
-            animationDelay: `${i * 0.8}s`,
-          }}
-        />
-      ))}
-
-      {/* 装飾リング */}
-      <Box
-        sx={{
-          position: 'absolute',
-          width: 300,
-          height: 300,
-          top: '10%',
-          right: '8%',
-          borderRadius: '50%',
-          border: `1px solid ${brand}${isDark ? '0.1' : '0.08'})`,
-          animation: 'ringRotate 30s linear infinite',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: -1,
-            left: '50%',
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            bgcolor: `${brand}${isDark ? '0.5' : '0.4'})`,
-            transform: 'translateX(-50%)',
-          },
-        }}
-      />
-      <Box
-        sx={{
-          position: 'absolute',
-          width: 200,
-          height: 200,
-          top: '18%',
-          right: '12%',
-          borderRadius: '50%',
-          border: `1px dashed ${brand}${isDark ? '0.06' : '0.05'})`,
-          animation: 'ringRotate 24s linear infinite reverse',
-        }}
-      />
-
-      <style>{`
-        @keyframes orbDrift {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          33% { transform: translate(20px, -15px) scale(1.05); }
-          66% { transform: translate(-15px, 10px) scale(0.97); }
-        }
-        @keyframes orbFloat {
-          0%, 100% { transform: translate(0, 0); opacity: 1; }
-          50% { transform: translate(30px, -20px); opacity: 0.6; }
-        }
-        @keyframes particle {
-          0%, 100% { transform: translateY(0) scale(1); opacity: 0.4; }
-          50% { transform: translateY(-30px) scale(1.5); opacity: 0.8; }
-        }
-        @keyframes ringRotate {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+          overflow: 'hidden',
+          pointerEvents: 'none',
+          zIndex: 0,
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'flex-end',
+          // 文字の背後に来る要素は不透明度の上限を守る
+          opacity: spatialDecor.behindTextMaxOpacity,
+        }}>
+        <DepthStack scene='kaze' size='hero' sx={{ width: '90%' }} />
+      </Box>
+    )
+  }
+  return (
+    <Box data-testid='hero-decor' sx={{ width: '100%', pointerEvents: 'none' }}>
+      <DecorStage scene='kaze' size='hero' sx={{ ml: 'auto' }} />
     </Box>
   )
 }
@@ -215,6 +87,8 @@ interface ProductCardProps {
   techNote?: string
   /** 別ホストのプロダクト。新規タブで開く（LP から離脱させない） */
   external?: boolean
+  /** 添え絵の構図（製品ごとの基本立体）。ロゴ（アイコン）は平面のまま */
+  scene: DecorSceneId
 }
 
 /** キャプチャの実寸。撮影時のビューポート (scripts/capture-products.mjs) と揃える */
@@ -274,11 +148,18 @@ const ProductCard = ({
   capture,
   techNote,
   external = false,
+  scene,
 }: ProductCardProps) => {
   const ref = useRef(null)
   const isInView = useInView(ref, { once: true, margin: '-50px' })
   const theme = useTheme()
   const isDark = theme.palette.mode === 'dark'
+  // 包み（DepthCard）の影をカードの角丸（borderRadius: 3）に合わせる
+  const cardRadius = `calc(${
+    typeof theme.shape.borderRadius === 'number'
+      ? `${theme.shape.borderRadius}px`
+      : theme.shape.borderRadius
+  } * 3)`
 
   // 実際に描画する行数から span を出す。固定値にすると、capture や techNote を
   // 持たないプロダクトを足したときに行が 1 つ余り、そこから下が全部ずれる
@@ -307,118 +188,131 @@ const ProductCard = ({
       // rowGap: 0 が要る — 継承した行間に親の gap(24px) が全行に入り、
       // 要素の margin と二重になって間延びする
       style={subgridSx}>
-      <Box
-        component='a'
-        href={href}
-        {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        onClick={() =>
-          trackEvent(ANALYTICS_EVENTS.PRODUCT_OPENED, {
-            product: title,
-            href,
-          })
-        }
-        sx={{
-          // カード内も subgrid にして、キャプチャ・アイコン・タイトル・説明・
-          // techNote の各行を**カード間で**揃える。行数が違うカードが混ざっても
-          // 説明の開始位置がずれない（グリッドの行を親から継承する）
-          ...subgridSx,
-          alignContent: 'start',
-          textDecoration: 'none',
-          color: 'inherit',
-          p: { xs: 3, md: 4 },
-          borderRadius: 3,
-          border: '1px solid',
-          borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
-          bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.7)',
-          backdropFilter: 'blur(8px)',
-          transition: motionOf(['border-color', 'box-shadow'], 'short'),
-          cursor: 'pointer',
-          position: 'relative',
-          overflow: 'hidden',
-          '&:hover': {
-            boxShadow: `0 12px 40px ${alpha(
-              theme.palette.primary.main,
-              isDark ? 0.15 : 0.12
-            )}`,
-            borderColor: 'primary.main',
-          },
-        }}>
-        {/* ラベルバッジ */}
+      {/* 意匠の奥行き（浮きと傾き）だけを足す包み。subgrid の連鎖を切らないよう
+          同じ grid 指定を渡す。影は DepthCard の elevation の 1 つだけにし
+          （影を重ねない）、中の a のホバーは枠色だけを変える */}
+      <DepthCard
+        variant='tilt'
+        style={{ ...subgridSx, borderRadius: cardRadius }}>
         <Box
-          className='card-label'
+          component='a'
+          href={href}
+          {...(external
+            ? { target: '_blank', rel: 'noopener noreferrer' }
+            : {})}
+          onClick={() =>
+            trackEvent(ANALYTICS_EVENTS.PRODUCT_OPENED, {
+              product: title,
+              href,
+            })
+          }
           sx={{
-            position: 'absolute',
-            top: 20,
-            right: 20,
-            px: 1.5,
-            py: 0.5,
-            borderRadius: 2,
-            bgcolor: 'primary.main',
-            color: 'primary.contrastText',
-            fontSize: '0.95rem',
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            opacity: 1,
+            // カード内も subgrid にして、キャプチャ・アイコン・タイトル・説明・
+            // techNote の各行を**カード間で**揃える。行数が違うカードが混ざっても
+            // 説明の開始位置がずれない（グリッドの行を親から継承する）
+            ...subgridSx,
+            alignContent: 'start',
+            textDecoration: 'none',
+            color: 'inherit',
+            p: { xs: 3, md: 4 },
+            borderRadius: 3,
+            border: '1px solid',
+            borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+            bgcolor: isDark
+              ? 'rgba(255,255,255,0.02)'
+              : 'rgba(255,255,255,0.7)',
+            backdropFilter: 'blur(8px)',
+            transition: motionOf(['border-color'], 'short'),
+            cursor: 'pointer',
+            position: 'relative',
+            overflow: 'hidden',
+            '&:hover': {
+              borderColor: 'primary.main',
+            },
           }}>
-          {label}
-        </Box>
-
-        {capture && (
-          <ProductCapture title={title} capture={capture} isDark={isDark} />
-        )}
-
-        <Box
-          className='card-icon'
-          sx={{
-            mb: 3,
-            '& .MuiSvgIcon-root': { fontSize: 36 },
-          }}>
-          {icon}
-        </Box>
-
-        <Typography
-          component='h3'
-          sx={{
-            fontSize: '1.25rem',
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            mb: 1.5,
-          }}>
-          {title}
-        </Typography>
-        <Typography
-          sx={{
-            fontSize: '1rem',
-            color: 'text.secondary',
-            lineHeight: 1.8,
-          }}>
-          {description}
-        </Typography>
-
-        {techNote && (
+          {/* ラベルバッジ */}
           <Box
+            className='card-label'
             sx={{
-              mt: 2,
-              pt: 2,
-              borderTop: '1px solid',
-              borderColor: isDark
-                ? 'rgba(255,255,255,0.08)'
-                : 'rgba(0,0,0,0.08)',
+              position: 'absolute',
+              top: 20,
+              right: 20,
+              px: 1.5,
+              py: 0.5,
+              borderRadius: 2,
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              fontSize: '0.95rem',
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              opacity: 1,
             }}>
-            <Typography
-              sx={{
-                // 14px 基準なので 0.9rem = 12.6px。0.85rem だと 11.9px となり
-                // 「12px 未満を使わない」に反する（typography-usage.test.ts が検出）
-                fontSize: '0.9rem',
-                color: 'text.secondary',
-                lineHeight: 1.7,
-              }}>
-              {techNote}
-            </Typography>
+            {label}
           </Box>
-        )}
-      </Box>
+
+          {capture && (
+            <ProductCapture title={title} capture={capture} isDark={isDark} />
+          )}
+
+          <Box
+            className='card-icon'
+            sx={{
+              mb: 3,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+              '& .MuiSvgIcon-root': { fontSize: 36 },
+            }}>
+            {icon}
+            {/* 製品の世界観を表す基本立体（CSS 3D・aria-hidden）。情報は持たない */}
+            <DepthStack scene={scene} size='card' />
+          </Box>
+
+          <Typography
+            component='h3'
+            sx={{
+              fontSize: '1.25rem',
+              fontWeight: 700,
+              letterSpacing: '-0.02em',
+              mb: 1.5,
+            }}>
+            {title}
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: '1rem',
+              color: 'text.secondary',
+              lineHeight: 1.8,
+            }}>
+            {description}
+          </Typography>
+
+          {techNote && (
+            <Box
+              sx={{
+                mt: 2,
+                pt: 2,
+                borderTop: '1px solid',
+                borderColor: isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(0,0,0,0.08)',
+              }}>
+              <Typography
+                sx={{
+                  // 14px 基準なので 0.9rem = 12.6px。0.85rem だと 11.9px となり
+                  // 「12px 未満を使わない」に反する（typography-usage.test.ts が検出）
+                  fontSize: '0.9rem',
+                  color: 'text.secondary',
+                  lineHeight: 1.7,
+                }}>
+                {techNote}
+              </Typography>
+            </Box>
+          )}
+        </Box>
+      </DepthCard>
     </motion.div>
   )
 }
@@ -503,7 +397,7 @@ const BauhausDivider = ({
   })
   // スクロール連動の移動は MotionConfig では止まらない（motion value を
   // 直接 style に渡しているため）。動きを減らす設定では移動量を 0 にする
-  const reduceMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  const reduceMotion = useReducedMotion()
   const x1 = useTransform(
     scrollYProgress,
     [0, 1],
@@ -793,6 +687,97 @@ const SECTION_LEAD_SX = {
   mb: 6,
 } as const
 
+// 「立体で読む」の見本データ — 架空の値。実在の店舗・注文とは関係しない
+const SAMPLE_DAYS = ['月', '火', '水', '木', '金', '土', '日']
+const SAMPLE_SLOTS = ['11時', '12時', '13時', '18時', '19時', '20時']
+// 値なし（null）と 0 も混ぜ、平面・立体・一覧でどう読めるかを見せる
+const SAMPLE_ORDERS: (number | null)[][] = [
+  [18, 42, 26, 22, 35, 20],
+  [16, 39, 24, 25, 38, 21],
+  [20, 44, 27, null, 40, 24],
+  [17, 41, 25, 27, 43, 26],
+  [22, 48, 30, 36, 58, 47],
+  [30, 55, 41, 44, 66, 52],
+  [28, 51, 38, 0, 61, 45],
+]
+/** 厨房が 1 時間に捌ける件数（基準板）。これを超える枠が一目で分かる */
+const SAMPLE_CAPACITY = 50
+
+/** Storybook の 3D 操作ガイド（Guide/Spatial Interaction） */
+const SPATIAL_GUIDE_PATH = '?path=/story/guide-spatial-interaction--overview'
+
+/**
+ * 立体で読む / Read in 3D — 機能としての 3D の実演。
+ *
+ * 既定は平面のヒートマップで、three は読み込まない。利用者が「立体」を
+ * 選んだときだけ runtime を遅延で読む。どの表示でも数値は表と一覧で読める
+ */
+const ReadIn3DSection = () => (
+  <Box
+    component='section'
+    aria-labelledby='read-in-3d-heading'
+    sx={{ py: { xs: 8, md: 12 } }}>
+    <Box sx={{ ...CONTAINER_SX }}>
+      <motion.div
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
+        viewport={{ once: true }}>
+        <Typography sx={EYEBROW_SX}>Read in 3D</Typography>
+        <Typography id='read-in-3d-heading' component='h2' sx={DISPLAY_SX}>
+          立体で読む
+        </Typography>
+        <Typography sx={{ ...SECTION_LEAD_SX, mb: 2, maxWidth: '62ch' }}>
+          行と列の 2 つの軸に量が乗るとき、柱の高さで山と谷を一度に見渡せます。
+          既定は平面のヒートマップで、「立体」を選んだときだけ
+          three.js（WebGL）を
+          読み込みます。数値はどの表示でも表と一覧で読めます。
+        </Typography>
+        <Typography sx={{ ...SECTION_LEAD_SX, mb: 4, maxWidth: '62ch' }}>
+          キーボードでは ] / [ で柱を巡り、Enter で寄せ、Esc で選択を外せます。
+        </Typography>
+      </motion.div>
+
+      <Columns3D
+        title='曜日と時間帯ごとの注文数（見本データ）'
+        titleComponent='h3'
+        rows={SAMPLE_DAYS}
+        columns={SAMPLE_SLOTS}
+        values={SAMPLE_ORDERS}
+        unit='件'
+        reference={SAMPLE_CAPACITY}
+        viewId='lp-read-in-3d'
+        embedded
+      />
+      <Typography
+        sx={{
+          mt: 1.5,
+          fontSize: '0.9rem',
+          color: 'text.secondary',
+          lineHeight: 1.7,
+        }}>
+        ※ 架空の見本データです。基準（{SAMPLE_CAPACITY}
+        件）は厨房が 1 時間に捌ける件数を想定しています。
+      </Typography>
+
+      <Box
+        component='a'
+        href={`${APP_LINKS.storybook()}${SPATIAL_GUIDE_PATH}`}
+        sx={{
+          ...TEXT_LINK_TAP_SX,
+          gap: 1,
+          mt: 1,
+          fontSize: '0.9rem',
+          fontWeight: 700,
+          color: 'primary.textContrast',
+          textDecoration: 'none',
+          '&:hover': { textDecoration: 'underline' },
+        }}>
+        3D の操作ガイドを見る（Spatial Interaction） →
+      </Box>
+    </Box>
+  </Box>
+)
+
 // メインLPコンポーネント
 export const LandingPage = () => {
   // 未設定なら null。ソース公開先への導線は既定で出さない
@@ -802,7 +787,14 @@ export const LandingPage = () => {
   const containerRef = useRef<HTMLDivElement>(null)
   const { scrollYProgress } = useScroll({ target: containerRef })
   const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0])
-  const reduceMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  // OS の設定とアプリ内の設定（SpatialSettingsProvider）の両方に従う
+  const reduceMotion = useReducedMotion()
+  // md 未満は文字と意匠が重なるため、意匠を静止画にして文字の背後へ回す。
+  // noSsr で初回から実際の幅を読み、広い幅の器を一瞬作ってから捨てない
+  const heroNarrow = useMediaQuery(theme.breakpoints.down('md'), {
+    noSsr: true,
+  })
+  // スクロールでは見出しの不透明度と拡縮だけを変える（意匠のカメラは動かさない）
   const heroScale = useTransform(
     scrollYProgress,
     [0, 0.15],
@@ -826,6 +818,7 @@ export const LandingPage = () => {
       // Storybook のテーマはツールバーの globals で持つため light のみ
       capture: { id: 'storybook', hasDark: false },
       techNote: 'Kaze DS の定義元。トークンと部品はここが単一ソース',
+      scene: 'kaze' as const,
     },
     {
       title: 'SaaS Dashboard',
@@ -836,6 +829,7 @@ export const LandingPage = () => {
       label: 'Product Demo',
       capture: { id: 'saas', hasDark: true },
       techNote: 'Kaze DS を workspace 参照で直接 import',
+      scene: 'neutral' as const,
     },
     {
       title: 'KazeEats',
@@ -845,15 +839,19 @@ export const LandingPage = () => {
       label: 'Product Demo',
       capture: { id: 'kaze-eats', hasDark: true },
       techNote: 'Kaze DS を workspace 参照で直接 import',
+      scene: 'eats' as const,
     },
     {
       title: 'KazeLogistics',
-      description: '配送ルート最適化・物流拠点管理・距離/コスト計算・3Dマップ',
+      // 立体は「量・形・道のり」を読むためだけに使う（飾りの 3D 地図ではない）
+      description:
+        '配送ルート最適化・物流拠点管理・拠点の柱で量を読む地図・積み付けの立体表示',
       icon: <LocalShippingIcon sx={{ color: 'info.main' }} />,
       href: APP_LINKS.skyKaze(),
       label: 'Product Demo',
       capture: { id: 'sky-kaze', hasDark: true },
       techNote: 'Kaze DS を workspace 参照で直接 import',
+      scene: 'logistics' as const,
     },
     {
       title: 'kaze-ec',
@@ -869,6 +867,7 @@ export const LandingPage = () => {
       label: 'MCP Demo',
       capture: { id: 'kaze-ec', hasDark: true },
       techNote: 'kaze MCP 経由で作成。仕様↔実装のドリフトを CI で検査',
+      scene: 'neutral' as const,
     },
   ]
 
@@ -938,6 +937,11 @@ export const LandingPage = () => {
       title: 'CLI Export',
       desc: 'コマンドひとつでテーマファイルからトークン JSON を書き出せます',
     },
+    {
+      number: '07',
+      title: 'Spatial (3D)',
+      desc: 'three.js と React Three Fiber（WebGL）を正式採用。既定は平面で、立体は選んだときだけ遅延で読み込み、操作・人間工学・意匠の決まりを DS として揃えています',
+    },
   ]
 
   return (
@@ -960,7 +964,7 @@ export const LandingPage = () => {
             justifyContent: 'center',
             py: 8,
           }}>
-          <HeroBackground />
+          {heroNarrow && <HeroDecor narrow />}
 
           <Box
             sx={{
@@ -969,231 +973,248 @@ export const LandingPage = () => {
               zIndex: 1,
               maxWidth: 1120,
             }}>
-            <Box sx={{ maxWidth: 900 }}>
-              {/* ロゴ + ブランド */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                animate={mounted ? { opacity: 1, y: 0 } : {}}
-                transition={{ duration: 0.8, ease: [0.25, 0.1, 0, 1] }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    mb: 4,
-                  }}>
+            {/* md 以上は左に文字、右半分に意匠。文字と意匠を重ねない */}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  md: 'minmax(0, 1.15fr) minmax(0, 1fr)',
+                },
+                columnGap: { md: 4 },
+                alignItems: 'center',
+              }}>
+              <Box>
+                {/* ロゴ + ブランド */}
+                <motion.div
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={mounted ? { opacity: 1, y: 0 } : {}}
+                  transition={{ duration: 0.8, ease: [0.25, 0.1, 0, 1] }}>
                   <Box
                     sx={{
-                      width: 48,
-                      height: 48,
-                      // favicon と同じロックアップ。単色の正方形に白のシンボル。
-                      // グラデーション・角丸・色付きの光彩はレギュレーションで排す
-                      bgcolor: 'primary.main',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
+                      gap: 2,
+                      mb: 4,
                     }}>
-                    <KazeLogo size={28} tone='inverse' title='' />
+                    <Box
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        // favicon と同じロックアップ。単色の正方形に白のシンボル。
+                        // グラデーション・角丸・色付きの光彩はレギュレーションで排す
+                        bgcolor: 'primary.main',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <KazeLogo size={28} tone='inverse' title='' />
+                    </Box>
+                    <Typography
+                      sx={{
+                        fontFamily: 'var(--kaze-font-mono)',
+                        fontSize: '0.86rem',
+                        fontWeight: 400,
+                        letterSpacing: '0.24em',
+                        textTransform: 'uppercase',
+                        color: 'primary.textContrast',
+                      }}>
+                      Kaze Design System · v0
+                    </Typography>
                   </Box>
+                </motion.div>
+
+                {/* メインコピー */}
+                <motion.div
+                  initial={{ opacity: 0, y: 40 }}
+                  animate={mounted ? { opacity: 1, y: 0 } : {}}
+                  transition={{
+                    duration: 0.8,
+                    delay: 0.15,
+                    ease: [0.25, 0.1, 0, 1],
+                  }}>
+                  <Typography
+                    component='h1'
+                    sx={{
+                      fontFamily: 'var(--kaze-font-display)',
+                      // md は右半分に意匠が入るので一段小さくする
+                      fontSize: {
+                        xs: '2.6rem',
+                        sm: '4rem',
+                        md: '3.4rem',
+                        lg: '4.75rem',
+                      },
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      letterSpacing: '-0.035em',
+                      mb: 3,
+                    }}>
+                    A design system
+                    <br />
+                    <Box
+                      component='span'
+                      sx={{
+                        // 強調は色だけで作る。斜体と可変軸は使わない
+                        color: 'primary.textContrast',
+                      }}>
+                      AI agents
+                    </Box>{' '}
+                    can follow.
+                  </Typography>
                   <Typography
                     sx={{
-                      fontFamily: 'var(--kaze-font-mono)',
-                      fontSize: '0.86rem',
-                      fontWeight: 400,
-                      letterSpacing: '0.24em',
-                      textTransform: 'uppercase',
-                      color: 'primary.textContrast',
-                    }}>
-                    Kaze Design System · v0
-                  </Typography>
-                </Box>
-              </motion.div>
-
-              {/* メインコピー */}
-              <motion.div
-                initial={{ opacity: 0, y: 40 }}
-                animate={mounted ? { opacity: 1, y: 0 } : {}}
-                transition={{
-                  duration: 0.8,
-                  delay: 0.15,
-                  ease: [0.25, 0.1, 0, 1],
-                }}>
-                <Typography
-                  component='h1'
-                  sx={{
-                    fontFamily: 'var(--kaze-font-display)',
-                    fontSize: { xs: '2.6rem', sm: '4rem', md: '4.75rem' },
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    letterSpacing: '-0.035em',
-                    mb: 3,
-                  }}>
-                  A design system
-                  <br />
-                  <Box
-                    component='span'
-                    sx={{
-                      // 強調は色だけで作る。斜体と可変軸は使わない
-                      color: 'primary.textContrast',
-                    }}>
-                    AI agents
-                  </Box>{' '}
-                  can follow.
-                </Typography>
-                <Typography
-                  sx={{
-                    fontFamily: 'var(--kaze-font-body)',
-                    fontSize: { xs: '1rem', md: '1.15rem' },
-                    fontWeight: 700,
-                    lineHeight: 1.7,
-                    maxWidth: '40em',
-                    mb: 1.5,
-                  }}>
-                  部品・トークン・禁止パターンを MCP で Claude Code や Cursor
-                  に配り、守られているかを CI
-                  が実際に描画して測るデザインシステム
-                </Typography>
-              </motion.div>
-
-              {/* サブコピー */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                animate={mounted ? { opacity: 1, y: 0 } : {}}
-                transition={{
-                  duration: 0.8,
-                  delay: 0.3,
-                  ease: [0.25, 0.1, 0, 1],
-                }}>
-                <Typography
-                  sx={{
-                    fontFamily: 'var(--kaze-font-body)',
-                    fontSize: { xs: '0.95rem', md: '1.05rem' },
-                    fontWeight: 400,
-                    color: 'text.secondary',
-                    letterSpacing: '0.02em',
-                    lineHeight: 1.75,
-                    maxWidth: '40em',
-                    mb: 4,
-                  }}>
-                  {
-                    'MUI + Tailwind CSS + Storybook で構築。同じ部品とトークンで、業種の違う 3 つのプロダクトを動かしています。'
-                  }
-                </Typography>
-              </motion.div>
-
-              {/* 行き先 — ファーストビューで仕様（Storybook）と実物（3 アプリ）の両方に届くようにする */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={mounted ? { opacity: 1, y: 0 } : {}}
-                transition={{ duration: 0.6, delay: 0.45 }}>
-                <Box
-                  component='nav'
-                  aria-label='デモ'
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: '1fr',
-                      sm: 'repeat(2, 1fr)',
-                      md: 'repeat(4, 1fr)',
-                    },
-                    gap: 1.5,
-                  }}>
-                  {heroDestinations.map((d) => (
-                    <Box
-                      key={d.title}
-                      component='a'
-                      href={d.href}
-                      onClick={() =>
-                        trackEvent(ANALYTICS_EVENTS.PRODUCT_OPENED, {
-                          product: d.title,
-                          href: d.href,
-                        })
-                      }
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.5,
-                        minHeight: 44,
-                        px: 2,
-                        py: 1.75,
-                        borderRadius: 2,
-                        border: '1px solid',
-                        borderColor: d.primary ? 'primary.main' : 'divider',
-                        bgcolor: d.primary
-                          ? 'primary.main'
-                          : 'background.paper',
-                        color: d.primary
-                          ? 'primary.contrastText'
-                          : 'text.primary',
-                        textDecoration: 'none',
-                        transition: motionOf(
-                          ['border-color', 'transform'],
-                          'short'
-                        ),
-                        '&:hover': {
-                          borderColor: d.primary
-                            ? 'primary.dark'
-                            : 'primary.main',
-                          transform: 'translateY(-2px)',
-                        },
-                        '&:focus-visible': {
-                          outline: '2px solid',
-                          outlineColor: 'primary.main',
-                          outlineOffset: 2,
-                        },
-                      }}>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1,
-                          fontWeight: 700,
-                          fontSize: '0.95rem',
-                        }}>
-                        {d.icon}
-                        {d.title}
-                      </Box>
-                      <Box
-                        component='span'
-                        sx={{
-                          fontSize: '0.86rem',
-                          lineHeight: 1.5,
-                          color: d.primary ? 'inherit' : 'text.secondary',
-                        }}>
-                        {d.description}
-                      </Box>
-                    </Box>
-                  ))}
-                </Box>
-                {repositoryUrl && (
-                  <Box
-                    component='a'
-                    href={repositoryUrl}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      minHeight: 44,
-                      mt: 2,
-                      color: 'text.secondary',
+                      fontFamily: 'var(--kaze-font-body)',
+                      fontSize: { xs: '1rem', md: '1.15rem' },
                       fontWeight: 700,
-                      fontSize: '0.9rem',
+                      lineHeight: 1.7,
+                      maxWidth: '40em',
+                      mb: 1.5,
+                    }}>
+                    部品・トークン・禁止パターンを MCP で Claude Code や Cursor
+                    に配り、守られているかを CI
+                    が実際に描画して測るデザインシステム
+                  </Typography>
+                </motion.div>
+
+                {/* サブコピー */}
+                <motion.div
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={mounted ? { opacity: 1, y: 0 } : {}}
+                  transition={{
+                    duration: 0.8,
+                    delay: 0.3,
+                    ease: [0.25, 0.1, 0, 1],
+                  }}>
+                  <Typography
+                    sx={{
+                      fontFamily: 'var(--kaze-font-body)',
+                      fontSize: { xs: '0.95rem', md: '1.05rem' },
+                      fontWeight: 400,
+                      color: 'text.secondary',
+                      letterSpacing: '0.02em',
+                      lineHeight: 1.75,
+                      maxWidth: '40em',
+                      mb: 4,
+                    }}>
+                    {
+                      'MUI + Tailwind CSS + Storybook で構築。同じ部品とトークンで、業種の違う 3 つのプロダクトを動かしています。'
+                    }
+                  </Typography>
+                </motion.div>
+              </Box>
+              {!heroNarrow && <HeroDecor narrow={false} />}
+            </Box>
+
+            {/* 行き先 — ファーストビューで仕様（Storybook）と実物（3 アプリ）の両方に届くようにする */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={mounted ? { opacity: 1, y: 0 } : {}}
+              transition={{ duration: 0.6, delay: 0.45 }}>
+              <Box
+                component='nav'
+                aria-label='デモ'
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    sm: 'repeat(2, 1fr)',
+                    md: 'repeat(4, 1fr)',
+                  },
+                  gap: 1.5,
+                }}>
+                {heroDestinations.map((d) => (
+                  <Box
+                    key={d.title}
+                    component='a'
+                    href={d.href}
+                    onClick={() =>
+                      trackEvent(ANALYTICS_EVENTS.PRODUCT_OPENED, {
+                        product: d.title,
+                        href: d.href,
+                      })
+                    }
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 0.5,
+                      minHeight: 44,
+                      px: 2,
+                      py: 1.75,
+                      borderRadius: 2,
+                      border: '1px solid',
+                      borderColor: d.primary ? 'primary.main' : 'divider',
+                      bgcolor: d.primary ? 'primary.main' : 'background.paper',
+                      color: d.primary
+                        ? 'primary.contrastText'
+                        : 'text.primary',
                       textDecoration: 'none',
-                      '&:hover': { color: 'primary.textContrast' },
+                      transition: motionOf(
+                        ['border-color', 'transform'],
+                        'short'
+                      ),
+                      '&:hover': {
+                        borderColor: d.primary
+                          ? 'primary.dark'
+                          : 'primary.main',
+                        transform: 'translateY(-2px)',
+                      },
                       '&:focus-visible': {
                         outline: '2px solid',
                         outlineColor: 'primary.main',
                         outlineOffset: 2,
                       },
                     }}>
-                    <GitHubIcon sx={{ fontSize: 18 }} />
-                    GitHub
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        fontWeight: 700,
+                        fontSize: '0.95rem',
+                      }}>
+                      {d.icon}
+                      {d.title}
+                    </Box>
+                    <Box
+                      component='span'
+                      sx={{
+                        fontSize: '0.86rem',
+                        lineHeight: 1.5,
+                        color: d.primary ? 'inherit' : 'text.secondary',
+                      }}>
+                      {d.description}
+                    </Box>
                   </Box>
-                )}
-              </motion.div>
-            </Box>
+                ))}
+              </Box>
+              {repositoryUrl && (
+                <Box
+                  component='a'
+                  href={repositoryUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    minHeight: 44,
+                    mt: 2,
+                    color: 'text.secondary',
+                    fontWeight: 700,
+                    fontSize: '0.9rem',
+                    textDecoration: 'none',
+                    '&:hover': { color: 'primary.textContrast' },
+                    '&:focus-visible': {
+                      outline: '2px solid',
+                      outlineColor: 'primary.main',
+                      outlineOffset: 2,
+                    },
+                  }}>
+                  <GitHubIcon sx={{ fontSize: 18 }} />
+                  GitHub
+                </Box>
+              )}
+            </motion.div>
           </Box>
         </Box>
       </motion.div>
@@ -1242,6 +1263,9 @@ export const LandingPage = () => {
           </Box>
         </Box>
       </Box>
+
+      {/* ===== 立体で読む（機能としての 3D の実演） ===== */}
+      <ReadIn3DSection />
 
       {/* セパレーター */}
       <BauhausDivider variant='a' />
@@ -1312,6 +1336,10 @@ export const LandingPage = () => {
               { label: 'kaze MCP', desc: '設計知識を AI へ供給' },
               { label: 'Vite', desc: 'ビルドツール' },
               { label: 'Vitest', desc: 'テストフレームワーク' },
+              { label: 'three.js', desc: '3D の描画（WebGL）' },
+              { label: 'React Three Fiber', desc: 'three を React で組む' },
+              { label: 'WebGL', desc: '立体は必要なときだけ遅延で読む' },
+              { label: 'MapLibre GL', desc: '地図と拠点の柱' },
             ].map((tech, i) => (
               <motion.div
                 key={tech.label}

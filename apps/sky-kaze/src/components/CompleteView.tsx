@@ -12,10 +12,11 @@ import ReplayIcon from '@mui/icons-material/Replay'
 import ScheduleIcon from '@mui/icons-material/Schedule'
 import StarIcon from '@mui/icons-material/Star'
 import { Box, Grid, Typography } from '@mui/material'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { Columns3D, type ColumnsCellRef } from '@/components/spatial/columns'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
 import { ICON_SIZE } from '@/components/ui/icon'
@@ -46,6 +47,7 @@ import {
   incidentAgeSeconds,
   rankIncidents,
 } from '~/utils/incidentPriority'
+import { odCellLabel, odMatrix, shipmentsInCell } from '~/utils/odMatrix'
 import {
   deliveredInRun,
   deliveredOnTime,
@@ -89,6 +91,12 @@ export const CompleteView = () => {
   const [noteText, setNoteText] = useState('')
   const [notes, setNotes] = useState<ShipmentNote[]>([])
   const [invoiced, setInvoiced] = useState<Set<string>>(new Set())
+  // OD 行列で選んだ区間。荷物別の実績をこの区間に絞る
+  const [odCell, setOdCell] = useState<ColumnsCellRef | null>(null)
+
+  const od = useMemo(() => odMatrix(shipments), [shipments])
+  const shownShipments = shipmentsInCell(shipments, od, odCell)
+  const odLabel = odCell ? odCellLabel(od, odCell) : null
 
   const incidentSummary = summarizeIncidents(incidents)
   const openIncidents = rankIncidents(incidents)
@@ -574,8 +582,47 @@ export const CompleteView = () => {
             </Panel>
           )}
 
+          {/* ── 区間別の荷物（OD 行列）。選んだ区間で下の荷物一覧を絞る ── */}
+          {od.total > 0 && (
+            <Panel
+              title='区間別の荷物'
+              meta={`${od.total}件`}
+              description='発地と着地の組み合わせごとの件数です。区間を選ぶと、荷物別の実績をその区間に絞ります'>
+              <Box sx={{ px: 5, pb: 5 }}>
+                <Columns3D
+                  title='発地 × 着地の荷物の件数'
+                  titleComponent='h3'
+                  rows={od.rows}
+                  columns={od.columns}
+                  values={od.values}
+                  unit='件'
+                  viewId='sky-kaze-od-matrix'
+                  selectedCell={odCell}
+                  onSelectCell={setOdCell}
+                />
+              </Box>
+            </Panel>
+          )}
+
           {/* ── 荷物別の実績 ── */}
-          <Panel title='荷物別の実績' meta={`${shipments.length}件`} flush>
+          <Panel
+            title='荷物別の実績'
+            meta={
+              odLabel
+                ? `${odLabel}・${shownShipments.length}件 / 全 ${shipments.length}件`
+                : `${shipments.length}件`
+            }
+            action={
+              odCell ? (
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  onClick={() => setOdCell(null)}>
+                  絞り込みを解除
+                </Button>
+              ) : undefined
+            }
+            flush>
             <Box sx={{ overflowX: 'auto' }}>
               <Box component='table' sx={{ ...DATA_TABLE_SX, minWidth: 760 }}>
                 <thead>
@@ -590,7 +637,16 @@ export const CompleteView = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {shipments.map((s) => {
+                  {shownShipments.length === 0 && (
+                    <tr>
+                      <td colSpan={5}>
+                        <Box component='span' sx={{ color: 'text.secondary' }}>
+                          この区間の荷物はありません
+                        </Box>
+                      </td>
+                    </tr>
+                  )}
+                  {shownShipments.map((s) => {
                     const note = notes.find((n) => n.shipmentId === s.id)
                     const isInvoiced = invoiced.has(s.id)
                     return (

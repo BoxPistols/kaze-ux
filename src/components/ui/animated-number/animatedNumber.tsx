@@ -1,6 +1,7 @@
 import { Box, type SxProps, type Theme } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { kazeDuration } from '@/themes/motion'
 
 export interface AnimatedNumberProps {
@@ -14,11 +15,6 @@ export interface AnimatedNumberProps {
 }
 
 const defaultFormat = (value: number) => String(Math.round(value))
-
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * 値が変わったことを、数字の送りで伝える数値表示。
@@ -38,11 +34,13 @@ export const AnimatedNumber = ({
   const [shown, setShown] = useState(value)
   // 送りの途中で値が変わったら、いま見えている数字から続ける
   const shownRef = useRef(value)
+  // OS の設定とアプリ内の設定（SpatialSettingsProvider）の OR
+  const reducedMotion = useReducedMotion()
 
   useEffect(() => {
     const from = shownRef.current
     if (from === value) return
-    if (prefersReducedMotion()) {
+    if (reducedMotion) {
       shownRef.current = value
       setShown(value)
       return
@@ -61,7 +59,7 @@ export const AnimatedNumber = ({
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [value, duration])
+  }, [value, duration, reducedMotion])
 
   return (
     <Box

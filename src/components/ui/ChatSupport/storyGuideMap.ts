@@ -310,6 +310,250 @@ export const STORY_GUIDE_MAP: Record<string, StoryGuideEntry> = {
     references: ['https://mui.com/material-ui/react-grid/'],
     related: ['Design Tokens/Breakpoints', 'Design Tokens/Spacing'],
   },
+
+  // --- 空間（3D） ---
+  'Design Philosophy/Spatial Design': {
+    summary:
+      '空間（3D）の原則。情報の立体（data）と意匠の立体（decor）を分け、既定は平面にする。手段の梯子と描画の段（tier）を定める。',
+    codeContext: [
+      '指針: foundations/spatial_design.md（原則・人間工学・実装の 3 部構成）',
+      '禁止: foundations/prohibited.md の S01–S13（three の境界、既定の立体、高さだけの量、意匠の状態色など）',
+      'data は compare（Columns3D）/ shape（ContainerView3D）/ progress（JourneyScene）の 3 つの符号化',
+      'tier: off / low / medium / high。判定は resolveRenderTier（src/components/spatial/core/renderTier.ts）',
+      '上書き: localStorage の kaze:3d-tier と URL の ?3d=',
+    ],
+    related: [
+      'Design Philosophy/Motion and Depth',
+      'Guide/Spatial Interaction',
+      'Guide/Spatial Ergonomics',
+      'Patterns/Flat and 3D',
+    ],
+  },
+  'Design Philosophy/Motion and Depth': {
+    summary:
+      '動きと奥行きの考え方。影・重なり・遠近の手がかりを、意味のあるところにだけ使う。',
+    codeContext: [
+      '値: spatialDecor / spatialDuration / spatialEmphasis（src/themes/spatialTokens.ts）',
+      'reduced motion: useSpatialReducedMotion（OS 設定と SpatialSettingsProvider の上書きを合わせる）',
+      '視差は 8px まで、意匠の動きは 5 秒で止める',
+    ],
+    related: ['Design Philosophy/Spatial Design', 'Design Tokens/Motion'],
+  },
+  'Guide/Spatial Interaction': {
+    summary:
+      '3D の操作の決まり。入力の対応表、慣性、リセット、協調ジェスチャー、Esc の順序、MoveMode。',
+    codeContext: [
+      'キー: spatialKeymap（矢印で回転・傾き、+/- で寄る、Home でリセット）',
+      '協調ジェスチャー: 埋め込み時は Ctrl/⌘ + ホイールと 2 本指でだけ動かす（useCooperativeGestures）',
+      '視点の API は地図と three で共通（SpatialViewApi）。ボタンは ViewControls',
+      '慣性: spatialInertia。回転と傾きには慣性を付けない',
+    ],
+    related: [
+      'Guide/Spatial Ergonomics',
+      'Components/Spatial/ViewControls',
+      'Design Philosophy/Spatial Design',
+    ],
+  },
+  'Guide/Spatial Ergonomics': {
+    summary:
+      '3D の人間工学。pitch 上限 60°、FOV 36.87° 固定、当たり判定、名札の最小 12px、3D 酔いの対策。',
+    codeContext: [
+      'カメラ: spatialCamera（fov 36.87、maxPitch 60）。視点は clampCamera で縛る',
+      '当たり判定: spatialHit（coarse 44px / fine 24px）と projectedHitRadius',
+      '名札: spatialLabel（12px 以上、遠くても縮めない。DOM の Label3D）',
+      '酔い: cameraTransitionMs で移動時間を距離に合わせ、reduced motion では 0ms',
+    ],
+    related: [
+      'Guide/Ergonomics',
+      'Guide/Spatial Interaction',
+      'Patterns/3D Accessibility',
+    ],
+  },
+  'Design Tokens/Spatial': {
+    summary:
+      '空間（3D）のトークン。カメラ・慣性・入力・当たり判定・名札・照明・材質・tier・世界観。',
+    codeContext: [
+      '定義: src/themes/spatialTokens.ts（spatialCamera / spatialInertia / spatialHit / spatialLight / spatialMaterial / spatialTier / spatialWorld など）',
+      'CSS 変数: createSpatialCssVars（--kaze-3d-*）',
+      '照明は 6 テーマ（Kaze / Dracula / Monotone × Light / Dark）ごとに resolveSpatialLighting で決まる',
+      'metalness は 0.1 以下。data は無照明（MeshBasicMaterial）の面係数で塗る',
+    ],
+    related: ['Design Tokens/Map and 3D', 'Design Tokens/Motion'],
+  },
+  'Design Tokens/Map and 3D': {
+    summary:
+      '地図と 3D のトークン。地図の既定は平面（真上）で、柱の高さは必ず量を表す。',
+    codeContext: [
+      '定義: src/themes/mapTokens.ts（mapRoute / mapColumn など）',
+      'MapLibre: maxPitch 60、keyboard: false、cooperativeGestures、reduced motion では jumpTo',
+      '地図の中に意匠は置かない',
+    ],
+    related: ['Design Tokens/Spatial', 'Components/Maps/Map3D'],
+  },
+  'Patterns/Flat and 3D': {
+    summary:
+      '平面と立体の使い分け。既定は平面で、立体は使う人が選ぶ（ViewModeToggle）。',
+    codeContext: [
+      '切り替え: ViewModeToggle（平面 / 立体 / 表）。選択は useViewModePreference で viewId ごとに保存',
+      '立体はホバー・フォーカスの時点で先読みし、選んだときに lazy で読み込む',
+      '単系列の時系列は立体にしない（2D の方が正確に比べられる）',
+    ],
+    related: [
+      'Components/Spatial/ViewModeToggle',
+      'Components/Spatial/Columns3D',
+      'Design Philosophy/Spatial Design',
+    ],
+  },
+  'Patterns/3D Accessibility': {
+    summary:
+      '3D のアクセシビリティ。DOM の等価物、キーボード代替、読み上げ 1 回、forced-colors で表へ。',
+    codeContext: [
+      '等価物: SceneObjectList（表）と summary。SceneFrame の data は flat / items / summary を型で必須にしている',
+      '読み上げ: SceneAnnouncer（一連の操作に 1 回だけ）',
+      '設定: SpatialPreferences（動き・品質）',
+      'forced-colors では立体を出さず表に切り替える',
+    ],
+    related: [
+      'Components/Spatial/SceneObjectList',
+      'Components/Spatial/SpatialPreferences',
+      'Design Tokens/Accessibility',
+    ],
+  },
+  'Patterns/Decor and Data': {
+    summary:
+      '意匠の立体と情報の立体を混ぜない。意匠は取り除いても情報が減らない場所に 1 画面 1 つだけ。',
+    codeContext: [
+      '意匠: DepthStack（CSS 3D）/ DecorStage（LP ヒーローだけ WebGL）/ DepthCard',
+      '意匠は aria-hidden・pointer-events: none で、状態色・数値・文字を持たない',
+      '置いてはいけない場所: フォーム・表・設定・ダイアログ・地図の中',
+    ],
+    related: [
+      'Components/Spatial/DepthStack',
+      'Components/Spatial/DecorStage',
+      'Design Philosophy/Spatial Design',
+    ],
+  },
+  'Patterns/3D in Products': {
+    summary:
+      '風シリーズの各プロダクトでの 3D の使い方と、同時に生かす canvas の予算（2 つまで）。',
+    codeContext: [
+      '予算: createCanvasBudget（超えたら静止画・平面に戻す）',
+      'kaze-eats: 注文追跡の JourneyScene だけが WebGL（tier medium 以上・画面内・idle で遅延読み込み）',
+      '初期チャンクに three は 0 バイト（check:3d-bundle）',
+    ],
+    related: ['Patterns/Flat and 3D', 'Components/Spatial/JourneyScene'],
+  },
+  'Components/Spatial/Columns3D': {
+    summary:
+      '行列の柱（compare）。行 × 列の量を、平面・立体・表で見せる。既定は平面。',
+    codeContext: [
+      "import { Columns3D } from '@/components/spatial'",
+      '必須: title / rows / columns / values / unit / viewId',
+      '0 は台座、null（欠損）は破線の枠。高さには必ず数値の名札が付く',
+    ],
+    related: ['Patterns/Flat and 3D', 'Components/Spatial/ViewModeToggle'],
+  },
+  'Components/Spatial/ContainerView3D': {
+    summary:
+      '積み付け（shape）。荷台の中の荷物の形と配置を、平面図・立体・表で見せる。',
+    codeContext: [
+      "import { ContainerView3D } from '@/components/spatial'",
+      '必須: title / bay / items / viewId。editable で MoveMode（キーボードと数値入力でも動かせる）',
+      '重なり・はみ出しは色だけでなく斜線と文で示す',
+    ],
+    related: ['Guide/Spatial Interaction', 'Patterns/3D Accessibility'],
+  },
+  'Components/Spatial/JourneyScene': {
+    summary:
+      '配達の道のり（progress）。既定は SVG と CSS の遠近で、条件がそろったときだけ WebGL。',
+    codeContext: [
+      "import { JourneyScene } from '@/components/spatial'",
+      '必須: progress / stage / originLabel / destinationLabel / carrier / ariaLabel',
+      'allowWebGL があり、tier medium 以上・画面内・idle のときだけ lazy で読み込む',
+    ],
+    related: ['Patterns/3D in Products', 'Design Philosophy/Spatial Design'],
+  },
+  'Components/Spatial/DecorStage': {
+    summary:
+      'WebGL の意匠の器。LP ヒーローだけに置き、条件がそろわなければ DepthStack の静止画。',
+    codeContext: [
+      "import { DecorStage } from '@/components/spatial'",
+      '条件: idle 後・画面内・tier medium 以上・reduced motion でない・Save-Data でない・forced-colors でない',
+      '30fps に間引き、5 秒で停止',
+    ],
+    related: ['Patterns/Decor and Data', 'Components/Spatial/DepthStack'],
+  },
+  'Components/Spatial/DepthStack': {
+    summary: 'CSS 3D の層で描く意匠。404・空の状態・カードの添え絵・帯に使う。',
+    codeContext: [
+      "import { DepthStack } from '@/components/spatial'",
+      'scene: kaze / eats / logistics / neutral / lost / empty、size: hero / band / page / card',
+      'aria-hidden。three は使わない',
+    ],
+    related: ['Patterns/Decor and Data', 'Components/Spatial/DecorStage'],
+  },
+  'Components/Spatial/DepthCard': {
+    summary:
+      '浅く浮く・傾くカードの包み（flat / lift / tilt）。中身の意味は変えない。',
+    codeContext: [
+      "import { DepthCard } from '@/components/spatial'",
+      '傾きは fine pointer のときだけ。reduced motion では動かない',
+    ],
+    related: ['Patterns/Decor and Data'],
+  },
+  'Components/Spatial/SceneObjectList': {
+    summary:
+      '立体の中の対象を表で並べる DOM の等価物。読み上げとキーボードの代替経路。',
+    codeContext: [
+      "import { SceneObjectList } from '@/components/spatial'",
+      '必須: title / items（SpatialItem[]）。api を渡すと行の選択で視点が追従する',
+    ],
+    related: ['Patterns/3D Accessibility'],
+  },
+  'Components/Spatial/SpatialPreferences': {
+    summary: '空間表示の設定（動き・品質）。アプリの設定画面に置く。',
+    codeContext: [
+      "import { SpatialPreferences } from '@/components/spatial'",
+      'SpatialSettingsProvider の中で使う。設定は localStorage に保存される',
+    ],
+    related: ['Patterns/3D Accessibility', 'Guide/Spatial Ergonomics'],
+  },
+  'Components/Spatial/ViewControls': {
+    summary:
+      '視点の操作ボタン。ジェスチャーとキー操作の代わりで、MapLibre の NavigationControl を置き換える。',
+    codeContext: [
+      "import { ViewControls } from '@/components/spatial'",
+      'api に SpatialViewApi を渡す（地図でも three でも同じ）',
+    ],
+    related: ['Guide/Spatial Interaction'],
+  },
+  'Components/Spatial/ViewModeToggle': {
+    summary: '表示の切り替え（平面 / 立体 / 表）。既定は平面。',
+    codeContext: [
+      "import { ViewModeToggle } from '@/components/spatial'",
+      '立体を選べないときも項目は消さずに aria-disabled にし、理由を出す',
+      'onIntent でホバー・フォーカス時に runtime を先読みする',
+    ],
+    related: ['Patterns/Flat and 3D'],
+  },
+  'Components/Maps/Map3D': {
+    summary:
+      '地図の上に量の柱を立てる。既定は平面（真上）で、立体は使う人が選ぶ。',
+    codeContext: [
+      "import { Map3D } from '@/components/Map3D'",
+      'pitch の上限は 60°。NavigationControl ではなく ViewControls を使う',
+      '柱には数値の名札と一覧を添える',
+    ],
+    related: ['Design Tokens/Map and 3D', 'Components/Maps/MapLibre'],
+  },
+  'Components/Maps/MapLibre': {
+    summary: 'MapLibre GL の平面地図。DS のトークンとカメラの制約を当てた器。',
+    codeContext: [
+      "import { MapLibre } from '@/components/MapLibre'",
+      'keyboard: false、cooperativeGestures、maxPitch 60',
+    ],
+    related: ['Components/Maps/Map3D', 'Design Tokens/Map and 3D'],
+  },
 }
 
 /**

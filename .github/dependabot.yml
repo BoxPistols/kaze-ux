@@ -11,6 +11,20 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # 3D（three.js）は React 18 に合わせて版を止めている。
+      # - @react-three/fiber 9 / drei 10 は React 19 専用。React 18 では fiber v8 / drei v9 を使う
+      # - three 0.183 以上は fiber v8 の中で THREE.Clock の非推奨警告が出る。
+      #   three は 0.x なので minor が破壊的変更にあたり、上の semver-major の除外では止まらない
+      # - @types/three は three と同じ版にそろえる（ずれると型と実体が食い違う）
+      # 上げるときは React 19 への移行と一緒に、fiber / drei / three をまとめて上げる
+      - dependency-name: 'three'
+        versions: ['>=0.183.0']
+      - dependency-name: '@types/three'
+        versions: ['>=0.183.0']
+      - dependency-name: '@react-three/fiber'
+        versions: ['>=9.0.0']
+      - dependency-name: '@react-three/drei'
+        versions: ['>=10.0.0']
     groups:
       dependencies:
         patterns:

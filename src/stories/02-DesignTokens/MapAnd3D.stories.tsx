@@ -1,4 +1,4 @@
-import { Box, Typography, useMediaQuery } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { alpha, darken, useTheme } from '@mui/material/styles'
 import { useEffect, useRef, useState } from 'react'
 
@@ -8,6 +8,7 @@ import {
   type MapMarkerPalette,
   type VehicleMarkerState,
 } from '@/components/map'
+import { useSpatialReducedMotion } from '@/components/spatial/core'
 import { ToggleButtonGroup } from '@/components/ui/toggle-button'
 import {
   mapCamera,
@@ -22,8 +23,14 @@ import {
   type MapCameraName,
 } from '@/themes/mapTokens'
 import { kazeEasing } from '@/themes/motion'
+import { spatialDecor, spatialLabel } from '@/themes/spatialTokens'
 
 import { DocTable, SectionHeader } from '../_shared/DocComponents'
+import {
+  SPATIAL_STORY_IDS,
+  SpatialSeeAlso,
+  StoryLink,
+} from '../_shared/spatialDocKit'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -34,7 +41,7 @@ const meta: Meta = {
     docs: {
       description: {
         component: [
-          '地図と立体表示（3D）のトークン。単一ソースは `src/themes/mapTokens.ts`。',
+          '地図と立体表示（3D）のトークン。単一ソースは `src/themes/mapTokens.ts`（視点・時間の値は `spatialTokens.ts` を参照している）。',
           '',
           '色のうち状態や種別を表すものはパレットから取る。ここで持つのは、',
           '視点・拡大率・動きの時間・線の太さなど、地図に固有の値。',
@@ -129,7 +136,8 @@ const TRAVELED = ROUTE.split(' ').slice(0, 2).join(' ')
  */
 const CameraDemo = () => {
   const theme = useTheme()
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  // OS の設定と DS の設定（ツールバーの「3D の動き」を含む）の OR
+  const reducedMotion = useSpatialReducedMotion()
   const [view, setView] = useState<MapCameraName>('flat')
   const camera = mapCameraOf(view === 'tilted')
   const duration = mapDuration('tilt', reducedMotion)
@@ -152,7 +160,7 @@ const CameraDemo = () => {
           minHeight: { xs: 280, sm: BOARD.height + 80 },
           display: 'grid',
           placeItems: 'center',
-          perspective: '900px',
+          perspective: `${spatialDecor.perspective}px`,
           overflow: 'hidden',
           borderRadius: 2,
           border: 1,
@@ -252,7 +260,7 @@ const CameraDemo = () => {
                   bottom: 0,
                   px: 1,
                   borderRadius: 1,
-                  fontSize: 12,
+                  fontSize: spatialLabel.minFontPx,
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
                   bgcolor: 'background.paper',
@@ -462,6 +470,14 @@ const code = (text: string) => (
 
 const MapAnd3DPage = () => (
   <Box sx={{ maxWidth: 880 }}>
+    <Typography variant='body2' color='text.secondary' sx={{ mb: 4 }}>
+      地図に固有の値をまとめたページ。視点・動きの時間・当たり判定など、地図と
+      three に共通の 3D の値は{' '}
+      <StoryLink storyId={SPATIAL_STORY_IDS.tokens}>
+        Design Tokens/Spatial
+      </StoryLink>{' '}
+      にあり、ここの mapCamera / mapMotion はそれを参照している。
+    </Typography>
     <Section
       title='視点'
       subtitle='既定は真上。立体は使う人が切り替える。高さで示すデータが無い画面では立体にしない。'>
@@ -635,6 +651,12 @@ const MapAnd3DPage = () => (
         {MARKER_USAGE}
       </Box>
     </Section>
+
+    <SpatialSeeAlso
+      current='mapAnd3D'
+      title='3D の関連ページ'
+      keys={['tokens', 'motionAndDepth', 'design', 'interaction', 'flatAnd3D']}
+    />
   </Box>
 )
 

@@ -581,11 +581,170 @@ const imgWithoutAlt = scanJsxTag(
   (tag) => !/\balt\s*=/.test(tag) && !/\{\s*\.\.\./.test(tag)
 )
 
+// ---------------------------------------------------------------------------
+// 空間（3D）の検出器
+//
+// **どれも「どのファイルに書いても違反」になるものだけを検出する。**
+// この関数は check:rules のほか、MCP の check_rule（コード片だけを受け取る）と
+// Plugin の PostToolUse hook（パスを渡さない）からも、そのまま呼ばれる。
+// 「runtime の外で three を import する」（S01）のように**場所で正誤が変わる
+// もの**をここで検出すると、runtime の中を編集するたびに hook が差し戻す。
+// それは ESLint と check:3d-boundary（パスを知っている側）に任せる。
+//
+// このファイルは MCP の同梱物として単独で配られる（sync-mcp-data.mjs）。
+// 他のモジュールを import すると同梱先で読めなくなるので、表もここに持つ。
+// 単一ソース（scripts/spatial-boundary.mjs）との一致は check:rules が確かめる。
+// ---------------------------------------------------------------------------
+
+/**
+ * drei のうち使わない部品（S02）。
+ * `scripts/spatial-boundary.mjs` の `BANNED_DREI_IMPORTS` と同じ並び。
+ * 食い違えば `pnpm check:rules` が落ちる
+ */
+export const SPATIAL_BANNED_DREI = [
+  'Text',
+  'Text3D',
+  'Environment',
+  'Stage',
+  'Cloud',
+  'Clouds',
+  'useKTX2',
+  'MatcapTexture',
+  'useMatcapTexture',
+  'NormalTexture',
+  'useNormalTexture',
+  'useDetectGPU',
+]
+
+/** 行番号付きで位置を返す */
+const lineOf = (src, index) => src.slice(0, index).split('\n').length
+
+/**
+ * `@react-three/drei` から禁止部品を import している（S02）。
+ * 名前付き import の中を 1 つずつ見る（`Text as Label` の別名も拾う）
+ */
+const bannedDreiImport = (raw) => {
+  const src = stripComments(raw)
+  const hits = []
+  for (const m of src.matchAll(
+    /import\s+(type\s+)?\{([^}]*)\}\s*from\s*['"`]@react-three\/drei['"`]/g
+  )) {
+    // 型だけの import は実行時に何も取りに行かない
+    if (m[1]) continue
+    for (const spec of m[2].split(',')) {
+      const name = spec
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        .trim()
+      if (SPATIAL_BANNED_DREI.includes(name))
+        hits.push({ line: lineOf(src, m.index), text: `drei の ${name}` })
+    }
+  }
+  return hits
+}
+
+/** 視点の上限（S07）。spatialCamera.pitch.max と fovRange の値 */
+const SPATIAL_MAX_PITCH = 60
+const SPATIAL_FOV_RANGE = { min: 30, max: 45 }
+
+/**
+ * 視点の上限を超える指定（S07）。書かれた数値から判るものだけを見る。
+ *
+ * - `maxPitch` が 60 を超える（MapLibre の既定は 60、上限は 85）
+ * - `fov` が 30〜45 の外（`fov={50}` / `fov: 75` のように名前付きで書いたもの。
+ *   `new PerspectiveCamera(75)` の位置引数は拾わない）
+ * - `autoRotate`（OrbitControls の自動回転）を有効にする
+ *
+ * `pitch: 90` のような**名前付きの視点**は拾わない。shape の正射影の
+ * front / side は 90 で正しい（spatialTokens.preset）
+ */
+const cameraBeyondLimits = (raw) => {
+  const src = stripComments(raw)
+  const hits = []
+  for (const m of src.matchAll(
+    /\bmaxPitch\s*[:=]\s*\{?\s*['"`]?(\d+(?:\.\d+)?)/g
+  )) {
+    if (Number(m[1]) > SPATIAL_MAX_PITCH)
+      hits.push({ line: lineOf(src, m.index), text: m[0].trim() })
+  }
+  for (const m of src.matchAll(/\bfov\s*[:=]\s*\{?\s*['"`]?(\d+(?:\.\d+)?)/g)) {
+    const v = Number(m[1])
+    if (v < SPATIAL_FOV_RANGE.min || v > SPATIAL_FOV_RANGE.max)
+      hits.push({ line: lineOf(src, m.index), text: m[0].trim() })
+  }
+  for (const m of src.matchAll(/\bautoRotate\b(\s*[:=]\s*\{?\s*(\w+))?/g)) {
+    // `autoRotate={false}` / `autoRotate: false` は止めている
+    if (m[2] === 'false') continue
+    hits.push({ line: lineOf(src, m.index), text: m[0].trim() })
+  }
+  return hits
+}
+
+/**
+ * 文字を WebGL の中に描く（S10）。drei の Text / Text3D は S02 で拾うので、
+ * ここでは three 本体の文字の形状と書体の読み込みを見る
+ */
+const textInsideWebGL = codeMatcher(
+  /\b(TextGeometry|TextBufferGeometry|FontLoader|TTFLoader)\b/
+)
+
+/**
+ * three の遅延読み込みに `@__PURE__` が無い、または manualChunks を使う（S11）。
+ *
+ * `@__PURE__` はコメントなので、コメントを落とした側では見えない。
+ * 行は保たれるので、`lazy(` のある行とその前の行を原文で見る
+ */
+const lazyWithoutPureOrManualChunks = (raw) => {
+  const src = stripComments(raw)
+  const rawLines = raw.split('\n')
+  const hits = []
+  for (const m of src.matchAll(
+    /\blazy\s*\(\s*(?:async\s*)?\(\s*\)\s*=>\s*import\s*\(\s*(['"`])([^'"`]+)\1/g
+  )) {
+    // runtime（.../three/...）を指すものだけ。three パッケージそのものも含む
+    if (!/(^|\/)three(\/|$)/.test(m[2])) continue
+    const line = lineOf(src, m.index)
+    const near = rawLines.slice(Math.max(0, line - 2), line).join('\n')
+    if (/@__PURE__|#__PURE__/.test(near)) continue
+    hits.push({
+      line,
+      text: `lazy(() => import('${m[2]}')) に @__PURE__ が無い`,
+    })
+  }
+  // 文字列を落とした側で数える（行は保たれるが桁はずれるので、行もこちらで出す）
+  const code = stripLiteralsAndComments(raw)
+  for (const m of code.matchAll(/\bmanualChunks\b/g))
+    hits.push({ line: lineOf(code, m.index), text: 'manualChunks' })
+  return hits
+}
+
+/** 描画を止めない（S12）。frameloop は 'demand' か 'never' */
+const frameloopAlways = (raw) => {
+  const src = stripComments(raw)
+  const hits = []
+  for (const m of src.matchAll(
+    /\b(frameloop\s*[:=]\s*\{?\s*|setFrameloop\s*\(\s*)['"`]always['"`]/g
+  ))
+    hits.push({ line: lineOf(src, m.index), text: m[0].trim() })
+  return hits
+}
+
+/**
+ * ライブラリ既定の視点操作 UI（S13）。DS の ViewControls と見た目・キー割り当て・
+ * 押せる大きさが揃わない
+ */
+const libraryNavigationControl = codeMatcher(/\bNavigationControl\b/)
+
 /**
  * ルール一覧。
  *
  * - `enforcedBy`: 何が破綻を止めるか。`null` は**止めるものが無い**
  * - `detect`: ソースから数える関数。無いものは機械的に測れない
+ * - `scope`: `check:rules` が検出器を当てるファイル（リポジトリからの glob）。
+ *   無ければ既定の対象（src と apps のソース）。既定の外（vite の設定など）を
+ *   見たいときに使う。MCP と hook はパスを持たないので scope を見ない。
+ *   **だから検出器は「どこに書いても違反」のものだけにする**（上の注記）
  */
 export const DS_RULES = [
   // --- コンポーネント ---
@@ -780,6 +939,154 @@ export const DS_RULES = [
     instead: '全周を細い線で囲むか、面の色で区別する',
     enforcedBy: 'check:rules（CI）/ check_rule（MCP）',
     detect: roundedWithThickSideBorder,
+  },
+
+  // --- 空間（3D） ---
+  // 考え方と値は foundations/spatial_design.md（値の表は spatialTokens から生成）
+  {
+    id: 'S01',
+    category: '空間（3D）',
+    forbidden:
+      '`three` / `@react-three/*` / `camera-controls` を `src/components/spatial/three` の外で値として import する',
+    instead:
+      'DS の空間部品（`SceneFrame` / `Columns3D` / `JourneyScene` / `DecorStage` 等）を使う。殻から runtime へは `/* @__PURE__ */ lazy(() => import(...))` だけで繋ぐ',
+    enforcedBy:
+      'ESLint `kaze/spatial-runtime-boundary`（error）/ check:3d-boundary（apps も対象）/ check:3d-bundle（初期チャンク 0 バイト）',
+    detect: null,
+  },
+  {
+    id: 'S02',
+    category: '空間（3D）',
+    forbidden:
+      'drei の `Text` / `Text3D` / `Environment` / `Stage` / `Cloud(s)` / `useKTX2` / `Matcap` / `NormalTexture` / `useDetectGPU`（外部の資産を取りに行く・文字を canvas に焼く）',
+    instead:
+      '文字は DOM（`Label3D`）、光は `KazeLighting`、tier は DS の判定（`useRenderTier`）',
+    enforcedBy:
+      'ESLint `kaze/spatial-no-banned-drei`（error）/ check:rules（CI）/ check_rule（MCP）/ check:3d-render（外部通信 0 件）',
+    detect: bannedDreiImport,
+  },
+  {
+    id: 'S03',
+    category: '空間（3D）',
+    forbidden:
+      '情報の立体（`intent: data`）の既定を立体にする / DOM の等価物（表・一覧・要約）を持たない',
+    instead:
+      '既定は平面。立体は使う人が選ぶ。`SceneFrame` の data は `flat` / `items` / `summary` を必須にしている',
+    enforcedBy:
+      '等価物: `SceneFrame` の型（tsc）。既定の立体: 止めるものなし（レビュー）',
+    detect: null,
+  },
+  {
+    id: 'S04',
+    category: '空間（3D）',
+    forbidden: '高さ（奥行き・大きさ）だけで量を示す',
+    instead:
+      '数値を名札と表に必ず添える。0 は台座、欠損は破線の枠で区別する（`Columns3D` / `useMapColumns` は自動で付ける）',
+    enforcedBy: null,
+    detect: null,
+  },
+  {
+    id: 'S05',
+    category: '空間（3D）',
+    forbidden:
+      '意匠（`intent: decor`）に状態色（成功・警告・エラー・情報・紅）・数値・文字・フォーカス・読み上げ名を持たせる',
+    instead:
+      '意匠は墨・和紙・浅葱と primary の淡色だけ。`aria-hidden` / `pointer-events: none` / tabIndex なし',
+    enforcedBy:
+      '`DecorStage` / `DepthStack` の型（色・children・ラベルの prop が無い。tsc）/ decor 部品のテスト（禁止色・aria-hidden）',
+    detect: null,
+  },
+  {
+    id: 'S06',
+    category: '空間（3D）',
+    forbidden:
+      '作業面（フォーム・表・設定・ダイアログ・地図の中）に意匠を置く / 焦点になる意匠を 1 viewport に 2 つ以上置く',
+    instead:
+      '置いてよい場所の表（`foundations/design_philosophy.md`「空間（3D）の構造」）に限る',
+    enforcedBy:
+      'canvasBudget（WebGL の意匠は同時に 1 つ。超えたら静止画に戻す）。置き場所は止めるものなし（レビュー）',
+    detect: null,
+  },
+  {
+    id: 'S07',
+    category: '空間（3D）',
+    forbidden:
+      'pitch 60° 超 / FOV を 36.87° から変える（30〜45° の外）/ ロール / 回転と傾きの慣性 / 情報の立体の自動回転',
+    instead:
+      '`spatialCamera` / `spatialInertia` を参照し、視点は `clampCamera` で縛る',
+    enforcedBy:
+      '`clampCamera`・`cameraReducer`（DS 部品の中）/ check:rules（書かれた maxPitch・fov・autoRotate）/ check_rule（MCP）',
+    detect: cameraBeyondLimits,
+  },
+  {
+    id: 'S08',
+    category: '空間（3D）',
+    forbidden:
+      '`prefers-reduced-motion` のときに視点の移動・慣性・視差・柱の立ち上がり・意匠の動きを残す',
+    instead:
+      '`spatialDuration(kind, reduced)` で 0ms にし、結果へ直接切り替える。高さ・陰影・遮蔽は残す',
+    enforcedBy:
+      'check:3d-render（reduced で意匠の canvas が無く、切替が即時か）。自前の実装は止めるものなし',
+    detect: null,
+  },
+  {
+    id: 'S09',
+    category: '空間（3D）',
+    forbidden:
+      'ページに埋め込んだ 3D が修飾キーなしのホイール・1 本指のドラッグを奪う（スクロールの乗っ取り）',
+    instead:
+      '協調ジェスチャー（`SceneViewport` の既定）。Ctrl/⌘ + ホイールと 2 本指でだけ動かす',
+    enforcedBy: null,
+    detect: null,
+  },
+  {
+    id: 'S10',
+    category: '空間（3D）',
+    forbidden:
+      '文字を WebGL の中に描く（`TextGeometry` / `FontLoader` / テクスチャに焼いた文字）',
+    instead:
+      '名札は DOM のビルボード（`Label3D`）。12px 以上で、遠くても縮めない',
+    enforcedBy: 'check:rules（CI）/ check_rule（MCP）/ S02 の ESLint',
+    detect: textInsideWebGL,
+  },
+  {
+    id: 'S11',
+    category: '空間（3D）',
+    forbidden:
+      '`manualChunks` で three をまとめる / runtime を静的に、または `@__PURE__` 無しの `lazy()` で読む',
+    instead:
+      "`/* @__PURE__ */ lazy(() => import('../three/scenes/X').then((m) => ({ default: m.X })))`",
+    enforcedBy:
+      'check:3d-boundary（manualChunks・PURE の無い lazy・静的な経路）/ check:3d-bundle / check:rules（CI）/ check_rule（MCP）',
+    detect: lazyWithoutPureOrManualChunks,
+    scope: [
+      'src/**',
+      'apps/*/src/**',
+      'vite.config.ts',
+      'apps/*/vite.config.ts',
+      '.storybook/main.cjs',
+    ],
+  },
+  {
+    id: 'S12',
+    category: '空間（3D）',
+    forbidden: "`frameloop='always'`（操作が無くても描き続ける）",
+    instead:
+      "`frameloop='demand'` と `invalidate()`。意匠は 30fps に間引き、5 秒で `'never'`",
+    enforcedBy:
+      'check:rules（CI）/ check_rule（MCP）/ check:3d-render（静止中に draw が増えない）',
+    detect: frameloopAlways,
+  },
+  {
+    id: 'S13',
+    category: '空間（3D）',
+    forbidden:
+      'アプリに視点・時間・色の直値を持つ / ライブラリ既定の操作 UI（MapLibre の `NavigationControl`）を置く / ロゴを立体にする',
+    instead:
+      '`spatialTokens` / `mapTokens` を参照し、`ViewControls` を置く。ロゴは平面のまま、世界観は基本立体（`spatialWorld`）で出す',
+    enforcedBy:
+      '`NavigationControl`: check:rules（CI）/ check_rule（MCP）。直値とロゴ: 止めるものなし（レビュー）',
+    detect: libraryNavigationControl,
   },
 ]
 
