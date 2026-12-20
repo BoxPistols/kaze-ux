@@ -3,6 +3,8 @@ import { alpha, useTheme } from '@mui/material/styles'
 
 import { motionOf } from '@/themes/motion'
 
+import { SPATIAL_STORY_IDS, StoryLink } from '../_shared/spatialDocKit'
+
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 const meta: Meta = {
@@ -53,8 +55,8 @@ const DesignPhilosophyOverview = () => {
     {
       num: '02',
       title: '最小の構成',
-      description: '画面にあるものは、役割を持つ',
-      details: '装飾は含まない',
+      description: '画面にあるものは、役割を名乗る',
+      details: '情報と意匠を混ぜない。意匠は指定の場所に 1 画面 1 つだけ',
     },
     {
       num: '03',
@@ -335,6 +337,49 @@ const DesignPhilosophyOverview = () => {
             </Grid>
           ))}
         </Grid>
+      </Box>
+
+      {/* 空間（3D）。同じ原則を立体に広げたもの */}
+      <Box
+        component='section'
+        aria-labelledby='philosophy-spatial'
+        sx={{ px: { xs: 1, sm: 2 }, pb: 4 }}>
+        <Typography
+          id='philosophy-spatial'
+          component='h2'
+          sx={{ fontSize: 17, fontWeight: 700, mb: 1 }}>
+          空間（3D）
+        </Typography>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary', mb: 1.5 }}>
+          立体も同じ原則で扱う。情報の立体（data）と意匠の立体（decor）を分け、
+          情報の立体は既定を平面にして、使う人が選んだときだけ立体にする。
+        </Typography>
+        <Box
+          component='ul'
+          sx={{ m: 0, pl: 2.5, fontSize: 14, '& li': { mb: 0.5 } }}>
+          <li>
+            <StoryLink storyId={SPATIAL_STORY_IDS.design}>
+              Spatial Design
+            </StoryLink>
+            ：data と decor、手段の梯子、光と世界観、S 規則
+          </li>
+          <li>
+            <StoryLink storyId={SPATIAL_STORY_IDS.motionAndDepth}>
+              Motion and Depth
+            </StoryLink>
+            ：動きと奥行きは状態を伝える手段
+          </li>
+          <li>
+            <StoryLink storyId={SPATIAL_STORY_IDS.interaction}>
+              Spatial Interaction
+            </StoryLink>{' '}
+            と{' '}
+            <StoryLink storyId={SPATIAL_STORY_IDS.ergonomics}>
+              Spatial Ergonomics
+            </StoryLink>
+            ：入力・操作と人間工学
+          </li>
+        </Box>
       </Box>
     </Box>
   )

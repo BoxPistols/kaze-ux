@@ -40,6 +40,7 @@ import {
   createLightThemeColors,
 } from '../src/themes/colorToken'
 import { createMotionCssVars } from '../src/themes/motion'
+import { createSpatialCssVars } from '../src/themes/spatialTokens'
 
 import type { ColorScheme } from '../src/themes/colorToken'
 
@@ -72,9 +73,10 @@ const out: string[] = [
   ' * Kaze UX — CSS custom properties',
   ' *',
   ' * 生成物です。手で編集しないでください（pnpm export-css で再生成）。',
-  ' * 生成元: src/themes/colorToken.ts, src/themes/motion.ts',
+  ' * 生成元: src/themes/colorToken.ts, src/themes/motion.ts, src/themes/spatialTokens.ts',
   ' *',
-  ' * MUI は不要です。この 1 枚を読み込めば --color-* / --motion-* が使えます。',
+  ' * MUI は不要です。この 1 枚を読み込めば --color-* / --motion-* / --kaze-3d-* が使えます。',
+  ' * --kaze-3d-* の動きに関わる値は prefers-reduced-motion: reduce で 0 になります。',
   ' * ダークは prefers-color-scheme に加えて',
   " * [data-theme='dark'] / [data-mui-color-scheme='dark'] / .dark を見ます。",
   " * 別スキームは [data-kaze-scheme='dracula'] のように指定してください。",
@@ -82,13 +84,21 @@ const out: string[] = [
   '',
 ]
 
-// 既定スキームのライト + モーション（モーションはスキームに依らない）
+// 既定スキームのライト + モーション + 空間（どちらもスキームに依らない）
 out.push(
   block(':root', {
     ...createCssVars(createLightThemeColors(DEFAULT_SCHEME)),
     ...createMotionCssVars(),
+    ...createSpatialCssVars(false),
   })
 )
+out.push('')
+
+// 空間（3D）の動きを、動きを減らす設定では 0 にする。:root の後に出す
+// （同じ詳細度なので、前に出すと上の :root の値に打ち消される）
+out.push('@media (prefers-reduced-motion: reduce) {')
+out.push(block(':root', createSpatialCssVars(true), '  '))
+out.push('}')
 out.push('')
 
 // 既定スキームのダーク（OS 設定）。明示ライトのときは降りる
@@ -167,6 +177,7 @@ writeFileSync(outputPath, formatted, 'utf-8')
 const varCount = Object.keys({
   ...createCssVars(createLightThemeColors(DEFAULT_SCHEME)),
   ...createMotionCssVars(),
+  ...createSpatialCssVars(false),
 }).length
 console.log(`CSS variables exported to: ${outputPath}`)
 console.log(

@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
+import { DsLocaleProvider } from '@/locale/DsLocaleProvider'
+import { EN_MESSAGES } from '@/locale/messages'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, it, expect } from 'vitest'
 
@@ -20,6 +22,9 @@ import { MapPage } from '~/pages/MapPage'
 import { IntegrationsPage } from '~/pages/IntegrationsPage'
 import { SettingsPage } from '~/pages/SettingsPage'
 
+/** アプリと同じ React Router の future フラグ（警告を出さず、本番と同じ挙動で描く） */
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true }
+
 const TestProviders = ({
   children,
   initialEntries = ['/'],
@@ -29,15 +34,20 @@ const TestProviders = ({
 }) => {
   const { theme } = hookUseTheme()
   return (
-    <ThemeProvider theme={theme}>
-      <CalendarSettingsProvider>
-        <SidebarProvider>
-          <MemoryRouter initialEntries={initialEntries}>
-            {children}
-          </MemoryRouter>
-        </SidebarProvider>
-      </CalendarSettingsProvider>
-    </ThemeProvider>
+    // アプリ（App.tsx）と同じく、DS の文言は英語で出す
+    <DsLocaleProvider locale='en'>
+      <ThemeProvider theme={theme}>
+        <CalendarSettingsProvider>
+          <SidebarProvider>
+            <MemoryRouter
+              future={ROUTER_FUTURE}
+              initialEntries={initialEntries}>
+              {children}
+            </MemoryRouter>
+          </SidebarProvider>
+        </CalendarSettingsProvider>
+      </ThemeProvider>
+    </DsLocaleProvider>
   )
 }
 
@@ -69,7 +79,7 @@ describe('SaaS Dashboard Pages - Smoke Tests', () => {
 
   it('renders ProjectDetailPage 404 for missing project', () => {
     renderPage(<ProjectDetailPage />, '/projects/nonexistent', '/projects/:id')
-    expect(screen.getByText('ページが見つかりません')).toBeTruthy()
+    expect(screen.getByText(EN_MESSAGES.notFound.title)).toBeTruthy()
   })
 
   it('renders ProjectFormPage without crashing', () => {

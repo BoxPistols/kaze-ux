@@ -19,6 +19,8 @@ import {
 import { useTheme } from '@mui/material/styles'
 import { useState } from 'react'
 
+import { SPATIAL_STORY_IDS, StoryLink } from '../_shared/spatialDocKit'
+
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 const meta: Meta = {
@@ -710,6 +712,26 @@ const ErgonomicsContent = () => {
           </Grid>
         ))}
       </Grid>
+
+      {/* 3D への続き */}
+      <Box
+        sx={{ mt: 6, pt: 3, borderTop: '1px solid', borderColor: 'divider' }}>
+        <Typography variant='body1' sx={{ fontWeight: 700, mb: 1 }}>
+          立体（3D）の人間工学
+        </Typography>
+        <Typography variant='body1' color='text.secondary'>
+          立体では、見下ろす角度・画角・奥の対象の当たり判定・3D
+          酔いという平面に無い 問題が加わる。続きは{' '}
+          <StoryLink storyId={SPATIAL_STORY_IDS.ergonomics}>
+            Spatial Ergonomics
+          </StoryLink>{' '}
+          と{' '}
+          <StoryLink storyId={SPATIAL_STORY_IDS.interaction}>
+            Spatial Interaction
+          </StoryLink>{' '}
+          にある。
+        </Typography>
+      </Box>
 
       {/* 参考リンク */}
       <Box

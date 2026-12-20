@@ -1,14 +1,18 @@
 /**
- * ヘッダーナビゲーション — タブ切替 + テーマ
+ * ヘッダーナビゲーション — タブ切替 + 表示設定 + テーマ
  */
 import DarkModeIcon from '@mui/icons-material/DarkMode'
 import LightModeIcon from '@mui/icons-material/LightMode'
 import LocalShippingIcon from '@mui/icons-material/LocalShipping'
-import { Box, Typography, useMediaQuery } from '@mui/material'
+import TuneIcon from '@mui/icons-material/Tune'
+import { Box, Popover, Typography, useMediaQuery } from '@mui/material'
+import { useId, useState } from 'react'
 
+import { SpatialPreferences } from '@/components/spatial/core/SpatialPreferences'
 import { AppSwitcher } from '@/components/ui/AppSwitcher'
 import { IconButton } from '@/components/ui/icon-button'
 import { hookUseTheme } from '@/hooks/useTheme'
+import { useDsMessages } from '@/locale/DsLocaleProvider'
 import { ensureContrast } from '@/themes/contrast'
 import { motionOf } from '@/themes/motion'
 
@@ -33,6 +37,13 @@ export const HeaderBar = () => {
 
   const viewMode = useSimulation((s) => s.viewMode)
   const setViewMode = useSimulation((s) => s.setViewMode)
+
+  // 表示設定（動き・立体表示の品質）。地図の立体と意匠の両方に効く
+  const preferencesLabel = useDsMessages().spatial.preferences.title
+  const [preferencesAnchor, setPreferencesAnchor] =
+    useState<HTMLElement | null>(null)
+  const preferencesId = useId()
+  const preferencesOpen = preferencesAnchor !== null
 
   return (
     <Box
@@ -170,6 +181,34 @@ export const HeaderBar = () => {
           )
         })}
       </Box>
+
+      {/* 表示設定 */}
+      <IconButton
+        onClick={(e) => setPreferencesAnchor(e.currentTarget)}
+        tooltip={preferencesLabel}
+        aria-label={preferencesLabel}
+        aria-haspopup='dialog'
+        aria-expanded={preferencesOpen}
+        aria-controls={preferencesOpen ? preferencesId : undefined}
+        size='small'>
+        <TuneIcon sx={{ fontSize: 20 }} />
+      </IconButton>
+      <Popover
+        id={preferencesId}
+        open={preferencesOpen}
+        anchorEl={preferencesAnchor}
+        onClose={() => setPreferencesAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          paper: {
+            role: 'dialog',
+            'aria-label': preferencesLabel,
+            sx: { p: 2, mt: 1 },
+          },
+        }}>
+        <SpatialPreferences />
+      </Popover>
 
       {/* テーマ */}
       <IconButton

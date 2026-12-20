@@ -20,11 +20,15 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import {
+  ContainerView3D,
+  type ContainerPosition,
+} from '@/components/spatial/container'
 import { Button } from '@/components/ui/Button'
 import { FormDialog } from '@/components/ui/dialog'
 import { ICON_SIZE } from '@/components/ui/icon'
@@ -38,11 +42,14 @@ import { ShipmentTable } from './ShipmentTable'
 import { StatusBadge } from './StatusBadge'
 import { VehicleTile } from './VehicleTile'
 
+import type { Shipment } from '~/data/logistics'
+
 import { SHIPMENTS, DRIVERS, HUBS } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
 import { useSimulation } from '~/data/simulation'
 import {
   DEPARTURE_CHECKS,
+  type Departure,
   cargoCautions,
   checkKey,
   checkedCount,
@@ -58,6 +65,11 @@ import {
   urgentPendingShipments,
 } from '~/utils/dispatch'
 import { CAUTION_ICON, DEPARTURE_CHECK_ICON } from '~/utils/iconMeta'
+import {
+  UNPLACED_REASON_LABELS,
+  planLoad,
+  vehicleBayOf,
+} from '~/utils/loadPlan'
 import {
   driverLoad,
   hubCity,
@@ -495,6 +507,11 @@ export const PrepareView = () => {
             </Panel>
           )}
 
+          {/* ── Step 2: 積み付け計画（出発する車両ごと） ── */}
+          {activeStep === 1 && (
+            <LoadPlanPanel departing={departing} shipments={shipments} />
+          )}
+
           {/* ── Step 3: 出発前点検（車両ごと） ── */}
           {activeStep === 2 && (
             <Panel
@@ -889,5 +906,182 @@ export const PrepareView = () => {
         </Box>
       </FormDialog>
     </Box>
+  )
+}
+
+// ── 積み付け計画 ──────────────────────────────────
+
+const LOAD_PLAN_NOTE =
+  '荷台の内寸は車格からの推定値、荷物の寸法は伝票の値です。重い順に奥から詰めた見積もりで、実際の積み方は現場で決めてください。動かした位置はこの画面の中だけに残ります'
+
+/** 車両ごとに動かした位置。計画の上書きで、台帳には書き戻さない */
+type LoadOverrides = Record<string, Record<string, ContainerPosition>>
+
+/**
+ * 出発する車両の積み付けを、伝票の寸法と車格から見積もって見せる。
+ * 出発前の車両は荷物を動かして積み方を試せる（結果は state にだけ持つ）
+ */
+const LoadPlanPanel = ({
+  departing,
+  shipments,
+}: {
+  departing: Departure[]
+  shipments: Shipment[]
+}) => {
+  const [driverId, setDriverId] = useState<string | null>(null)
+  const [overrides, setOverrides] = useState<LoadOverrides>({})
+
+  // 選んだ車両が出発しなくなったら、先頭の車両に戻す
+  const current =
+    departing.find((d) => d.driver.id === driverId) ?? departing[0] ?? null
+  const driver = current?.driver ?? null
+  const bay = driver ? vehicleBayOf(driver.vehicle) : null
+
+  const plan = useMemo(() => {
+    if (!current || !bay) return null
+    return planLoad(
+      current.shipments.map((s) => ({
+        id: s.id,
+        label: s.trackingNo,
+        dimensions: s.dimensions,
+        weight: s.weight,
+      })),
+      {
+        bay,
+        maxLoadWeight: current.driver.maxLoadWeight,
+        // 配車表の「積載」と同じ値で積載率を出す
+        loadWeight: driverLoad(current.driver, shipments, SHIPMENTS),
+      }
+    )
+  }, [current, bay, shipments])
+
+  if (!current || !driver) {
+    return (
+      <Panel title='積み付け計画' sx={{ mt: 6 }}>
+        <Typography
+          sx={{ px: 5, pb: 4, fontSize: 14, color: 'text.secondary' }}>
+          荷物を持つ車両がありません。荷物を割り当てると、車両ごとの積み付けを見積もります
+        </Typography>
+      </Panel>
+    )
+  }
+
+  const moved = overrides[driver.id] ?? {}
+  const items = (plan?.placed ?? []).map((item) =>
+    moved[item.id] ? { ...item, position: moved[item.id] } : item
+  )
+  // 走り出した車両の荷台は動かせない
+  const editable = dutyStatus(driver, shipments) !== 'on_route'
+  const driverOptions = departing.map((d) => ({
+    value: d.driver.id,
+    label: `${d.driver.name}（${d.driver.vehicle}・${d.shipments.length}件）`,
+  }))
+
+  return (
+    <Panel
+      title='積み付け計画'
+      meta={
+        plan ? `重さ ${plan.weightRate}%・容積 ${plan.volumeRate}%` : undefined
+      }
+      description='出発する車両ごとに、荷台へどう積むかを見積もります'
+      action={
+        Object.keys(moved).length > 0 ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={() =>
+              setOverrides((prev) =>
+                Object.fromEntries(
+                  Object.entries(prev).filter(([id]) => id !== driver.id)
+                )
+              )
+            }>
+            見積もりに戻す
+          </Button>
+        ) : undefined
+      }
+      sx={{ mt: 6 }}>
+      <Box
+        sx={{
+          px: 5,
+          pb: 5,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}>
+        <Box sx={{ maxWidth: 360 }}>
+          <CustomSelect
+            label='車両'
+            value={driver.id}
+            options={driverOptions}
+            onChange={(_, value) => setDriverId(String(value))}
+          />
+        </Box>
+        {plan && bay ? (
+          <ContainerView3D
+            key={driver.id}
+            title={`${driver.name}の荷台（${driver.vehicle}）`}
+            titleComponent='h3'
+            bay={bay}
+            items={items}
+            editable={editable}
+            onMove={(id, position) =>
+              setOverrides((prev) => ({
+                ...prev,
+                [driver.id]: { ...prev[driver.id], [id]: position },
+              }))
+            }
+            viewId='sky-kaze-load-plan'
+            estimateNote={LOAD_PLAN_NOTE}
+          />
+        ) : (
+          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            {driver.vehicle} の荷台の寸法が分からないため、見積もれません
+          </Typography>
+        )}
+        {plan && plan.unplaced.length > 0 && (
+          <Box role='group' aria-label='載せきれない荷物'>
+            <Typography
+              component='h4'
+              sx={{ fontSize: 14, fontWeight: 700, mb: 2 }}>
+              載せきれない荷物 {plan.unplaced.length}件
+            </Typography>
+            <Box
+              component='ul'
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+              }}>
+              {plan.unplaced.map((u) => (
+                <Box
+                  component='li'
+                  key={u.id}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 2,
+                    fontSize: 14,
+                  }}>
+                  <StatusBadge
+                    label={UNPLACED_REASON_LABELS[u.reason]}
+                    tone='warning'
+                    icon={<WarningAmberIcon />}
+                  />
+                  <span>{u.label}</span>
+                  <Box component='span' sx={{ color: 'text.secondary' }}>
+                    {u.weight.toLocaleString()} kg
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        )}
+      </Box>
+    </Panel>
   )
 }

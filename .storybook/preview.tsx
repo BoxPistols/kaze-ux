@@ -8,12 +8,19 @@ import { ThemeProvider } from '@mui/material/styles'
 import { useEffect, useMemo, useRef } from 'react'
 import { useGlobals } from 'storybook/preview-api'
 
+import { SpatialSettingsProvider } from '../src/components/spatial/core/SpatialSettingsProvider'
 import { ChatSupport } from '../src/components/ui/ChatSupport/ChatSupport'
 import { COLOR_SCHEME_STORAGE_KEY } from '../src/themes/colorToken'
-import { lightTheme, createDarkTheme } from '../src/themes/theme'
+import {
+  lightTheme,
+  createDarkTheme,
+  createLightTheme,
+} from '../src/themes/theme'
 import { initGa } from '../src/utils/ga'
 
+import type { SpatialMotionSetting } from '../src/components/spatial/core/spatialSettings'
 import type { ColorScheme } from '../src/themes/colorToken'
+import type { RenderTier } from '../src/types/spatial'
 import type { Preview, StoryFn, StoryContext } from '@storybook/react-vite'
 
 import '../src/index.css'
@@ -38,7 +45,9 @@ const updateLocalStorage = (mode: string) => {
 
 /**
  * テーマセレクタの値からモードとスキームを解析する
- * 形式: "light" | "dark-dracula" | "dark-kaze"
+ * 形式: "light" | "light-dracula" | "dark-dracula" | "dark-kaze"
+ * （light-<scheme> はツールバーには出さないが、URL の globals で指定できる。
+ *   check:3d-render が 6 テーマを測るのに使う）
  */
 const parseThemeValue = (
   value: string
@@ -47,8 +56,27 @@ const parseThemeValue = (
     const scheme = value.replace('dark-', '') as ColorScheme
     return { mode: 'dark', scheme }
   }
+  if (value.startsWith('light-')) {
+    const scheme = value.replace('light-', '') as ColorScheme
+    return { mode: 'light', scheme }
+  }
   return { mode: 'light', scheme: 'kaze' }
 }
+
+/** ツールバーの「3D の段」。auto は端末から決める（上書きしない） */
+const SPATIAL_TIER_VALUES: readonly RenderTier[] = [
+  'high',
+  'medium',
+  'low',
+  'off',
+]
+
+const parseSpatialTier = (value: unknown): RenderTier | null =>
+  SPATIAL_TIER_VALUES.find((tier) => tier === value) ?? null
+
+/** ツールバーの「3D の動き」。system は利用者の設定と OS に従う */
+const parseSpatialMotion = (value: unknown): SpatialMotionSetting | null =>
+  value === 'reduce' ? 'reduce' : null
 
 const Decorator = (Story: StoryFn, context: StoryContext) => {
   const [globals] = useGlobals()
@@ -63,7 +91,8 @@ const Decorator = (Story: StoryFn, context: StoryContext) => {
   const isFirstMount = useRef(true)
 
   const muiTheme = useMemo(() => {
-    return mode === 'dark' ? createDarkTheme(scheme) : lightTheme
+    if (mode === 'dark') return createDarkTheme(scheme)
+    return scheme === 'kaze' ? lightTheme : createLightTheme(scheme)
   }, [mode, scheme])
 
   // 背景色だけ文字列として取得（useEffectの依存配列にオブジェクト参照を入れない）
@@ -151,23 +180,33 @@ const Decorator = (Story: StoryFn, context: StoryContext) => {
   // 使い方: meta の parameters に `disableDecoratorChat: true` を設定する。
   const disableDecoratorChat = context.parameters?.disableDecoratorChat === true
 
+  // 3D の段と動きはツールバーで固定できる。docs では 1 画面に立体が並ぶので、
+  // 押すまで WebGL を起動しない（canvas を一度に作らせない）
+  const spatialTier = parseSpatialTier(globals.spatialTier)
+  const spatialMotion = parseSpatialMotion(globals.spatialMotion)
+
   return (
     <EmotionThemeProvider theme={muiTheme}>
       <ThemeProvider theme={muiTheme}>
         <CacheProvider value={cache}>
           <CssBaseline />
-          <div
-            style={{ padding: noPadding ? 0 : '1rem' }}
-            onClick={(e) => {
-              // blockLinks が有効なストーリーのみリンク遷移を防止
-              if (!context.parameters.blockLinks) return
-              const target = (e.target as HTMLElement).closest('a')
-              if (target && target.getAttribute('href')) {
-                e.preventDefault()
-              }
-            }}>
-            <Story {...context} />
-          </div>
+          <SpatialSettingsProvider
+            docsClickToStart={context.viewMode === 'docs'}
+            tierOverride={spatialTier}
+            motionOverride={spatialMotion}>
+            <div
+              style={{ padding: noPadding ? 0 : '1rem' }}
+              onClick={(e) => {
+                // blockLinks が有効なストーリーのみリンク遷移を防止
+                if (!context.parameters.blockLinks) return
+                const target = (e.target as HTMLElement).closest('a')
+                if (target && target.getAttribute('href')) {
+                  e.preventDefault()
+                }
+              }}>
+              <Story {...context} />
+            </div>
+          </SpatialSettingsProvider>
           {context.viewMode !== 'docs' && !disableDecoratorChat && (
             <ChatSupport currentStory={currentStory} />
           )}
@@ -223,12 +262,15 @@ const preview: Preview = {
             'For Designers',
             'Component Development',
             'Ergonomics',
+            // 3D の操作と人間工学は Ergonomics の続きとして読む
+            'Spatial Interaction',
+            'Spatial Ergonomics',
             'HTML CSS Basics',
             'CSS Reference',
             '*',
           ],
           'Design Philosophy',
-          ['Overview', 'Technical Stack', '*'],
+          ['Overview', 'Technical Stack', 'Spatial Design', '*'],
           'Design Tokens',
           [
             'Token Overview',
@@ -239,6 +281,7 @@ const preview: Preview = {
             'Breakpoints',
             'Motion',
             'Map and 3D',
+            'Spatial',
             'Iconography',
             'Dark Mode',
             'Accessibility',
@@ -253,6 +296,8 @@ const preview: Preview = {
             'Form',
             ['*', ['Docs', '*']],
             'Maps',
+            ['*', ['Docs', '*']],
+            'Spatial',
             ['*', ['Docs', '*']],
             '*',
           ],
@@ -282,6 +327,37 @@ const preview: Preview = {
           { value: 'light', title: 'Light' },
           { value: 'dark-dracula', title: 'Dark (Dracula)' },
           { value: 'dark-kaze', title: 'Dark (Kaze)' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+    spatialTier: {
+      name: '3D の段',
+      description:
+        '立体（WebGL）の描画の段を固定する。auto は端末の力から決める（?3d= と同じ）',
+      defaultValue: 'auto',
+      toolbar: {
+        icon: 'component',
+        items: [
+          { value: 'auto', title: '3D: auto（端末から決める）' },
+          { value: 'high', title: '3D: high' },
+          { value: 'medium', title: '3D: medium' },
+          { value: 'low', title: '3D: low（意匠は CSS）' },
+          { value: 'off', title: '3D: off（平面・静止画）' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+    spatialMotion: {
+      name: '3D の動き',
+      description:
+        '視点の移動・柱の立ち上がり・意匠の動き。reduce は OS の設定に関わらず動きを省く',
+      defaultValue: 'system',
+      toolbar: {
+        icon: 'play',
+        items: [
+          { value: 'system', title: '動き: 端末の設定に従う' },
+          { value: 'reduce', title: '動き: 減らす' },
         ],
         dynamicTitle: true,
       },

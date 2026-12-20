@@ -27,11 +27,31 @@ import {
   mapCamera,
   mapColumn,
   mapGround,
+  mapHillshadeShadow,
   mapMarker,
   mapMotion,
   mapRoute,
   mapZoom,
 } from '../src/themes/mapTokens'
+import {
+  spatialBreakpoint,
+  spatialCamera,
+  spatialDecor,
+  spatialDepth,
+  spatialEmphasis,
+  spatialHit,
+  spatialInertia,
+  spatialInput,
+  spatialKeymap,
+  spatialLabel,
+  spatialLight,
+  spatialMaterial,
+  spatialMotion,
+  spatialShade,
+  spatialShadow,
+  spatialTier,
+  spatialWorld,
+} from '../src/themes/spatialTokens'
 
 import type { ColorSet, ThemeColors } from '../src/themes/colorToken'
 
@@ -121,11 +141,14 @@ const containerMaxWidth = { standard: 1280, narrow: 960, wide: 1600 }
 // --- DTCG トークン構築 ---
 
 type TokenValue = {
-  $value: string | number
+  $value: string | number | boolean
   $type: string
   $description?: string
 }
-type TokenGroup = { [key: string]: TokenValue | TokenGroup }
+// $description（グループの説明）も同じ階層に置けるようにする
+type TokenGroup = {
+  [key: string]: TokenValue | TokenGroup | string | undefined
+}
 
 const colorToken = (value: string, description?: string): TokenValue => ({
   $value: value,
@@ -451,6 +474,10 @@ const buildMapTokens = (): TokenGroup => {
       light: colorToken(mapGround.light, 'タイルの下に敷く地の色（light）'),
       dark: colorToken(mapGround.dark, 'タイルの下に敷く地の色（dark）'),
     },
+    hillshadeShadow: {
+      light: colorToken(mapHillshadeShadow.light, '起伏の陰の色（light）'),
+      dark: colorToken(mapHillshadeShadow.dark, '起伏の陰の色（dark）'),
+    },
     camera: {
       flat: {
         pitch: num(mapCamera.flat.pitch, '真上から。既定の視点'),
@@ -490,6 +517,11 @@ const buildMapTokens = (): TokenGroup => {
     },
     column: {
       opacity: num(mapColumn.opacity, '量を高さで示す柱の濃さ'),
+      footprint: {
+        radiusKm: num(mapColumn.footprint.radiusKm, '柱の足元の半径（km）'),
+        baseM: num(mapColumn.footprint.baseM, '0 件でも残す台座の高さ（m）'),
+        stepM: num(mapColumn.footprint.stepM, '1 件ぶんの高さ（m）'),
+      },
     },
     marker: {
       size: dimensionToken(mapMarker.size, '対象のマーカー。指で押せる大きさ'),
@@ -517,6 +549,350 @@ const buildMapTokens = (): TokenGroup => {
   }
 }
 
+// 空間（3D）。spatialTokens.ts が単一ソース。
+// 色はパレットや地図の色への別名参照（{color.light.…}）にして、値を写さない
+const buildSpatialTokens = (): TokenGroup => {
+  const num = (value: number, description?: string): TokenValue => ({
+    $value: value,
+    $type: 'number',
+    ...(description ? { $description: description } : {}),
+  })
+  const deg = (value: number, description: string): TokenValue =>
+    num(value, `${description}（度）`)
+  const ms = (value: number, description: string): TokenValue => ({
+    $value: `${value}ms`,
+    $type: 'duration',
+    $description: description,
+  })
+  const str = (value: string, description?: string): TokenValue => ({
+    $value: value,
+    $type: 'other',
+    ...(description ? { $description: description } : {}),
+  })
+  const bool = (value: boolean, description: string): TokenValue => ({
+    $value: value,
+    $type: 'boolean',
+    $description: description,
+  })
+  const alias = (path: string, description: string): TokenValue =>
+    colorToken(`{${path}}`, description)
+  const range = (r: { min: number; max: number }, description: string) => ({
+    min: num(r.min, `${description}の下限`),
+    max: num(r.max, `${description}の上限`),
+  })
+  const preset = (
+    p: { pitch: number; bearing: number },
+    description: string
+  ) => ({
+    $description: description,
+    pitch: deg(p.pitch, '見下ろす角度'),
+    bearing: deg(p.bearing, '向き'),
+  })
+  const { preset: P } = spatialCamera
+
+  return {
+    $description:
+      '空間（3D）。data（情報）は既定が真上・無照明、decor（意匠）は 1 画面 1 つ',
+    camera: {
+      fov: deg(spatialCamera.fov, '縦の画角。固定'),
+      fovRange: range(spatialCamera.fovRange, '画角の許容範囲'),
+      roll: deg(spatialCamera.roll, 'ロール。常に 0'),
+      pitch: range(spatialCamera.pitch, '見下ろす角度'),
+      orbit: {
+        pitch: range(spatialCamera.orbit.pitch, '物を回すときの見下ろす角度'),
+        bearingFromHome: deg(
+          spatialCamera.orbit.bearingFromHome,
+          '既定の向きから回せる幅'
+        ),
+        distance: range(spatialCamera.orbit.distance, '外接半径に対する距離'),
+        orthoZoom: range(spatialCamera.orbit.orthoZoom, '正射影の拡大率'),
+      },
+      bearingSnap: deg(spatialCamera.bearingSnap, '北へ吸着する幅'),
+      zoom: range(spatialCamera.zoom, '地図の拡大率'),
+      preset: {
+        top: preset(P.top, '真上。data の既定'),
+        oblique: preset(P.oblique, '浅い斜め'),
+        tilted: preset(P.tilted, '地図の立体表示'),
+        iso: preset(P.iso, '等角に近い斜め'),
+        front: preset(P.front, '正面。shape の正射影のみ'),
+        side: preset(P.side, '側面。shape の正射影のみ'),
+        hero: preset(P.hero, 'decor の既定'),
+      },
+      projection: Object.fromEntries(
+        Object.entries(spatialCamera.projection).map(([k, v]) => [k, str(v)])
+      ),
+    },
+    motion: {
+      focus: ms(spatialMotion.focus, '選んだ対象へ寄る'),
+      reset: ms(spatialMotion.reset, '既定の視点へ戻る'),
+      tilt: ms(spatialMotion.tilt, '真上と立体を切り替える'),
+      rise: ms(spatialMotion.rise, '柱が立ち上がる'),
+      riseStagger: ms(spatialMotion.riseStagger, '柱をずらして立てる間隔'),
+      sink: ms(spatialMotion.sink, '柱が沈む'),
+      flatten: ms(spatialMotion.flatten, '立体から平面へ戻る'),
+      follow: ms(spatialMotion.follow, '動く対象に付いていく 1 回分'),
+      flyMax: ms(spatialMotion.flyMax, '自動の視点移動の上限'),
+      crossfade: ms(
+        spatialMotion.crossfade,
+        '遠回りの代わりに溶かして切り替える'
+      ),
+      crossfadeAboveDeg: deg(
+        spatialMotion.crossfadeAboveDeg,
+        'これを超える回転は crossfade にする'
+      ),
+      journeyIntro: ms(spatialMotion.journeyIntro, '道のりの最初の見せ方'),
+      exitRatio: num(spatialMotion.exitRatio, '退出は出現の何倍か'),
+      maxRotateSpeed: num(
+        spatialMotion.maxRotateSpeed,
+        '自動の回転の上限（°/s）'
+      ),
+      maxPitchSpeed: num(
+        spatialMotion.maxPitchSpeed,
+        '自動の傾きの上限（°/s）'
+      ),
+    },
+    inertia: {
+      pan: {
+        maxSpeed: num(spatialInertia.pan.maxSpeed, 'px/s'),
+        deceleration: num(spatialInertia.pan.deceleration, 'px/s²'),
+        linearity: num(spatialInertia.pan.linearity),
+        maxDuration: ms(spatialInertia.pan.maxDuration, '慣性の上限'),
+        easing: {
+          $value: spatialInertia.pan.easing,
+          $type: 'cubicBezier',
+        },
+      },
+      rotate: str('none', '回転に慣性を付けない'),
+      pitch: str('none', '傾きに慣性を付けない'),
+      wheelZoomSmoothing: ms(
+        spatialInertia.wheelZoomSmoothing,
+        'ホイールの拡大を滑らかにする'
+      ),
+    },
+    input: {
+      pointerSlop: {
+        mouse: dimensionToken(
+          spatialInput.pointerSlop.mouse,
+          'マウスのドラッグ開始'
+        ),
+        touch: dimensionToken(
+          spatialInput.pointerSlop.touch,
+          '指のドラッグ開始'
+        ),
+      },
+      longPress: ms(spatialInput.longPress, '長押し'),
+      cooperative: {
+        embedded: bool(spatialInput.cooperative.embedded, '埋め込み時'),
+        fullscreen: bool(spatialInput.cooperative.fullscreen, '全画面時'),
+        hint: ms(spatialInput.cooperative.hintMs, '案内を出す時間'),
+      },
+      edgePan: {
+        zone: dimensionToken(spatialInput.edgePan.zone, '端の領域'),
+        maxSpeed: num(spatialInput.edgePan.maxSpeed, 'px/s'),
+      },
+      wheelZoomRate: num(spatialInput.wheelZoomRate, 'ホイール 1px の拡大率'),
+    },
+    keymap: {
+      map: {
+        panStep: dimensionToken(spatialKeymap.map.panStep, '矢印で動かす量'),
+        bearingStep: deg(spatialKeymap.map.bearingStep, 'Shift + ←→ で回す量'),
+        pitchStep: deg(spatialKeymap.map.pitchStep, 'Shift + ↑↓ で傾ける量'),
+      },
+      orbit: {
+        rotateStep: deg(spatialKeymap.orbit.rotateStep, '←→ で回す量'),
+        pitchStep: deg(spatialKeymap.orbit.pitchStep, '↑↓ で傾ける量'),
+        panStep: dimensionToken(
+          spatialKeymap.orbit.panStep,
+          'Shift + 矢印で動かす量'
+        ),
+      },
+      zoomStep: num(spatialKeymap.zoom.step, '+ / - の段数'),
+    },
+    hit: {
+      fine: dimensionToken(spatialHit.fine, 'マウス・ペンで押せる大きさ'),
+      coarse: dimensionToken(spatialHit.coarse, '指で押せる大きさ'),
+      disambiguateGap: dimensionToken(
+        spatialHit.disambiguateGap,
+        'これ以内の候補は選び直させる'
+      ),
+      offscreenInset: dimensionToken(
+        spatialHit.offscreen.edgeInset,
+        '画面外の印の余白'
+      ),
+      offscreenSize: dimensionToken(
+        spatialHit.offscreen.size,
+        '画面外の印の大きさ'
+      ),
+    },
+    label: {
+      minFont: dimensionToken(spatialLabel.minFontPx, '名札の文字の下限'),
+      numberFont: dimensionToken(spatialLabel.numberFontPx, '数値の文字'),
+      halo: dimensionToken(spatialLabel.haloPx, '縁取り'),
+      minContrast: num(spatialLabel.minContrast, 'コントラストの下限'),
+      maxSkew: deg(spatialLabel.maxSkewDeg, '名札を傾けてよい上限'),
+      maxLabels: num(spatialLabel.maxLabels, '同時に出す名札の上限'),
+    },
+    emphasis: {
+      hoverOutline: num(
+        spatialEmphasis.hover.outline,
+        'ホバーの輪郭（浮かせない）'
+      ),
+      selectedOutline: num(spatialEmphasis.selected.outline, '選択の輪郭'),
+      tooltipDelay: ms(spatialEmphasis.tooltipDelay, '補足を出すまで'),
+      occludedOpacity: num(
+        spatialEmphasis.occluded.opacity,
+        '隠れた部分の輪郭'
+      ),
+      occluderFade: num(spatialEmphasis.occluderFade, '手前の物体を薄める濃さ'),
+    },
+    shade: {
+      top: num(spatialShade.top, '上面の係数（data は無照明）'),
+      sideLit: num(spatialShade.sideLit, '光の側の側面'),
+      sideShade: num(spatialShade.sideShade, '影の側の側面'),
+    },
+    light: {
+      $description: 'decor のみ。data は無照明',
+      key: {
+        azimuth: deg(spatialLight.key.azimuth, '主光の方位'),
+        elevation: deg(spatialLight.key.elevation, '主光の仰角'),
+        intensityLight: num(spatialLight.key.intensity.light, 'ライトの強さ'),
+        intensityDark: num(spatialLight.key.intensity.dark, 'ダークの強さ'),
+        color: colorToken(
+          spatialLight.key.color,
+          '和紙（kazeTokens.color.washi）'
+        ),
+      },
+      fill: {
+        azimuth: deg(spatialLight.fill.azimuth, '補助光の方位'),
+        elevation: deg(spatialLight.fill.elevation, '補助光の仰角'),
+        intensity: num(spatialLight.fill.intensity, '補助光の強さ'),
+      },
+      rim: {
+        azimuth: deg(spatialLight.rim.azimuth, '縁の光の方位'),
+        elevation: deg(spatialLight.rim.elevation, '縁の光の仰角'),
+        intensityLight: num(spatialLight.rim.intensity.light, 'ライトの強さ'),
+        intensityDark: num(spatialLight.rim.intensity.dark, 'ダークの強さ'),
+        colorLight: alias('color.light.primary.light', '縁の光の色（light）'),
+        colorDark: alias('color.dark.primary.light', '縁の光の色（dark）'),
+      },
+      hemisphere: {
+        intensityLight: num(spatialLight.hemisphere.intensity.light, 'ライト'),
+        intensityDark: num(spatialLight.hemisphere.intensity.dark, 'ダーク'),
+        skyLight: alias('color.light.background.default', '空（light）'),
+        skyDark: alias('color.dark.background.default', '空（dark）'),
+        groundLight: alias('map.ground.light', '地（light）'),
+        groundDark: alias('map.ground.dark', '地（dark）'),
+      },
+      ambientMin: num(spatialLight.ambientMin, '環境光の下限'),
+      toneMappingDecor: str(spatialLight.toneMapping.decor),
+      toneMappingData: str(spatialLight.toneMapping.data),
+    },
+    shadow: {
+      castOpacityLight: num(
+        spatialShadow.cast.opacity.light,
+        '落ち影（light）'
+      ),
+      castOpacityDark: num(spatialShadow.cast.opacity.dark, '落ち影（dark）'),
+      castColorLight: colorToken(
+        `rgb(${spatialShadow.cast.rgb.light})`,
+        '影の色（kazeTokens.shadowRgb。elevation と共有）'
+      ),
+      castColorDark: colorToken(
+        `rgb(${spatialShadow.cast.rgb.dark})`,
+        '影の色（dark）'
+      ),
+      mapSize: {
+        high: num(spatialShadow.cast.mapSize.high),
+        medium: num(spatialShadow.cast.mapSize.medium),
+        low: num(spatialShadow.cast.mapSize.low, 'low は落ち影を描かない'),
+      },
+      contactOpacityLight: num(
+        spatialShadow.contact.opacity.light,
+        '接地影（light）'
+      ),
+      contactOpacityDark: num(
+        spatialShadow.contact.opacity.dark,
+        '接地影（dark）'
+      ),
+      contactBlurRatio: num(spatialShadow.contact.blurRatio, 'ぼかし ÷ 浮き'),
+    },
+    material: {
+      washiRoughness: num(spatialMaterial.washi.roughness, '和紙'),
+      sumiRoughness: num(spatialMaterial.sumi.roughness, '墨（輪郭を伴う）'),
+      kasumiOpacity: range(spatialMaterial.kasumi.opacity, '霞の不透明度'),
+      maxMetalness: num(spatialMaterial.maxMetalness, '金属感の上限'),
+    },
+    depth: {
+      layer: Object.fromEntries(
+        Object.entries(spatialDepth.layer).map(([k, v]) => [k, num(v)])
+      ),
+      fogNear: num(
+        spatialDepth.fog.near,
+        '霧の始まり（シーン半径の倍率、decor のみ）'
+      ),
+      fogFar: num(spatialDepth.fog.far, '霧の終わり'),
+      fogMaxOpacity: num(spatialDepth.fog.maxOpacity, '霧の濃さの上限'),
+      dofDecorMaxBlur: dimensionToken(
+        spatialDepth.dof.decorMaxBlurPx,
+        'decor の背景のぼかしの上限（data は使わない）'
+      ),
+    },
+    decor: {
+      perspective: dimensionToken(
+        spatialDecor.perspective,
+        'CSS の perspective'
+      ),
+      tiltText: deg(spatialDecor.tiltText, '文字を載せた面の傾き'),
+      tiltArt: deg(spatialDecor.tiltArt, '絵だけの面の傾き'),
+      lift: dimensionToken(spatialDecor.lift, '浮かせる量'),
+      layerGap: dimensionToken(spatialDecor.layerGap, '層どうしの奥行き'),
+      return: ms(spatialDecor.returnMs, '元へ戻る時間'),
+      parallaxPointer: dimensionToken(
+        spatialDecor.parallax.pointerPx,
+        'ポインタの視差'
+      ),
+      parallaxScroll: num(
+        spatialDecor.parallax.scrollRatio,
+        'スクロールの視差'
+      ),
+      maxRotate: num(spatialDecor.maxRotateDegPerSec, '回転の上限（°/s）'),
+      minLoop: ms(spatialDecor.minLoopMs, '1 周期の下限'),
+      autoStop: ms(spatialDecor.autoStopMs, '自動で止めるまで'),
+      maxPerViewport: num(spatialDecor.maxPerViewport, '1 viewport に置ける数'),
+      behindTextMaxOpacity: num(
+        spatialDecor.behindTextMaxOpacity,
+        '文字の背後の不透明度の上限'
+      ),
+      fps: num(spatialDecor.fps, '間引いた描画'),
+    },
+    tier: {
+      ...Object.fromEntries(
+        Object.entries(spatialTier.tiers).map(([k, v]) => [
+          k,
+          {
+            dprMax: num(v.dprMax),
+            data: str(v.data),
+            decor: str(v.decor),
+          },
+        ])
+      ),
+      downgradeMinFps: num(
+        spatialTier.downgrade.minFps,
+        'これを下回り続けたら格下げ'
+      ),
+      downgradeSustain: ms(spatialTier.downgrade.sustainMs, '下回り続ける時間'),
+      maxLiveContexts: num(spatialTier.maxLiveContexts, '同時に生かす canvas'),
+    },
+    world: Object.fromEntries(
+      Object.entries(spatialWorld).map(([k, v]) => [k, str(v, '基本立体')])
+    ),
+    flatBelow: dimensionToken(
+      spatialBreakpoint.flatBelowPx,
+      'これ未満の幅では平面で描く'
+    ),
+  }
+}
+
 const tokens = {
   $schema: 'https://design-tokens.github.io/community-group/format/',
   $description: 'Kaze UX Design System - Design Tokens',
@@ -541,6 +917,7 @@ const tokens = {
     },
   },
   map: buildMapTokens(),
+  spatial: buildSpatialTokens(),
   component: buildComponentTokens(),
 }
 

@@ -1,11 +1,16 @@
 /**
  * 初回ロード時のガイダンスオーバーレイ
  * 一度でも再生したら永久に非表示（一時停止で再表示しない）
+ *
+ * 案内の上に物流の世界観の意匠（DepthStack 'logistics'）を 1 つだけ置く。
+ * 意匠は情報を持たない（取り除いても案内の文は変わらない）
  */
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import { Box, Typography } from '@mui/material'
 import { useEffect, useRef } from 'react'
 
+import { DepthStack } from '@/components/spatial/decor/DepthStack'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { elevation } from '@/themes/elevation'
 import { kazeDuration, kazeEasing } from '@/themes/motion'
 
@@ -15,6 +20,7 @@ import { MONITOR_LAYER, SHORT_LANDSCAPE_QUERY } from '~/utils/panelStyles'
 export const WelcomeOverlay = () => {
   const isPlaying = useSimulation((s) => s.isPlaying)
   const hasPlayedRef = useRef(false)
+  const reducedMotion = useReducedMotion()
 
   useEffect(() => {
     if (isPlaying) hasPlayedRef.current = true
@@ -42,30 +48,42 @@ export const WelcomeOverlay = () => {
       <Box
         sx={{
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
-          gap: 2,
+          gap: 1,
           px: 5,
-          py: 3,
+          pt: 2,
+          pb: 3,
           mx: 3,
           borderRadius: 3,
           bgcolor: 'background.paper',
           border: 1,
           borderColor: 'divider',
           boxShadow: (theme) => theme.shadows[elevation.overlay],
-          animation: `fadeIn ${kazeDuration.scene}ms ${kazeEasing.enter}`,
+          // 動きを減らす設定（OS とアプリ内の表示設定）では現れる動きを省く
+          animation: reducedMotion
+            ? 'none'
+            : `fadeIn ${kazeDuration.scene}ms ${kazeEasing.enter}`,
           '@keyframes fadeIn': {
             from: { opacity: 0, transform: 'translateY(8px)' },
             to: { opacity: 1, transform: 'translateY(0)' },
           },
-          '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         }}>
-        <PlayArrowIcon
-          sx={{ color: 'text.secondary', fontSize: 22 }}
-          aria-hidden='true'
+        {/* 高さの無い横向きの画面では、地図を残すために意匠を外す */}
+        <DepthStack
+          scene='logistics'
+          size='page'
+          sx={{ [`@media ${SHORT_LANDSCAPE_QUERY}`]: { display: 'none' } }}
         />
-        <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
-          下の再生ボタンで配送を開始します
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <PlayArrowIcon
+            sx={{ color: 'text.secondary', fontSize: 22 }}
+            aria-hidden='true'
+          />
+          <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+            下の再生ボタンで配送を開始します
+          </Typography>
+        </Box>
       </Box>
     </Box>
   )

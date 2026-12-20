@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { BRAND_BLUE, createLightThemeColors } from '../src/themes/colorToken'
+import { spatialCamera, spatialDecor } from '../src/themes/spatialTokens'
 import { theme } from '../src/themes/theme'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -82,6 +83,26 @@ const checks: Check[] = [
     what: '角丸スケール',
     claimed: radiusClaim,
     actual: radiusActual,
+  },
+  // 3D の行。3 つとも「上限を超えると酔う・読めない」値で、AI が素の three の
+  // 既定（FOV 50 / 75、pitch 85）で書き始めないよう Quick Reference に置いている
+  {
+    what: '3D の pitch 上限 (spatialCamera.pitch.max)',
+    claimed: claim(/\*\*3D\*\*:.*?pitch ≤ (\d+(?:\.\d+)?)°/),
+    actual: String(spatialCamera.pitch.max),
+  },
+  {
+    what: '3D の FOV (spatialCamera.fov)',
+    claimed: claim(/\*\*3D\*\*:.*?FOV = (\d+(?:\.\d+)?)°/),
+    actual: String(spatialCamera.fov),
+  },
+  {
+    what: '意匠の動きの自動停止 (spatialDecor.autoStopMs)',
+    claimed: (() => {
+      const sec = claim(/\*\*3D\*\*:.*?意匠の動きは (\d+(?:\.\d+)?) 秒で停止/)
+      return sec === null ? null : String(Number(sec) * 1000)
+    })(),
+    actual: String(spatialDecor.autoStopMs),
   },
 ]
 

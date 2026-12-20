@@ -64,6 +64,9 @@ const config = {
     return `${analytics}${head}`
   },
   async viteFinal(config, { configType }) {
+    // spatial-boundary.mjs は ESM なので動的 import で読む（このファイルは CJS）
+    const { THREE_DEDUPE, THREE_OPTIMIZE_DEPS } =
+      await import('../scripts/spatial-boundary.mjs')
     // 環境変数を明示的に読み込む（.envファイルから）
     const freshEnv = loadEnv(configType, path.resolve(__dirname, '..'), 'VITE_')
 
@@ -73,7 +76,13 @@ const config = {
         alias: {
           '@': path.resolve(__dirname, '../src'),
         },
+        // three が 2 つ読み込まれると instanceof と描画が壊れる。1 つに寄せる
+        dedupe: THREE_DEDUPE,
       },
+      // manualChunks は使わない（禁止。pnpm check:3d-boundary が止める）。
+      // three を 1 チャンクにまとめると preview の入口から静的に import され、
+      // 3D を使わない story でも three を読み込むことになる
+      //
       // esbuild の target を esnext に上げて、
       // Storybook が注入する supported overrides (destructuring 強制降格) を回避
       build: {
@@ -85,7 +94,11 @@ const config = {
       // `storybook dev` が数千件のエラーで起動に失敗する。
       // @ai-sdk/gateway は addon-mcp ではなく本体依存の ai から来る
       // （`pnpm why @ai-sdk/gateway` で ai 6.x → @ai-sdk/gateway の 1 経路のみ）
+      //
+      // three 系も最初から事前バンドルに入れる。3D の story を開いた時点で
+      // 発見されると、dev サーバーが依存を組み直して preview を再読み込みする
       optimizeDeps: {
+        include: THREE_OPTIMIZE_DEPS,
         esbuildOptions: {
           target: 'esnext',
           supported: { destructuring: true },

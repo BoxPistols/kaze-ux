@@ -116,7 +116,11 @@
     "check:shortcuts": "node scripts/check-storybook-shortcuts.mjs",
     "check:skills": "node scripts/check-skills.mjs",
     "sync:mcp-data": "node scripts/sync-mcp-data.mjs",
-    "check:mcp-package": "node scripts/check-mcp-package.mjs"
+    "check:mcp-package": "node scripts/check-mcp-package.mjs",
+    "check:3d-boundary": "node scripts/check-3d-boundary.mjs",
+    "check:3d-bundle": "node scripts/check-3d-bundle.mjs",
+    "check:3d-render": "node scripts/check-3d-render.mjs",
+    "export-spatial-doc": "tsx scripts/export-spatial-doc.ts"
   },
   "peerDependencies": {
     "@emotion/react": "^11.13.5",
@@ -142,6 +146,8 @@
     "@mui/x-charts": "^8.29.3",
     "@mui/x-data-grid": "^8.29.3",
     "@mui/x-date-pickers": "^8.29.3",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
     "@tailwindcss/aspect-ratio": "^0.4.2",
     "@turf/turf": "^7.4.0",
     "@types/maplibre-gl": "^1.14.0",
@@ -151,6 +157,7 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "ai": "^6.0.285",
+    "camera-controls": "~2.10.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
@@ -170,6 +177,7 @@
     "sass": "^1.104.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^2.6.1",
+    "three": "~0.182.0",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -177,6 +185,7 @@
     "@eslint/js": "^9.39.5",
     "@figma/plugin-typings": "^1.138.0",
     "@fullhuman/postcss-purgecss": "^6.0.0",
+    "@react-three/test-renderer": "^8.2.4",
     "@storybook/addon-a11y": "^10.6.0",
     "@storybook/addon-docs": "^10.6.0",
     "@storybook/addon-links": "^10.6.0",
@@ -194,6 +203,7 @@
     "@types/rbush": "^4.0.0",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
+    "@types/three": "~0.182.0",
     "@typescript-eslint/eslint-plugin": "^8.70.0",
     "@typescript-eslint/parser": "^8.70.0",
     "@vitejs/plugin-react": "^4.7.0",

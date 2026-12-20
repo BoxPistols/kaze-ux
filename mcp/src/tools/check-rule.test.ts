@@ -46,6 +46,12 @@ const VIOLATIONS: Record<string, string> = {
     'const C = () => (\n' +
     '  <Card sx={{ borderRadius: 1.5, borderTop: 3, borderTopColor: "primary.main" }} />\n' +
     ')',
+  S02: "import { Text, OrbitControls } from '@react-three/drei'",
+  S07: 'const map = new maplibregl.Map({ container, maxPitch: 85 })',
+  S10: "import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'",
+  S11: "const Scene = lazy(() => import('../three/scenes/ColumnsScene'))",
+  S12: "const C = () => <Canvas frameloop='always' />",
+  S13: 'map.addControl(new maplibregl.NavigationControl())',
 }
 
 /** そのルールを破っていないコード片（誤検出の確認用） */
@@ -62,6 +68,12 @@ const CLEAN: Record<string, string> = {
   A06: "const C = () => <img src={url} alt='商品の写真' />",
   AI03: 'const C = () => <Card className="rounded-lg p-4" />',
   AI04: 'const C = () => <Card sx={{ borderRadius: 1.5, border: 1 }} />',
+  S02: "import { ContactShadows, Html } from '@react-three/drei'",
+  S07: 'const map = new maplibregl.Map({ container, maxPitch: 60 })',
+  S10: "import { Html } from '@react-three/drei'",
+  S11: "const Scene = /* @__PURE__ */ lazy(() => import('../three/scenes/ColumnsScene'))",
+  S12: "const C = () => <Canvas frameloop='demand' />",
+  S13: 'const C = () => <ViewControls api={api} />',
 }
 
 describe('検出器が MCP まで届いている', () => {

@@ -57,10 +57,15 @@ describe('hubColumnRing', () => {
   })
 
   it('緯度に合わせて、経度方向の幅を広く取る', () => {
+    // 六角形の向きは DS の columnRing に従うので、頂点ではなく広がりで比べる
     const ring = hubColumnRing(hub, 10)
-    const dLng = ring[0][0] - hub.longitude
-    const dLat = ring[1][1] - hub.latitude
-    // 東西 10km は、南北 10km より多くの度数になる
-    expect(dLng).toBeGreaterThan(dLat)
+    const half = (values: number[]) =>
+      (Math.max(...values) - Math.min(...values)) / 2
+    const dLng = half(ring.map((p) => p[0]))
+    const dLat = half(ring.map((p) => p[1]))
+    // 東西の広がりは、同じ距離の南北より多くの度数になる（cos(緯度) で割り戻す）
+    const lngPerLat = dLng / dLat
+    // 尖った向きの六角形は東西の幅が sin(60°) 倍になる。それを戻して比べる
+    expect(lngPerLat / Math.sin(Math.PI / 3)).toBeGreaterThan(1)
   })
 })

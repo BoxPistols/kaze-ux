@@ -1,15 +1,15 @@
 /**
  * ライブマップ — 全ドライバーがリアルタイムで動く地図
  *
- * 修正: クロージャ問題(ref化)、flyTo、拠点popup、全6ドライバー表示
+ * 地図は DS の useKazeMap で作る（maplibre-gl は開いたときに読み込む）。
+ * 視点の操作・キー操作・読み上げ・追従・平面と立体の切替は DS の空間の部品
+ * （ViewControls / SceneViewport / ViewModeToggle / FollowChip /
+ * OffscreenIndicator / SceneObjectList）にそろえ、ここでは
+ * 物流の中身（拠点・車両・経路）だけを持つ。
  */
-import ViewInArIcon from '@mui/icons-material/ViewInAr'
-import ZoomOutMapIcon from '@mui/icons-material/ZoomOutMap'
+import ListAltIcon from '@mui/icons-material/ListAlt'
 import { Box, useMediaQuery, useTheme } from '@mui/material'
-import maplibregl from 'maplibre-gl'
-import { useEffect, useRef, useCallback, useState } from 'react'
-
-import 'maplibre-gl/dist/maplibre-gl.css'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import {
   PLACE_MARKER_INSET,
@@ -27,10 +27,35 @@ import {
   type VehicleMarker,
   type VehicleMarkerState,
 } from '@/components/map'
+import {
+  formatColumnValue,
+  type MapColumnItem,
+} from '@/components/map/mapColumns'
+import { MapFallback } from '@/components/map/MapFallback'
+import { useKazeMap } from '@/components/map/useKazeMap'
+import { useMapColumns } from '@/components/map/useMapColumns'
+import { FollowChip } from '@/components/spatial/core/FollowChip'
+import { useFollowCamera } from '@/components/spatial/core/hooks/useFollowCamera'
+import { useRenderTier } from '@/components/spatial/core/hooks/useRenderTier'
+import { useSceneSelection } from '@/components/spatial/core/hooks/useSceneSelection'
+import { useSpatialReducedMotion } from '@/components/spatial/core/hooks/useSpatialReducedMotion'
+import { useViewModePreference } from '@/components/spatial/core/hooks/useViewModePreference'
+import {
+  OffscreenIndicator,
+  type OffscreenTarget,
+} from '@/components/spatial/core/OffscreenIndicator'
+import { tierStatusKey } from '@/components/spatial/core/renderTier'
+import { SceneObjectList } from '@/components/spatial/core/SceneObjectList'
+import { SceneViewport } from '@/components/spatial/core/SceneViewport'
+import {
+  ViewControls,
+  fitAllAction,
+} from '@/components/spatial/core/ViewControls'
+import { ViewModeToggle } from '@/components/spatial/core/ViewModeToggle'
 import { IconButton } from '@/components/ui/icon-button'
+import { useDsMessages } from '@/locale/DsLocaleProvider'
 import { elevation } from '@/themes/elevation'
 import {
-  mapCamera,
   mapCameraOf,
   mapDuration,
   mapGround,
@@ -39,6 +64,10 @@ import {
   mapZoom,
   type MapMode,
 } from '@/themes/mapTokens'
+import { spatialDuration } from '@/themes/spatialTokens'
+import type { CameraState, SpatialItem, ViewMode } from '@/types/spatial'
+
+import type * as MapLibre from 'maplibre-gl'
 
 import { HUBS, HUB_TYPE_LABELS, type Hub } from '~/data/logistics'
 import { useShipments } from '~/data/shipmentStore'
@@ -54,7 +83,7 @@ import {
   POPUP_MUTED,
   POPUP_TEXT,
 } from '~/theme/colors'
-import { hubColumnHeight, hubColumnRing, hubLoads } from '~/utils/hubColumns'
+import { hubLoads } from '~/utils/hubColumns'
 import { fitPadding } from '~/utils/mapFit'
 import { selectionChanged } from '~/utils/markerSelection'
 import {
@@ -64,6 +93,7 @@ import {
 } from '~/utils/panelStyles'
 import { splitRoute } from '~/utils/route'
 import { isClosed } from '~/utils/shipment'
+import { DRIVER_STATUS_META } from '~/utils/statusMeta'
 
 /** 車両の絵（24px 枠の横向きトラック）。一覧の VehicleTile と同じ形 */
 const TRUCK_PATH =
@@ -72,6 +102,13 @@ const TRUCK_PATH =
 /** 選んだ車両へ寄る動きが終わるまで、追従を始めない */
 const FOLLOW_DELAY_MS = mapMotion.focus + 100
 
+/** 平面・立体の選択を保存する名前 */
+const VIEW_ID = 'sky-kaze:monitor'
+/** 地図の名前（読み上げと表の caption） */
+const MAP_LABEL = '配送リアルタイムマップ'
+/** 拠点の一覧（柱の高さと同じ情報を表で持つ） */
+const HUB_LIST_TITLE = '拠点の保管件数'
+const HUB_LIST_TOGGLE = '拠点の一覧'
 /** 拠点の柱の層とデータ源の名前 */
 const HUB_COLUMNS_ID = 'hub-columns'
 /** 拠点 popup の文言 */
@@ -92,7 +129,6 @@ const HUB_TYPE_RANK: Record<Hub['type'], number> = {
 }
 /** 種類の順を荷物の数より常に優先させるための重み */
 const HUB_RANK_WEIGHT = 1_000_000
-const FIT_ALL_LABEL = '全体を表示'
 /** 全拠点が入る範囲（[西, 南], [東, 北]） */
 const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
   [
@@ -104,6 +140,8 @@ const ALL_HUBS_BOUNDS: [[number, number], [number, number]] = [
     Math.max(...HUBS.map((h) => h.latitude)),
   ],
 ]
+/** 最初に開く位置（本州の中央） */
+const START_CENTER: readonly [number, number] = [136.9, 35.5]
 /** 車両の名前が重なったときに残す順（大きいほど残す） */
 const VEHICLE_RANK = { selected: 3, alert: 2, moving: 1, other: 0 }
 /** 拠点の popup の重なり順。どの車両（順 + 1）よりも手前 */
@@ -119,6 +157,9 @@ const POPUP_GAP = 4
 /** 件数の単位と、車両の読み上げ名の後ろに付ける語 */
 const COUNT_UNIT = '件'
 const VEHICLE_LABEL_SUFFIX = 'の車両'
+/** 拠点の一覧の幅と高さの上限（px） */
+const HUB_LIST_WIDTH = 300
+const HUB_LIST_MAX_HEIGHT = 280
 
 const rasterSource = (path: string) => ({
   type: 'raster' as const,
@@ -131,10 +172,39 @@ const rasterSource = (path: string) => ({
   maxzoom: 20,
 })
 
+/** 地図の style。明暗の両方のタイルを持ち、使わない側は隠す */
+const buildStyle = (mode: MapMode): MapLibre.StyleSpecification => ({
+  version: 8,
+  sources: {
+    light: rasterSource('rastertiles/voyager'),
+    dark: rasterSource('dark_all'),
+  },
+  layers: [
+    // タイルが届かないときも、白一色ではなく地の色の上に路線と車両を出す
+    {
+      id: 'ground',
+      type: 'background',
+      paint: { 'background-color': mapGround[mode] },
+    },
+    // 使わない側は隠しておく（隠した層のタイルは取りに行かない）
+    ...(['light', 'dark'] as const).map((m) => ({
+      id: `tiles-${m}`,
+      type: 'raster' as const,
+      source: m,
+      layout: {
+        visibility: m === mode ? ('visible' as const) : ('none' as const),
+      },
+    })),
+  ],
+})
+
+/** 車両の短い名前（名札と追従の表示） */
+const shortName = (dp: Pick<DriverPosition, 'name'>) => dp.name.split(' ')[0]
+
 export const LiveMap = () => {
-  const mapContainer = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
-  const driverMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map())
+  const t = useDsMessages().spatial
+  const containerRef = useRef<HTMLDivElement>(null)
+  const driverMarkersRef = useRef<Map<string, MapLibre.Marker>>(new Map())
   // マーカーの見た目を書き換える口（車両 ID → DS のマーカー）
   const driverViewsRef = useRef<Map<string, VehicleMarker>>(new Map())
   // 前回の positions を保持して差分検出に使う
@@ -148,28 +218,36 @@ export const LiveMap = () => {
   // 画面の明暗に地図を合わせる。暗い画面に明るい地図は眩しい
   const theme = useTheme()
   const mode: MapMode = theme.palette.mode
-  const modeRef = useRef<MapMode>(mode)
-  modeRef.current = mode
-  // 地図を作り直した回数。マーカーは地図に属するので、作り直したら描き直す
-  const [mapEpoch, setMapEpoch] = useState(0)
-
-  // 立体表示（見下ろす角度を付ける）。既定は真上から
-  const [tilted, setTilted] = useState(false)
-  const tiltedRef = useRef(tilted)
-  tiltedRef.current = tilted
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const isWide = useMediaQuery(theme.breakpoints.up('md'))
+  const reducedMotion = useSpatialReducedMotion()
   // 動きの設定は ref で読む。effect の依存に入れると、設定を変えただけで
   // 視点を動かし直してしまう（手で動かした視点や、止めた追従が戻る）
   const reducedMotionRef = useRef(reducedMotion)
   reducedMotionRef.current = reducedMotion
-  // 選んだ車両をカメラが追うか。手で地図を動かしたら追うのをやめる
-  const followRef = useRef(false)
-  const selectedAtRef = useRef(0)
 
-  // 拠点の柱がいまどこまで立ち上がっているか（0〜1）
-  const columnScaleRef = useRef(0)
+  // 平面・立体の選択（保存する）。幅が狭い画面では平面で描く
+  const view = useViewModePreference(VIEW_ID, 'flat')
+  const tier = useRenderTier()
+  // 立体を選べない理由（強制カラー・利用者が切った）。WebGL の有無は
+  // 地図そのものが描けるか（status）で分かるので、ここでは見ない
+  const unavailableKey =
+    tier.tier === 'off' &&
+    tier.reason !== 'unsupported' &&
+    tier.reason !== 'blocked'
+      ? tierStatusKey(tier)
+      : null
+  const unavailableReason = unavailableKey ? t.status[unavailableKey] : null
+  const spatial = view.mode === 'spatial' && !unavailableReason
+  const [message, setMessage] = useState<string | null>(null)
+  const setMode = (next: ViewMode) => {
+    view.setMode(next)
+    setMessage(t.announce.modeChanged(t.viewMode[next]))
+  }
+
   // 拠点の名札に添える件数の表示先（拠点コード → 要素）
   const hubMarkersRef = useRef<Map<string, PlaceMarker>>(new Map())
+  // popup を開くための MapLibre のマーカー（拠点コード → マーカー）
+  const hubPinsRef = useRef<Map<string, MapLibre.Marker>>(new Map())
   // 重なる名札を畳むときに、荷物の多い拠点を残すための件数
   const hubLoadsRef = useRef<Map<string, number>>(new Map())
   // 止まっている車両の位置。名札はこれを避けて畳む
@@ -181,9 +259,13 @@ export const LiveMap = () => {
   const relayoutVehiclesRef = useRef<() => void>(() => {})
   // 名札の重なりを見直す。地図を作る effect の中で中身を入れる
   const relayoutHubsRef = useRef<() => void>(() => {})
+  // 画面外の印を見直す。地図を作る effect の中で中身を入れる
+  const updateOffscreenRef = useRef<() => void>(() => {})
   const shipments = useShipments((s) => s.shipments)
 
   const positions = useSimulation((s) => s.positions)
+  const positionsRef = useRef(positions)
+  positionsRef.current = positions
   const isPlaying = useSimulation((s) => s.isPlaying)
   const selectedDriverId = useSimulation((s) => s.selectedDriverId)
   const selectDriver = useSimulation((s) => s.selectDriver)
@@ -192,111 +274,201 @@ export const LiveMap = () => {
   selectedRef.current = selectedDriverId
   selectDriverRef.current = selectDriver
 
-  // ドライバー選択時のみflyTo（positions変更では発火しない）
+  // 拠点ごとの保管件数。柱の高さ・名札・一覧が同じ値を見る
+  const loads = useMemo(() => hubLoads(shipments), [shipments])
+  const hubItems = useMemo<MapColumnItem[]>(
+    () =>
+      HUBS.map((hub) => ({
+        id: hub.code,
+        label: hub.city,
+        description: `${hub.name}（${HUB_TYPE_LABELS[hub.type]}）`,
+        value: loads.get(hub.code) ?? 0,
+        unit: COUNT_UNIT,
+        position: [hub.longitude, hub.latitude],
+        color: HUB_COLORS[hub.type],
+      })),
+    [loads]
+  )
+  // 車両（] と [ で巡回する対象）
+  const vehicleItems = useMemo<SpatialItem[]>(
+    () =>
+      positions.map((dp) => ({
+        id: dp.driverId,
+        label: `${dp.name}${VEHICLE_LABEL_SUFFIX}`,
+        description: DRIVER_STATUS_META[dp.status].label,
+        position: [dp.position.lng, dp.position.lat],
+      })),
+    [positions]
+  )
+  const frameItems = useMemo(
+    () => [...hubItems, ...vehicleItems],
+    [hubItems, vehicleItems]
+  )
+
+  // 既定の視点（元に戻すの行き先）。平面・立体で角度が変わる
+  const angles = mapCameraOf(spatial)
+  const home: CameraState = useMemo(
+    () => ({
+      center: START_CENTER,
+      zoom: mapZoom.region,
+      pitch: angles.pitch,
+      bearing: angles.bearing,
+    }),
+    [angles.pitch, angles.bearing]
+  )
+  // style は作るときに 1 度だけ読む（明暗の切替は層の表示で行う）
+  const [style] = useState(() => buildStyle(mode))
+  const kazeMap = useKazeMap(containerRef, {
+    style,
+    camera: home,
+    // 監視は画面全体の地図。ホイールと 1 本指はそのまま地図が受ける
+    embedded: false,
+    reducedMotion,
+    items: frameItems,
+    // 遠回りの回転は、結果の視点へ溶かして切り替える
+    onCrossfade: (ms) =>
+      containerRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], {
+        duration: ms,
+      }),
+    onStyleLoad: (map) => {
+      // 拠点の柱を下に、経路をその上に描く（柱の層は useMapColumns が使う）
+      if (!map.getLayer(HUB_COLUMNS_ID)) addColumnLayer(map, HUB_COLUMNS_ID)
+      addRouteLayers(map)
+    },
+  })
+  const { api, lib } = kazeMap
+  const map = kazeMap.map
+  const ready = kazeMap.status === 'ready'
+
+  // style と最初のタイルを読み終えたか。useMapColumns は渡された時点で
+  // isStyleLoaded() を見て、偽なら 'style.load' を待つ。タイルの読み込み中は
+  // style.load の後でも偽になるので、読み終えてから地図を渡す
+  const [mapLoaded, setMapLoaded] = useState(false)
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !selectedDriverId) return
-    const dp = useSimulation
-      .getState()
-      .positions.find((p) => p.driverId === selectedDriverId)
+    if (!map) return
+    const check = () => {
+      if (!map.isStyleLoaded()) return
+      setMapLoaded(true)
+      map.off('load', check)
+      map.off('idle', check)
+    }
+    map.on('load', check)
+    map.on('idle', check)
+    check()
+    return () => {
+      map.off('load', check)
+      map.off('idle', check)
+      setMapLoaded(false)
+    }
+  }, [map])
+
+  useEffect(() => {
+    api?.setHome(home)
+  }, [api, home])
+
+  // 選んだ車両を追う。手で地図を動かしたら追うのをやめる（DS の useFollowCamera）
+  const followed = positions.find((dp) => dp.driverId === selectedDriverId)
+  // 平面・立体を切り替えている間は追従の移動を止める。追従の移動が
+  // 切替の途中の角度を拾い、角度が中途半端なまま残るのを防ぐ
+  const [tilting, setTilting] = useState(false)
+  const followTarget = useMemo(
+    () =>
+      followed && !tilting
+        ? {
+            id: followed.driverId,
+            label: shortName(followed),
+            position: [followed.position.lng, followed.position.lat] as const,
+          }
+        : null,
+    [followed, tilting]
+  )
+  const follow = useFollowCamera({ api, target: followTarget, reducedMotion })
+  const followStartRef = useRef(follow.start)
+  followStartRef.current = follow.start
+  const followStopRef = useRef(follow.stop)
+  followStopRef.current = follow.stop
+
+  // 平面・立体を切り替えたら、角度だけを動かす（寄り・位置は利用者のまま）
+  const lastSpatial = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (!api) return
+    const previous = lastSpatial.current
+    lastSpatial.current = spatial
+    if (previous === null || previous === spatial) return
+    setTilting(true)
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      unsubscribe()
+      clearTimeout(timer)
+      setTilting(false)
+    }
+    const unsubscribe = api.onMoveEnd((_camera, reason) => {
+      if (reason === 'preset') finish()
+    })
+    // 動き終わりが届かなくても（途中で打ち切られたなど）追従を戻す
+    const timer = setTimeout(
+      finish,
+      spatialDuration('tilt', reducedMotionRef.current) + 100
+    )
+    const next = mapCameraOf(spatial)
+    api.setCamera(
+      { pitch: next.pitch, bearing: next.bearing },
+      { reason: 'preset' }
+    )
+    return finish
+  }, [api, spatial])
+
+  // ドライバーを選んだら寄り、寄り終わってから追い始める
+  useEffect(() => {
+    if (!api) return
+    if (!selectedDriverId) {
+      followStopRef.current()
+      return
+    }
+    const dp = positionsRef.current.find((p) => p.driverId === selectedDriverId)
     if (!dp) return
-    followRef.current = true
-    selectedAtRef.current = Date.now()
-    map.flyTo({
-      center: [dp.position.lng, dp.position.lat],
-      zoom: mapZoom.focus,
-      // 動きを減らす設定では、寄る動きを省いて結果の視点へ切り替える
-      duration: mapDuration('focus', reducedMotionRef.current),
-    })
+    followStopRef.current()
+    api.setCamera(
+      { center: [dp.position.lng, dp.position.lat], zoom: mapZoom.focus },
+      {
+        durationMs: mapDuration('focus', reducedMotionRef.current),
+        reason: 'frame',
+      }
+    )
+    const timer = setTimeout(
+      () => followStartRef.current(),
+      reducedMotionRef.current ? 0 : FOLLOW_DELAY_MS
+    )
+    return () => clearTimeout(timer)
     // 地図を作り直したあと（別の画面から戻ったとき）も、選択中の車両へ寄り直す
-  }, [selectedDriverId, mapEpoch])
+  }, [api, selectedDriverId])
 
-  // 視点が動いている途中で「動きを減らす」が有効になったら、その場で止める
-  // （MapLibre は移動の開始時にしか設定を見ないため、進行中の移動は続いてしまう）
-  useEffect(() => {
-    if (reducedMotion) mapRef.current?.stop()
-  }, [reducedMotion])
-
-  // 立体表示の切替: 角度と向きをなめらかに変える
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    map.easeTo({
-      ...mapCameraOf(tilted),
-      duration: mapDuration('tilt', reducedMotion),
-    })
-  }, [tilted, reducedMotion, mapEpoch])
-
-  // 立体表示のとき、拠点に保管中の荷物の数を柱の高さで示す。
-  // 真上からでは高さが見えないので、角度を付けたときだけ立ち上げる
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    const loads = hubLoads(shipments)
-    // 高さだけに頼らず、名札にも件数を出す（真上からの表示でも読める）
-    hubMarkersRef.current.forEach((marker, code) => {
-      const count = loads.get(code) ?? 0
-      marker.setCount(count > 0 ? `${count}${COUNT_UNIT}` : '')
-    })
-    // 数が変わると名札の幅と残す順が変わるので、重なりを見直す
-    hubLoadsRef.current = loads
-    relayoutHubsRef.current()
-    const draw = (scale: number) => {
-      const source = map.getSource(HUB_COLUMNS_ID) as
-        maplibregl.GeoJSONSource | undefined
-      if (!source) return
-      source.setData({
-        type: 'FeatureCollection',
-        features: HUBS.map((hub) => ({
-          type: 'Feature' as const,
-          properties: {
-            color: HUB_COLORS[hub.type],
-            height: hubColumnHeight(loads.get(hub.code) ?? 0) * scale,
-          },
-          geometry: {
-            type: 'Polygon' as const,
-            coordinates: [hubColumnRing(hub)],
-          },
-        })),
-      })
-    }
-
-    const from = columnScaleRef.current
-    const to = tilted ? 1 : 0
-    let raf = 0
-    const run = () => {
-      if (from === to || reducedMotion) {
-        columnScaleRef.current = to
-        draw(to)
-        return
-      }
-      const startedAt = performance.now()
-      const step = (now: number) => {
-        const t = Math.min(1, (now - startedAt) / mapMotion.rise)
-        // 立ち上がりは鋭く、収まりは静かに
-        const eased = 1 - (1 - t) ** 3
-        const scale = from + (to - from) * eased
-        columnScaleRef.current = scale
-        draw(scale)
-        if (t < 1) raf = requestAnimationFrame(step)
-      }
-      raf = requestAnimationFrame(step)
-    }
-    if (map.getSource(HUB_COLUMNS_ID)) run()
-    else map.once('style.load', run)
-    return () => cancelAnimationFrame(raf)
-  }, [tilted, shipments, reducedMotion, mapEpoch])
+  // 拠点の柱（量 = 保管件数）。立体表示のときだけ立ち上げる
+  useMapColumns({
+    map: mapLoaded ? map : null,
+    lib,
+    items: hubItems,
+    raised: spatial,
+    reducedMotion,
+    color: theme.palette.primary.main,
+    labelPalette: {
+      surface: theme.palette.background.paper,
+      onSurface: theme.palette.text.primary,
+      edge: theme.palette.divider,
+    },
+    id: HUB_COLUMNS_ID,
+  })
 
   // 残りの経路を進む向きへ流す。止まっている間は流さない
   useEffect(() => {
-    const map = mapRef.current
     if (!map || !isPlaying || reducedMotion) return
     return startRouteFlow(map)
-  }, [isPlaying, reducedMotion, mapEpoch])
+  }, [map, isPlaying, reducedMotion])
 
   // 明暗の切替: 地の色とタイルの層を入れ替える
   useEffect(() => {
-    const map = mapRef.current
     if (!map) return
     const apply = () => {
       map.setPaintProperty('ground', 'background-color', mapGround[mode])
@@ -311,71 +483,25 @@ export const LiveMap = () => {
     // isStyleLoaded はタイルの読み込み中も false を返すので、層の有無で見る
     if (map.getLayer('ground')) apply()
     else map.once('style.load', apply)
-  }, [mode, mapEpoch])
+    return () => {
+      map.off('style.load', apply)
+    }
+  }, [map, mode])
 
-  // マップ初期化
+  // 選んだ車両が画面の外へ出たら、縁に向きの印を出す
+  const [offscreen, setOffscreen] = useState<{
+    targets: OffscreenTarget[]
+    width: number
+    height: number
+  }>({ targets: [], width: 0, height: 0 })
+
+  // 拠点の名札・popup・重なりの見直し・画面外の印（地図ができたら 1 度だけ）
   useEffect(() => {
-    if (!mapContainer.current || mapRef.current) return
-
-    const map = new maplibregl.Map({
-      container: mapContainer.current,
-      style: {
-        version: 8,
-        sources: {
-          light: rasterSource('rastertiles/voyager'),
-          dark: rasterSource('dark_all'),
-        },
-        layers: [
-          // タイルが届かないときも、白一色ではなく地の色の上に路線と車両を出す
-          {
-            id: 'ground',
-            type: 'background',
-            paint: { 'background-color': mapGround[modeRef.current] },
-          },
-          // 使わない側は隠しておく（隠した層のタイルは取りに行かない）
-          ...(['light', 'dark'] as const).map((mode) => ({
-            id: `tiles-${mode}`,
-            type: 'raster' as const,
-            source: mode,
-            layout: {
-              visibility:
-                mode === modeRef.current
-                  ? ('visible' as const)
-                  : ('none' as const),
-            },
-          })),
-        ],
-      },
-      center: [136.9, 35.5],
-      zoom: mapZoom.region,
-      minZoom: mapZoom.min,
-      ...mapCamera.flat,
-      antialias: true,
-    })
-
-    map.addControl(
-      new maplibregl.NavigationControl({
-        visualizePitch: true,
-        showZoom: true,
-        showCompass: true,
-      }),
-      'top-right'
-    )
-
-    map.on('style.load', () => {
-      // 拠点の柱（立体表示のときだけ高さを持つ）を下に、経路をその上に描く
-      addColumnLayer(map, HUB_COLUMNS_ID)
-      addRouteLayers(map)
-    })
-
-    // 手で地図を動かしたら、車両を追うのをやめる
-    map.on('dragstart', () => {
-      followRef.current = false
-    })
-    // 矢印キーでの移動も同じ。拡大縮小（ホイール）では追うのをやめない
-    map.on('movestart', (e) => {
-      if (e.originalEvent instanceof KeyboardEvent) followRef.current = false
-    })
+    if (!map || !lib) return
+    const hubMarkers = hubMarkersRef.current
+    const hubPins = hubPinsRef.current
+    const driverMarkers = driverMarkersRef.current
+    const driverViews = driverViewsRef.current
 
     // 近い拠点の名札が重なったら、優先度の低い方を点だけに畳む
     const relayoutHubs = () => {
@@ -386,7 +512,7 @@ export const LiveMap = () => {
             id: hub.code,
             x: at.x,
             y: at.y - HUB_LABEL_LIFT - mapMarker.placeHeight / 2,
-            width: hubMarkersRef.current.get(hub.code)?.fullWidth() ?? 0,
+            width: hubMarkers.get(hub.code)?.fullWidth() ?? 0,
             height: mapMarker.placeHeight,
             priority:
               HUB_TYPE_RANK[hub.type] * HUB_RANK_WEIGHT +
@@ -406,7 +532,7 @@ export const LiveMap = () => {
           }
         })
       )
-      hubMarkersRef.current.forEach((marker, code) => {
+      hubMarkers.forEach((marker, code) => {
         marker.setCompact(collapsed.has(code))
       })
     }
@@ -414,7 +540,7 @@ export const LiveMap = () => {
     // 車両が集まって名前が重なったら、優先度の低い方の名前を隠して丸だけにする
     const relayoutVehicles = () => {
       const boxes: DeclutterBox[] = []
-      driverMarkersRef.current.forEach((marker, id) => {
+      driverMarkers.forEach((marker, id) => {
         const at = map.project(marker.getLngLat())
         boxes.push({
           id,
@@ -431,6 +557,37 @@ export const LiveMap = () => {
       })
     }
     relayoutVehiclesRef.current = relayoutVehicles
+    // 選んだ車両が地図の領域の外にあるか
+    const updateOffscreen = () => {
+      const id = selectedRef.current
+      const dp = id
+        ? positionsRef.current.find((p) => p.driverId === id)
+        : undefined
+      const container = map.getContainer()
+      const width = container.clientWidth
+      const height = container.clientHeight
+      const at = dp ? map.project([dp.position.lng, dp.position.lat]) : null
+      const outside =
+        at !== null && (at.x < 0 || at.y < 0 || at.x > width || at.y > height)
+      const targets: OffscreenTarget[] =
+        dp && at && outside
+          ? [
+              {
+                id: dp.driverId,
+                label: t.follow.start(shortName(dp)),
+                x: at.x,
+                y: at.y,
+              },
+            ]
+          : []
+      // 中にあり続ける間は描き直さない
+      setOffscreen((prev) =>
+        prev.targets.length === 0 && targets.length === 0
+          ? prev
+          : { targets, width, height }
+      )
+    }
+    updateOffscreenRef.current = updateOffscreen
     // 動かしている間は 1 コマに 1 回だけ見直す
     let relayoutFrame = 0
     const scheduleRelayout = () => {
@@ -439,9 +596,11 @@ export const LiveMap = () => {
         relayoutFrame = 0
         relayoutHubs()
         relayoutVehicles()
+        updateOffscreen()
       })
     }
     map.on('move', scheduleRelayout)
+    map.on('resize', scheduleRelayout)
 
     // 拠点マーカー（固定 + クリックでpopup）
     HUBS.forEach((hub) => {
@@ -451,7 +610,7 @@ export const LiveMap = () => {
         ariaLabel: `${hub.name}（${HUB_TYPE_LABELS[hub.type]}）`,
         palette: MAP_MARKER_PALETTE,
       })
-      hubMarkersRef.current.set(hub.code, place)
+      hubMarkers.set(hub.code, place)
       const el = place.element
 
       // 拠点popup: 名前・タイプ・荷物数
@@ -496,7 +655,7 @@ export const LiveMap = () => {
         ),
         facts
       )
-      const popup = new maplibregl.Popup({
+      const popup = new lib.Popup({
         // 名札の上に出す（名札に重ねると、どの拠点の説明か分からなくなる）
         offset: HUB_LABEL_LIFT + mapMarker.placeHeight + POPUP_GAP,
         closeButton: false,
@@ -509,7 +668,7 @@ export const LiveMap = () => {
       // 名札は地点の上に浮かせる。地点そのものには車両が重なるので、
       // 真上に置くと拠点名が車両の下に隠れる
       // 押せる領域は名札より下へはみ出すので、その分だけ戻す
-      new maplibregl.Marker({
+      const pin = new lib.Marker({
         element: el,
         anchor: 'bottom',
         offset: [0, PLACE_MARKER_INSET - HUB_LABEL_LIFT],
@@ -517,6 +676,7 @@ export const LiveMap = () => {
         .setLngLat([hub.longitude, hub.latitude])
         .setPopup(popup)
         .addTo(map)
+      hubPins.set(hub.code, pin)
       // MapLibre が置くときに読み上げ名を上書きするので付け直す
       place.restoreLabel()
     })
@@ -524,25 +684,43 @@ export const LiveMap = () => {
     relayoutHubs()
 
     // マップ空白クリックでドライバー選択解除
-    map.on('click', () => {
+    const onClick = () => {
       selectDriverRef.current(null)
-    })
+    }
+    map.on('click', onClick)
 
-    mapRef.current = map
-    setMapEpoch((n) => n + 1)
     return () => {
       cancelAnimationFrame(relayoutFrame)
+      map.off('move', scheduleRelayout)
+      map.off('resize', scheduleRelayout)
+      map.off('click', onClick)
       relayoutHubsRef.current = () => {}
       relayoutVehiclesRef.current = () => {}
-      map.remove()
-      mapRef.current = null
+      updateOffscreenRef.current = () => {}
+      hubPins.forEach((pin) => pin.remove())
+      driverMarkers.forEach((marker) => marker.remove())
       // 消えた地図のマーカーを覚えたままにすると、次の地図に車両が出ない
-      driverMarkersRef.current.clear()
-      prevPositionsRef.current.clear()
-      driverViewsRef.current.clear()
-      hubMarkersRef.current.clear()
+      driverMarkers.clear()
+      prevPositionsRef.current = new Map()
+      driverViews.clear()
+      hubMarkers.clear()
+      hubPins.clear()
     }
-  }, [])
+    // 文言（t）は地図を作り直す理由にしない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, lib])
+
+  // 名札に件数を出す（高さだけに頼らない。真上からの表示でも読める）
+  useEffect(() => {
+    if (!map) return
+    hubMarkersRef.current.forEach((marker, code) => {
+      const count = loads.get(code) ?? 0
+      marker.setCount(count > 0 ? `${count}${COUNT_UNIT}` : '')
+    })
+    // 数が変わると名札の幅と残す順が変わるので、重なりを見直す
+    hubLoadsRef.current = loads
+    relayoutHubsRef.current()
+  }, [map, lib, loads])
 
   // 車両のいまの見た目（色・選択・異常・進む向き）
   const driverState = useCallback(
@@ -555,27 +733,35 @@ export const LiveMap = () => {
     []
   )
 
-  // 全拠点が入るところまで引く。車両を追っていたら、追うのをやめる
+  // 全拠点が入るところまで引く。右のパネルと下の再生バーを避ける余白を取る
   const fitAll = useCallback(() => {
-    const map = mapRef.current
     if (!map) return
-    followRef.current = false
+    followStopRef.current()
     const { clientWidth, clientHeight } = map.getContainer()
-    map.fitBounds(ALL_HUBS_BOUNDS, {
-      padding: fitPadding({
-        width: clientWidth,
-        height: clientHeight,
-        wideFrom: theme.breakpoints.values.md,
-        shortLandscape: window.matchMedia(SHORT_LANDSCAPE_QUERY).matches,
-      }),
-      duration: mapDuration('focus', reducedMotionRef.current),
-    })
-  }, [theme])
+    map.fitBounds(
+      ALL_HUBS_BOUNDS,
+      {
+        padding: fitPadding({
+          width: clientWidth,
+          height: clientHeight,
+          wideFrom: theme.breakpoints.values.md,
+          shortLandscape: window.matchMedia(SHORT_LANDSCAPE_QUERY).matches,
+        }),
+        duration: mapDuration('focus', reducedMotionRef.current),
+      },
+      // 追従と読み上げが「全体を表示」による移動だと分かるようにする
+      { kazeReason: 'frame' }
+    )
+  }, [map, theme])
+
+  // 動きの設定が変わったら、車両の輪の広がりと矢じりの回転も合わせる
+  useEffect(() => {
+    driverViewsRef.current.forEach((v) => v.setReducedMotion(reducedMotion))
+  }, [reducedMotion])
 
   // マーカー・ルート更新（差分検出で変更があったドライバーのみDOM操作）
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
+    if (!map || !lib) return
 
     const existing = driverMarkersRef.current
     const prevMap = prevPositionsRef.current
@@ -588,18 +774,19 @@ export const LiveMap = () => {
       if (!marker) {
         // 新規マーカー作成
         const view = createVehicleMarker({
-          label: dp.name.split(' ')[0],
+          label: shortName(dp),
           ariaLabel: `${dp.name}${VEHICLE_LABEL_SUFFIX}`,
           iconPath: TRUCK_PATH,
           palette: MAP_MARKER_PALETTE,
           state: driverState(dp, isSelected),
+          reducedMotion: reducedMotionRef.current,
           onActivate: () => {
             const cur = selectedRef.current
             selectDriverRef.current(cur === dp.driverId ? null : dp.driverId)
           },
         })
         driverViewsRef.current.set(dp.driverId, view)
-        marker = new maplibregl.Marker({ element: view.element })
+        marker = new lib.Marker({ element: view.element })
           .setLngLat([dp.position.lng, dp.position.lat])
           .addTo(map)
         view.restoreLabel()
@@ -676,6 +863,8 @@ export const LiveMap = () => {
       parkedKeyRef.current = parkedKey
       relayoutHubsRef.current()
     }
+    // 選んだ車両が画面の外へ出たかを見直す
+    updateOffscreenRef.current()
 
     // 次回比較用に現在の選択を保持
     prevSelectedIdRef.current = selectedDriverId
@@ -689,9 +878,9 @@ export const LiveMap = () => {
 
     // 経路の更新（走行中の車両だけ）。走った区間と残りを描き分ける
     const traveledSource = map.getSource(ROUTE_IDS.traveledSource) as
-      maplibregl.GeoJSONSource | undefined
+      MapLibre.GeoJSONSource | undefined
     const remainingSource = map.getSource(ROUTE_IDS.remainingSource) as
-      maplibregl.GeoJSONSource | undefined
+      MapLibre.GeoJSONSource | undefined
     if (traveledSource && remainingSource) {
       const moving = positions.filter(
         (dp) => dp.route.length > 1 && dp.status === 'moving'
@@ -718,25 +907,43 @@ export const LiveMap = () => {
         features: toFeatures('remaining'),
       })
     }
+  }, [map, lib, positions, selectedDriverId, driverState])
 
-    // 選んだ車両が走っている間、カメラが付いていく
-    const followed = positions.find((dp) => dp.driverId === selectedDriverId)
-    if (
-      followed &&
-      followRef.current &&
-      followed.status === 'moving' &&
-      Date.now() - selectedAtRef.current > FOLLOW_DELAY_MS
-    ) {
-      map.easeTo({
-        center: [followed.position.lng, followed.position.lat],
-        // 角度も一緒に指定する。省くと、立体表示へ切り替える途中の動きを
-        // この更新が打ち切り、角度が中途半端なまま残る
-        ...mapCameraOf(tiltedRef.current),
-        duration: mapMotion.follow,
-        easing: (t) => t,
-      })
-    }
-  }, [positions, selectedDriverId, driverState, mapEpoch])
+  // ] / [ で車両を巡回する（選択は運行の状態と同じ値）
+  const selection = useSceneSelection({
+    items: vehicleItems,
+    selectedId: selectedDriverId,
+    onSelect: selectDriver,
+    bearing: kazeMap.camera.bearing,
+  })
+  // 選んだ対象を読み上げる（地図の上の丸は見えるが、読み上げには届かない）
+  const selectedLabel = vehicleItems.find(
+    (item) => item.id === selectedDriverId
+  )?.label
+  useEffect(() => {
+    if (selectedLabel) setMessage(t.announce.selected(selectedLabel))
+    // 文言（t）が変わっただけでは読み上げない
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLabel])
+
+  // 拠点の一覧（柱の高さと同じ情報）。開閉できる
+  const [listOpen, setListOpen] = useState(false)
+  const [selectedHub, setSelectedHub] = useState<string | null>(null)
+  const listId = useId()
+  const focusHub = (code: string) => {
+    setSelectedHub(code)
+    const hub = HUBS.find((h) => h.code === code)
+    if (!api || !hub) return
+    followStopRef.current()
+    api.setCamera(
+      { center: [hub.longitude, hub.latitude], zoom: mapZoom.focus },
+      { reason: 'frame' }
+    )
+    const pin = hubPinsRef.current.get(code)
+    if (pin && !pin.getPopup()?.isOpen()) pin.togglePopup()
+  }
+
+  const fitAction = { ...fitAllAction(api, t.controls.fitAll), onClick: fitAll }
 
   return (
     <Box
@@ -748,76 +955,149 @@ export const LiveMap = () => {
         height: '100%',
         // タイルが届くまで（または届かないとき）も真っ白な面にしない
         bgcolor: 'background.default',
-        // 拡大縮小はドライバーパネルの左へ逃がす（重ねると押せない）
-        // 狭い画面はピンチで拡大縮小できる。ボタンは要対応リストと重なるので出さない
-        '& .maplibregl-ctrl-top-right': {
-          display: { xs: 'none', md: 'block' },
-          top: 12,
-          right: { xs: 12, md: 344 },
-          margin: 0,
-        },
-        '& .maplibregl-ctrl-top-right .maplibregl-ctrl': { margin: 0 },
         // 地図の部品も画面の明暗に合わせる（既定は白地に黒の絵）
-        '& .maplibregl-ctrl-group, & .maplibregl-ctrl.maplibregl-ctrl-attrib': {
+        '& .maplibregl-ctrl.maplibregl-ctrl-attrib': {
           bgcolor: 'background.paper',
           color: 'text.secondary',
         },
         '& .maplibregl-ctrl-attrib a': { color: 'inherit' },
-        '& .maplibregl-ctrl-group button + button': {
-          borderTopColor: 'divider',
-        },
-        '& .maplibregl-ctrl-icon, & .maplibregl-ctrl-attrib-button': {
+        '& .maplibregl-ctrl-attrib-button': {
           filter: mode === 'dark' ? 'invert(1)' : 'none',
         },
+        // 柱の数値は拠点の名札（件数付き）と一覧が持つ。柱の名札は重ねない
+        '& [data-column-id]': { display: 'none' },
         // 車両に重なり順を付けたので、popup はそれより手前に出す
         '& .maplibregl-popup': { zIndex: POPUP_Z },
         '& .maplibregl-popup-content': {
           borderRadius: '8px',
           padding: '10px 12px',
-          boxShadow: (theme) => theme.shadows[elevation.overlay],
+          boxShadow: (th) => th.shadows[elevation.overlay],
         },
       }}>
-      <Box
-        ref={mapContainer}
-        aria-label='配送リアルタイムマップ'
-        sx={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
+      <SceneViewport
+        label={MAP_LABEL}
+        kind='map'
+        navigation='map'
+        api={ready ? api : null}
+        embedded={false}
+        count={vehicleItems.length + hubItems.length}
+        message={message}
+        onNext={selection.next}
+        onPrev={selection.prev}
+        onSelect={() => {
+          if (followTarget) follow.start()
         }}
-      />
-      {/* 立体表示の切替と、全体を表示。拡大縮小の下（狭い画面は再生バーの上）に置く */}
+        onFrame={fitAll}
+        escape={{ clearSelection: selection.clear }}
+        sx={{ position: 'absolute', inset: 0 }}>
+        <Box sx={{ position: 'absolute', inset: 0 }}>
+          {/* maplibre-gl.css は後から読まれ、.maplibregl-map の position: relative が
+              inset を打ち消す（高さ 0 になり、canvas が既定の 300px で何も見えない）。
+              幅と高さも明示して、どちらの position でも親を埋める */}
+          <Box
+            ref={containerRef}
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+            }}
+          />
+          {!ready && (
+            <MapFallback
+              title={MAP_LABEL}
+              status={kazeMap.status === 'ready' ? 'loading' : kazeMap.status}
+              center={START_CENTER}
+              zoom={mapZoom.region}
+              items={hubItems}
+              selectedId={selectedHub}
+              onSelect={focusHub}
+              showList={false}
+              sx={{ position: 'absolute', inset: 0 }}
+            />
+          )}
+          <OffscreenIndicator
+            targets={offscreen.targets}
+            width={offscreen.width}
+            height={offscreen.height}
+            onActivate={() => follow.start()}
+          />
+        </Box>
+      </SceneViewport>
+      {/* 視点の操作。拡大縮小はドライバーパネルの左（狭い画面は再生バーの上）に置く */}
       <Box
         sx={{
           position: 'absolute',
           zIndex: MONITOR_LAYER.mapControl,
-          top: { xs: 'auto', md: 108 },
+          top: { xs: 'auto', md: 12 },
           bottom: { xs: 136, md: 'auto' },
           right: { xs: 12, md: 344 },
-          ...floatingPanelSx,
-          borderRadius: 2,
           display: 'flex',
-          flexDirection: 'column',
+          // 狭い画面は下から積む（再生バーに近い側に操作を寄せる）
+          flexDirection: { xs: 'column-reverse', md: 'column' },
+          alignItems: 'flex-end',
+          gap: 1,
+          maxHeight: { xs: 'calc(100% - 148px)', md: 'calc(100% - 112px)' },
         }}>
-        <IconButton
-          size='small'
-          // 名前は変えず、押されているかどうかで状態を伝える
-          tooltip='立体表示'
-          aria-pressed={tilted}
-          active={tilted}
-          onClick={() => setTilted((v) => !v)}
-          sx={{ color: tilted ? 'primary.main' : 'text.secondary' }}>
-          <ViewInArIcon sx={{ fontSize: 20 }} />
-        </IconButton>
-        <IconButton
-          size='small'
-          tooltip={FIT_ALL_LABEL}
-          onClick={fitAll}
-          sx={{ color: 'text.secondary' }}>
-          <ZoomOutMapIcon sx={{ fontSize: 20 }} />
-        </IconButton>
+        <ViewControls
+          api={ready ? api : null}
+          home={home}
+          // 狭い画面では傾きのボタンを省く（立体の切替も平面に固定される）
+          showTilt={isWide}
+          extraActions={[fitAction]}
+          sx={{ boxShadow: (th) => th.shadows[elevation.overlay] }}
+        />
+        <Box sx={{ ...floatingPanelSx, borderRadius: 2, display: 'flex' }}>
+          <IconButton
+            size='small'
+            tooltip={HUB_LIST_TOGGLE}
+            aria-label={HUB_LIST_TOGGLE}
+            aria-expanded={listOpen}
+            aria-controls={listOpen ? listId : undefined}
+            active={listOpen}
+            onClick={() => setListOpen((v) => !v)}
+            sx={{ color: listOpen ? 'primary.main' : 'text.secondary' }}>
+            <ListAltIcon sx={{ fontSize: 20 }} />
+          </IconButton>
+        </Box>
+        {!view.narrow && (
+          <Box sx={{ ...floatingPanelSx, borderRadius: 2, p: 0.5 }}>
+            <ViewModeToggle
+              value={spatial ? 'spatial' : 'flat'}
+              modes={['flat', 'spatial']}
+              onChange={setMode}
+              unavailableReason={unavailableReason}
+            />
+          </Box>
+        )}
+        {followTarget && (
+          <FollowChip
+            label={followTarget.label}
+            following={follow.following}
+            onStart={follow.start}
+            onStop={follow.stop}
+            disabled={!ready}
+          />
+        )}
+        {listOpen && (
+          <Box
+            id={listId}
+            sx={{
+              ...floatingPanelSx,
+              width: HUB_LIST_WIDTH,
+              maxWidth: 'calc(100vw - 24px)',
+              minHeight: 0,
+            }}>
+            <SceneObjectList
+              title={HUB_LIST_TITLE}
+              items={hubItems}
+              selectedId={selectedHub}
+              onSelect={focusHub}
+              formatValue={formatColumnValue}
+              maxHeight={HUB_LIST_MAX_HEIGHT}
+            />
+          </Box>
+        )}
       </Box>
     </Box>
   )

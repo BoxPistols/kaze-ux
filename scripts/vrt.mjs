@@ -25,6 +25,17 @@
  * 自己差分が同程度なら描画のゆらぎ、明確に小さければ本物の変化と判定する。
  * ノイズを列挙するのではなく毎回測る。
  *
+ * ## 3D（WebGL）の扱い
+ *
+ * 立体は tier=off（?3d=off・toolbar の globals・kaze:3d-tier の 3 経路で固定）と
+ * 動きを減らす設定（reduced motion）で撮る。WebGL の描画は GPU とドライバで
+ * 画素が変わり、意匠は時間で姿が変わるので、撮るたびに差分が出る。
+ * off なら data は平面の表、decor は静止画（ポスター）になり、同じ版なら同じ画素になる。
+ * 立体そのものの見た目は check:3d-render が色（ΔE）とコントラストで測る。
+ *
+ * 撮る前に data-scene-state が loading でなくなるのを待つ。待たないと、
+ * 平面に落ち着く前の読み込み中の姿を撮り、ゆらぎとして数えてしまう。
+ *
  * ## テストとの役割分担
  *
  * typography-usage.test.ts と check:typo は「規約に適合しているか」を見る。
@@ -45,6 +56,10 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 
 const VIEWPORT = { width: 1280, height: 900 }
+/** 3D の描画の段。off で撮る（上の「3D（WebGL）の扱い」） */
+const SPATIAL_TIER = 'off'
+/** data-scene-state が落ち着くまで待つ上限（ms）。古い版には属性が無いので待たずに進む */
+const SCENE_SETTLE_MS = 5000
 const PORT_BASE = 6301
 const PORT_HEAD = 6302
 /** 自己差分がこの割合を超えたら、描画のゆらぎとみなす */
@@ -197,17 +212,51 @@ try {
     // try の外に置くと 200 story の途中で全体が落ちる
     let page
     try {
-      page = await browser.newPage({ viewport: VIEWPORT })
+      page = await browser.newPage({
+        viewport: VIEWPORT,
+        reducedMotion: 'reduce',
+      })
+      // URL の ?3d= を読まない古い版でも off になるよう、保存値でも固定する
+      await page.addInitScript((tier) => {
+        try {
+          window.localStorage.setItem('kaze:3d-tier', tier)
+        } catch {
+          // storage が使えなくても URL と globals で固定される
+        }
+      }, SPATIAL_TIER)
     } catch (e) {
       return `newPage: ${String(e?.message ?? e)
         .split('\n')[0]
         .slice(0, 70)}`
     }
     try {
-      await page.goto(`${base}/iframe.html?id=${id}&viewMode=story`, {
-        waitUntil: 'load',
-        timeout: 20000,
-      })
+      await page.goto(
+        `${base}/iframe.html?id=${id}&viewMode=story` +
+          `&globals=spatialTier:${SPATIAL_TIER}&3d=${SPATIAL_TIER}`,
+        {
+          waitUntil: 'load',
+          timeout: 20000,
+        }
+      )
+      // story が描かれてから、立体の器が平面・静止画に落ち着くまで待つ。
+      // 描かれる前に調べると器がまだ無く、待たずに通ってしまう
+      await page
+        .waitForSelector('#storybook-root > *', { timeout: SCENE_SETTLE_MS })
+        .catch(() => {
+          // 描かれなければ下の撮影で失敗として拾う
+        })
+      await page
+        .waitForFunction(
+          () =>
+            [...document.querySelectorAll('[data-scene-state]')].every(
+              (el) => el.getAttribute('data-scene-state') !== 'loading'
+            ),
+          undefined,
+          { timeout: SCENE_SETTLE_MS }
+        )
+        .catch(() => {
+          // 落ち着かなくても撮る（ゆらぎの測定で拾える）
+        })
       // 動きを止めて撮る。止めないと差分がゆらぎで埋まる
       await page.addStyleTag({
         content:

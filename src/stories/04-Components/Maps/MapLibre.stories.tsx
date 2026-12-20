@@ -1,3 +1,6 @@
+import { Box } from '@mui/material'
+
+import { MapFallback } from '@/components/map/MapFallback'
 import { MapLibre } from '@/components/MapLibre'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -10,6 +13,13 @@ const meta: Meta<typeof MapLibre> = {
     layout: 'fullscreen',
     fullscreenNoPadding: true, // フルスクリーン時のみパディングなし
   },
+  decorators: [
+    (Story) => (
+      <Box sx={{ width: '100vw', height: '100vh', p: 1 }}>
+        <Story />
+      </Box>
+    ),
+  ],
   tags: ['map', 'geolocation', 'interactive'],
   argTypes: {
     latitude: {
@@ -21,8 +31,13 @@ const meta: Meta<typeof MapLibre> = {
       description: '経度',
     },
     zoom: {
-      control: { type: 'number', min: 0, max: 22, step: 0.1 },
+      control: { type: 'number', min: 2.5, max: 18, step: 0.1 },
       description: 'ズームレベル',
+    },
+    embedded: {
+      control: 'boolean',
+      description:
+        'ページに埋め込んでいるか（Ctrl / ⌘ + スクロールと 2 本指でだけ動かす）',
     },
   },
 }
@@ -53,4 +68,17 @@ export const NewYork: Story = {
     longitude: -74.006,
     zoom: 3.5,
   },
+}
+
+/** WebGL が無いときの代わり（等距円筒図法の SVG） */
+export const Fallback: Story = {
+  render: () => (
+    <MapFallback
+      title='地図'
+      status='unsupported'
+      center={[139.7673068, 35.6809591]}
+      zoom={6}
+      sx={{ height: '100%' }}
+    />
+  ),
 }

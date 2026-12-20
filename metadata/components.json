@@ -226,6 +226,14 @@
         }
       }
     },
+    "calendar": {
+      "name": "Calendar",
+      "category": "UI",
+      "story": "Components/UI/Calendar",
+      "storyFile": "src/stories/04-Components/UI/Calendar/Calendar.stories.tsx",
+      "description": "カレンダーコンポーネント群。日/週/月ビューの切替、ミニカレンダー、週開始日設定に対応。スケジュール管理に使用。",
+      "props": {}
+    },
     "card": {
       "name": "Card",
       "category": "UI/Card",
@@ -329,6 +337,34 @@
         }
       }
     },
+    "columns3D": {
+      "name": "Columns3D",
+      "category": "Spatial",
+      "story": "Components/Spatial/Columns3D",
+      "storyFile": "src/stories/04-Components/Spatial/Columns3D.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "行列の量を柱で比べる（情報の立体 / compare）。\n\n- 既定は平面のヒートマップ。各セルに数値を出し、色の段は立体と同じ（sceneTheme.data.ramp）\n- 「立体」を選んだときだけ three の runtime を遅延で読む（ホバー・フォーカスで先読み）。\n  正射影で真上から斜め（iso）へ移り、向きは既定から ±45° まで\n- 柱は InstancedMesh 1 つ（1 draw call）・無照明の面係数。ホバーは輪郭 2px、選択は 3.5px\n- 0 は台座、値なしは破線の枠、負の値は高さで表せないので表にだけ出して注記する\n- どの表示でも要約・凡例・DOM の一覧を出す。キー操作: ] / [ で巡回、Enter で寄せる、Esc で選択を外す",
+      "exportName": "Columns3D",
+      "accessibility": [
+        "既定は平面（ViewModeToggle で 平面 / 立体 / 表）",
+        "DOM の等価物（SceneObjectList の表と要約）を必ず持つ",
+        "キーボードで視点と選択を操作できる（矢印・+/-・Home・Esc）",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "読み上げは一連の操作に 1 回（SceneAnnouncer）",
+        "forced-colors では表に切り替える",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "高さに必ず数値の名札を添える。0 は台座、欠損は破線の枠"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "既定を立体にしない（S03）",
+        "高さだけで量を示さない（S04）",
+        "単系列の時系列には使わない（2D の棒・折れ線の方が正確に比べられる）",
+        "自動回転・ロール・pitch 60° 超にしない（S07）"
+      ],
+      "sample": "<Columns3D title='担当者別の未完了タスク' rows={['佐藤', '鈴木']} columns={['1週', '2週']} values={[[4, 6], [2, null]]} unit='件' viewId='team-load' />",
+      "props": {}
+    },
     "connectionStatusChip": {
       "name": "ConnectionStatusChip",
       "category": "UI/Chip",
@@ -347,6 +383,33 @@
           "control": "text"
         }
       }
+    },
+    "containerView3D": {
+      "name": "ContainerView3D",
+      "category": "Spatial",
+      "story": "Components/Spatial/ContainerView3D",
+      "storyFile": "src/stories/04-Components/Spatial/ContainerView3D.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "積み付けを形と配置で見る（情報の立体 / shape）。\n\n- 既定は平面の 2 面図（上から・横から、横の縮尺をそろえる）。重なりとはみ出しは色に加えて向きの違う斜線と文言で示す\n- 「立体」を選んだときだけ three の runtime を遅延で読む。等角の正射影で、上・正面・側面・等角の視点を選べる（正面・側面は shape だけ）\n- 荷物は無照明の面係数と墨の輪郭、荷台は霞の濃さの床と枠。光は置かない\n- editable では 3 つの経路で動かせる。どれも 10cm の格子に吸着し、荷台の中へ収め、重なる位置では確定しない\n  - ドラッグ（立体）: 床に沿って動かす。遊び 3px（タッチは長押し 500ms）、Shift で軸固定、Alt で高さ、Alt + Shift で吸着を外す、Esc で戻す、端に寄せると自動でパン\n  - 移動モード（WCAG 2.5.7）: Enter で入り、矢印で 10cm、Shift で 1m、PageUp / PageDown で上下、Enter で確定、Esc で取り消し。操作メニューのボタンでも同じ\n  - 一覧の数値入力\n- 見積もりの注記（estimateNote）はどの表示でも出す",
+      "exportName": "ContainerView3D",
+      "accessibility": [
+        "既定は平面（ViewModeToggle で 平面 / 立体 / 表）",
+        "DOM の等価物（SceneObjectList の表と要約）を必ず持つ",
+        "キーボードで視点と選択を操作できる（矢印・+/-・Home・Esc）",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "読み上げは一連の操作に 1 回（SceneAnnouncer）",
+        "forced-colors では表に切り替える",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "移動はキーボードの MoveMode と数値入力（ContainerPositionFields）でもできる",
+        "重なり・はみ出しは色だけでなく斜線と文で示す"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "既定を立体にしない（S03）",
+        "ドラッグだけで移動させない（キーボードと数値入力の代替を外さない）"
+      ],
+      "sample": "<ContainerView3D title='2t 車の積み付け' bay={{ width: 310, depth: 170, height: 180 }} items={[{ id: 'p1', label: 'パレット 1', size: { width: 110, depth: 80, height: 60 }, position: { x: 0, y: 0, z: 0 } }]} viewId='truck-load' />",
+      "props": {}
     },
     "customTextField": {
       "name": "CustomTextField",
@@ -467,6 +530,91 @@
         }
       }
     },
+    "decorStage": {
+      "name": "DecorStage",
+      "category": "Spatial",
+      "story": "Components/Spatial/DecorStage",
+      "storyFile": "src/stories/04-Components/Spatial/DecorStage.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "WebGL の意匠（decor）の器。LP のヒーローのような「取り除いても情報が減らない指定の場所」に 1 画面 1 つだけ置く。\n\n- 色・イベント・children・ラベルの prop を持たない\n- 静止画は DepthStack（CSS 3D）。aspectRatio で寸法を予約するので、WebGL に替わってもレイアウトは揺れない\n- tier が medium 以上・画面内・idle・動きを減らさない（Save-Data・強制カラーは tier が落とす）ときだけ、three の WindScene を遅延で読む\n- WindScene: KazeLighting と和紙・墨の材質。風の帯は InstancedMesh。hero の固定視点で、4°/s 以下でゆっくり回り、30fps に間引いて 5 秒で止まる（frameloop は never）\n- マウス・ペンのときだけ ±6° の視差。指の端末と動きを減らす設定では動かない\n- canvas の枠は decor 1 つまで。data の立体が来たら枠を譲り、静止画へ戻る\n- aria-hidden・role=presentation・pointer-events: none。タブで止まらない",
+      "sizes": ["hero", "band", "page", "card"],
+      "exportName": "DecorStage",
+      "accessibility": [
+        "aria-hidden・pointer-events: none・tabIndex なし（情報を持たない）",
+        "reduced motion / Save-Data / forced-colors / tier low 以下では DepthStack の静止画",
+        "5 秒で動きを止める"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "LP のヒーロー以外に置かない（WebGL の意匠は 1 画面 1 つ）（S06）",
+        "状態色・数値・文字・フォーカスを持たせない（S05）",
+        "作業面（フォーム・表・設定・ダイアログ・地図の中）に置かない（S06）"
+      ],
+      "sample": "<DecorStage scene='kaze' size='hero' />",
+      "props": {
+        "scene": {
+          "control": "select"
+        },
+        "size": {
+          "control": "radio",
+          "options": ["hero", "band", "page", "card"]
+        }
+      }
+    },
+    "depthCard": {
+      "name": "DepthCard",
+      "category": "Spatial",
+      "story": "Components/Spatial/DepthCard",
+      "storyFile": "src/stories/04-Components/Spatial/DepthCard.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "CSS 3D で浅く浮く・傾くカードの包み（意匠 / decor）。中のカードはそのまま。\n\n- `flat`: 動かない / `lift`: 指したとき 8px 浮かぶ / `tilt`: 浮かんで、ポインタに合わせて 4° まで傾く\n- 文字を載せた面なので、傾きは 4°（絵だけの面の 6° より浅い）。影は elevation（静止は resting、浮いたら floating）\n- 動くのはマウス・ペンで指したときだけ。指の端末では動かない。フォーカスしたときは傾けない\n- 動きを減らす設定では flat に落ちる\n- data（量・状態を読む面）には使わない。浮きや傾きが量に見えるため",
+      "variants": ["flat", "lift", "tilt"],
+      "exportName": "DepthCard",
+      "accessibility": [
+        "中身の意味・フォーカス順を変えない包み",
+        "傾きは fine pointer のときだけ。reduced motion では動かない"
+      ],
+      "prohibited": [
+        "フォーム・表・ダイアログの中のカードを傾けない（作業面に意匠を置かない）（S06）"
+      ],
+      "sample": "<DepthCard variant='lift'>内容</DepthCard>",
+      "props": {
+        "variant": {
+          "control": "radio",
+          "options": ["flat", "lift", "tilt"]
+        }
+      }
+    },
+    "depthStack": {
+      "name": "DepthStack",
+      "category": "Spatial",
+      "story": "Components/Spatial/DepthStack",
+      "storyFile": "src/stories/04-Components/Spatial/DepthStack.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "CSS 3D で描く意匠（decor）。three は使わない。\n\n- 和紙の層・浅葱の風・製品の基本立体・墨の稜線を SVG の層にし、`--kaze-3d-layer-gap` の間隔で translateZ で重ねる\n- 層は奥へ退くだけ。手前の層は Z=0（文字と同じ面）で、文字を拡大したり、文字より手前に出たりしない\n- 開いたときに層が奥へ広がる動きが 1 回だけ。5 秒以内に止まる。動きを減らす設定では最初から静止\n- マウス・ペンのときだけ、ポインタに合わせて 6° まで傾く視差。指の端末では傾かない\n- aria-hidden・role=presentation。色・文字・イベントの prop を持たない（意匠は情報を持たない）\n- 状態色と紅は使わない。風は不透明度 0.24 以下\n\n置いてよい場所: 404（NotFoundView）、page サイズの EmptyState、製品カードの添え絵、ホームの帯。作業面（フォーム・表・地図）には置かない。",
+      "sizes": ["hero", "band", "page", "card"],
+      "exportName": "DepthStack",
+      "accessibility": [
+        "aria-hidden（情報を持たない）",
+        "reduced motion では視差と入場の動きを省く",
+        "視差は 8px まで"
+      ],
+      "prohibited": [
+        "状態色・数値・文字を持たせない（S05）",
+        "焦点になる意匠を 1 viewport に 2 つ以上置かない（S06）",
+        "地図の中に置かない"
+      ],
+      "sample": "<DepthStack scene='empty' size='card' />",
+      "props": {
+        "scene": {
+          "control": "select"
+        },
+        "size": {
+          "control": "radio",
+          "options": ["hero", "band", "page", "card"]
+        }
+      }
+    },
     "dialog": {
       "name": "Dialog",
       "category": "UI",
@@ -533,7 +681,7 @@
       "story": "Components/Feedback/EmptyState",
       "storyFile": "src/stories/04-Components/EmptyState.stories.tsx",
       "import": "@/components/ui/feedback",
-      "description": "一覧が 0 件のときに出す。\n\nただ何も出さないと「読み込み中なのか」「壊れているのか」「本当に無いのか」が\n区別できない。**何が無いのか**と**次に何をすればよいか**を必ず出す。\n\n404 のような「経路の誤り」には NotFoundView を使う。\nこちらは「経路は正しいが中身が無い」ときのもの。",
+      "description": "一覧が 0 件のときに出す。\n\nただ何も出さないと「読み込み中なのか」「壊れているのか」「本当に無いのか」が\n区別できない。**何が無いのか**と**次に何をすればよいか**を必ず出す。\n\n404 のような「経路の誤り」には NotFoundView を使う。\nこちらは「経路は正しいが中身が無い」ときのもの。\n\n画面全体（`size='page'`）のときだけ、`art` に意匠の絵（DepthStack）を渡せる。\n`icon` とは同時に渡せない。一覧の中（compact）では作業面に意匠を置かないので出さない。\n意匠は aria-hidden で、題名と説明だけで意味が通るように書く。",
       "sizes": ["compact", "page"],
       "sample": "<EmptyState title='まだ出品がありません' description='商品を登録すると、ここに並びます' size='compact' />",
       "props": {
@@ -678,6 +826,28 @@
         }
       }
     },
+    "journeyScene": {
+      "name": "JourneyScene",
+      "category": "Spatial",
+      "story": "Components/Spatial/JourneyScene",
+      "storyFile": "src/stories/04-Components/Spatial/JourneyScene.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "配達の道のり（情報の立体 / progress）。奥の発地から手前の届け先へ、いまどこまで来たかを見せる。\n\n- 既定は SVG と CSS の遠近で描く平面の図。画面の下ほど手前で、乗り物も目印も手前ほど大きい\n- 進んだ区間は太い実線、残りは細い破線（mapRoute のトークン）。乗り物は DS のアイコン\n- 開いたときは発地から今の位置まで走る（1200ms 以内）。更新は stepMs の間を 400ms 以内でつなぐ。動きを減らす設定ではどちらも出さない\n- `allowWebGL` のときだけ SceneFrame で包み、tier が medium 以上・画面内・idle で three の runtime を遅延で読む。視点は固定の斜めで、操作は受けない\n- 図は role=img と 1 文の読み上げを持つ。WebGL のときは要約と DOM の一覧も出す",
+      "exportName": "JourneyScene",
+      "accessibility": [
+        "role=img と ariaLabel（進み具合を文で）",
+        "summary で同じ情報を DOM に持つ",
+        "reduced motion では移動を省き結果へ直接切り替える",
+        "WebGL は allowWebGL かつ tier medium 以上・画面内・idle のときだけ遅延読み込み"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "進み具合を立体の位置だけで示さない（文と段階を添える）",
+        "初期チャンクに three を載せない（allowWebGL でも lazy）"
+      ],
+      "sample": "<JourneyScene progress={0.4} stage='moving' originLabel='風キッチン' destinationLabel='お届け先' carrier='scooter' ariaLabel='配達中。道のりの 4 割まで来ています' />",
+      "props": {}
+    },
     "layout": {
       "name": "Layout",
       "category": "Layout",
@@ -759,7 +929,36 @@
       "story": "Components/Maps/Map3D",
       "storyFile": "src/stories/04-Components/Maps/Map3D.stories.tsx",
       "import": "@/components/Map3D",
-      "props": {}
+      "exportName": "Map3D",
+      "accessibility": [
+        "既定は平面（真上）。立体は使う人が選ぶ",
+        "柱には数値の名札と一覧（SceneObjectList）を添える",
+        "ViewControls とキーボードで視点を操作できる",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "reduced motion では jumpTo"
+      ],
+      "prohibited": [
+        "既定を tilted / 立体にしない（S03）",
+        "pitch 60° 超にしない（maxPitch 60）（S07）",
+        "NavigationControl を置かない（S13）",
+        "地図の中に意匠を置かない（S06）"
+      ],
+      "sample": "<Map3D latitude={35.681} longitude={139.767} zoom={13} label='東京駅周辺' />",
+      "props": {
+        "defaultMode": {
+          "control": "radio",
+          "options": ["flat", "spatial"],
+          "description": "利用者がまだ選んでいないときの表示（既定は平面）"
+        },
+        "embedded": {
+          "control": "boolean",
+          "description": "ページに埋め込んでいるか（Ctrl / ⌘ + スクロールと 2 本指でだけ動かす）"
+        },
+        "terrain": {
+          "control": "boolean",
+          "description": "起伏（地形と陰影）を描く"
+        }
+      }
     },
     "mapLibre": {
       "name": "MapLibre",
@@ -767,7 +966,23 @@
       "story": "Components/Maps/MapLibre",
       "storyFile": "src/stories/04-Components/Maps/MapLibre.stories.tsx",
       "import": "@/components/MapLibre",
-      "props": {}
+      "exportName": "MapLibre",
+      "accessibility": [
+        "label で地図の名前を読み上げる",
+        "協調ジェスチャー（埋め込み時にページのスクロールを奪わない）",
+        "keyboard: false にし、ViewControls で操作する"
+      ],
+      "prohibited": [
+        "NavigationControl を置かない（S13）",
+        "修飾キーなしのホイールでズームさせない（S09）"
+      ],
+      "sample": "<MapLibre latitude={35.681} longitude={139.767} zoom={13} label='東京駅周辺' />",
+      "props": {
+        "embedded": {
+          "control": "boolean",
+          "description": "ページに埋め込んでいるか（Ctrl / ⌘ + スクロールと 2 本指でだけ動かす）"
+        }
+      }
     },
     "menu": {
       "name": "Menu",
@@ -942,6 +1157,23 @@
         }
       }
     },
+    "sceneObjectList": {
+      "name": "SceneObjectList",
+      "category": "Spatial",
+      "story": "Components/Spatial/SceneObjectList",
+      "storyFile": "src/stories/04-Components/Spatial/SceneObjectList.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "立体の中の対象を表で並べる。立体と同じ情報を持つ DOM の等価物で、\nスクリーンリーダーとキーボードの代替経路になる。\n\n- caption と th scope で表の構造を伝える\n- ↑↓ で行を移り、Enter / Space で選ぶ（api を渡すと選んだ対象へ視点を寄せる）\n- 選択は立体と双方向に同期する（selectedId / onSelect）\n- 立体でしか分からない情報を作らない。高さで示す量は、ここに数値で出す",
+      "exportName": "SceneObjectList",
+      "accessibility": [
+        "立体と同じ情報を持つ DOM の等価物（表）",
+        "行を選ぶと立体の選択と視点が追従する",
+        "caption に title を出す"
+      ],
+      "prohibited": ["立体だけにある情報を作らない（一覧に必ず載せる）（S03）"],
+      "sample": "<SceneObjectList title='倉庫の在庫' items={[{ id: 'a', label: 'A 棟', value: 120, unit: '箱' }]} />",
+      "props": {}
+    },
     "select": {
       "name": "Select",
       "category": "Form",
@@ -1030,6 +1262,24 @@
           "description": "メッセージテキスト"
         }
       }
+    },
+    "spatialPreferences": {
+      "name": "SpatialPreferences",
+      "category": "Spatial",
+      "story": "Components/Spatial/SpatialPreferences",
+      "storyFile": "src/stories/04-Components/Spatial/SpatialPreferences.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "空間表示の設定（動き・立体表示の品質）。アプリの設定画面に置く。\n\n- 動き: 端末の設定に従う / 減らす。「減らす」は OS の設定に関わらず効き、\n  配下の useReducedMotion() も true を返す（3D 以外の動きもまとめて止まる）\n- 立体表示: 自動 / 省電力 / 使わない。「使わない」では data は平面、decor は静止画\n\n値は SpatialSettingsProvider（無ければ既定の store）に入り、\nlocalStorage の 'kaze:spatial-settings' に保存される。\n描画の段は ?3d=off|low|medium|high、または localStorage の kaze:3d-tier で固定できる（検査用）。",
+      "exportName": "SpatialPreferences",
+      "accessibility": [
+        "動き（端末の設定に従う / 減らす）と品質（自動 / 高 / 中 / 低 / 切る）を選べる",
+        "設定は localStorage に保存し、全画面に効く"
+      ],
+      "prohibited": [
+        "アプリ独自の 3D 設定 UI を作らない（この部品を設定画面に置く）"
+      ],
+      "sample": "<SpatialPreferences showTitle />",
+      "props": {}
     },
     "splitButton": {
       "name": "SplitButton",
@@ -1538,6 +1788,39 @@
           "control": "text"
         }
       }
+    },
+    "viewControls": {
+      "name": "ViewControls",
+      "category": "Spatial",
+      "story": "Components/Spatial/ViewControls",
+      "storyFile": "src/stories/04-Components/Spatial/ViewControls.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "視点の操作ボタン。ジェスチャーとキー操作の代わりになる手段で、\nMapLibre の NavigationControl を置き換える。\n\n- Tooltip に対応するキーを出す（キー操作を覚える手がかり）\n- 方位磁針は押すと北、長押し（または Shift + 押す）で真上から\n- 「元の視点に戻す」は既定の視点にいないときだけ押せる\n- 指の端末では各ボタンを 44px にする\n\n床をクリックしてフォーカスすると、矢印・Shift + 矢印・+ / -・Home・F が効く。\n動き終わりから 500ms 後に、視点の要約を 1 回だけ読み上げる。",
+      "exportName": "ViewControls",
+      "accessibility": [
+        "ジェスチャーとキー操作の代わりになるボタン（aria-label と Tooltip）",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "リセット（Home）を必ず置く"
+      ],
+      "prohibited": ["MapLibre の NavigationControl を置かない（S13）"],
+      "sample": "<ViewControls api={null} showTilt />",
+      "props": {}
+    },
+    "viewModeToggle": {
+      "name": "ViewModeToggle",
+      "category": "Spatial",
+      "story": "Components/Spatial/ViewModeToggle",
+      "storyFile": "src/stories/04-Components/Spatial/ViewModeToggle.stories.tsx",
+      "import": "@/components/spatial",
+      "description": "表示の切り替え（平面 / 立体 / 表）。既定は平面。\n\n- 立体を選べないときも項目は消さずに aria-disabled にし、理由を出す\n- 立体にホバー・フォーカスした時点で onIntent を呼び、runtime（three）の読み込みを先に始める\n- 選んだ表示は SceneFrame が画面ごとに保存する（kaze:view-mode:<viewId>）",
+      "exportName": "ViewModeToggle",
+      "accessibility": [
+        "立体を選べないときも項目は消さず aria-disabled にし、理由を出す",
+        "ホバー・フォーカスで runtime を先読みする（onIntent）"
+      ],
+      "prohibited": ["既定を立体にしない（S03）"],
+      "sample": "<ViewModeToggle value='flat' onChange={() => {}} />",
+      "props": {}
     }
   }
 }

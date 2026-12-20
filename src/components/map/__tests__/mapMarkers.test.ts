@@ -267,3 +267,34 @@ describe('createVehicleMarker', () => {
     expect(styles[0].textContent).toContain('prefers-reduced-motion: reduce')
   })
 })
+
+describe('createVehicleMarker の動きを減らす設定', () => {
+  const make = (reducedMotion?: boolean) =>
+    createVehicleMarker({
+      label: '佐藤',
+      ariaLabel: '佐藤 健の車両',
+      iconPath: 'M0 0h24v24H0z',
+      palette,
+      state: state({ alert: true, heading: 90 }),
+      onActivate: () => {},
+      reducedMotion,
+    })
+
+  it('useReducedMotion() の値を属性で受け、CSS で輪の広がりと矢じりの回転を止める', () => {
+    const marker = make(true)
+    expect(marker.element.getAttribute('data-reduced-motion')).toBe('true')
+    const css = document.getElementById('kaze-map-marker-style')?.textContent
+    expect(css).toContain("[data-reduced-motion='true'] .kaze-map-marker-pulse")
+    expect(css).toContain(
+      "[data-reduced-motion='true'] .kaze-map-marker-heading"
+    )
+  })
+
+  it('setReducedMotion で後から切り替えられる。省略時は OS の設定', () => {
+    const marker = make()
+    // jsdom の matchMedia は「減らさない」
+    expect(marker.element.getAttribute('data-reduced-motion')).toBe('false')
+    marker.setReducedMotion(true)
+    expect(marker.element.getAttribute('data-reduced-motion')).toBe('true')
+  })
+})

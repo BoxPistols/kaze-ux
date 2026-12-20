@@ -11,6 +11,32 @@
  * - `mui`: MUI から直接 import したら未準拠になる名前
  * - `ds` : 同等品として数える DS 側の名前
  */
+
+/**
+ * DS の部品の中で、同等品を使わず MUI の原始要素を組んでいる箇所（例外）。
+ * 対応表はアプリ（apps の src と src/pages）にだけ効く。DS の部品は MUI を
+ * 包んで作るものなので、同等品の API で表せないときはここに理由を残す。
+ */
+export const DS_INTERNAL_EXCEPTIONS = [
+  {
+    file: 'src/components/spatial/core/SceneObjectList.tsx',
+    mui: ['Table'],
+    reason:
+      'CustomTable はページ送り・検索を持つデータ表で、caption・行のロービング・選択を持てない',
+  },
+  {
+    file: 'src/components/spatial/core/ViewModeToggle.tsx',
+    mui: ['ToggleButtonGroup'],
+    reason:
+      'DS の ToggleButtonGroup は options から項目を作り、項目ごとの aria-disabled・aria-describedby・先読みの onFocus を持てない',
+  },
+  {
+    file: 'src/components/spatial/core/ViewControls.tsx',
+    mui: ['ToggleButtonGroup'],
+    reason:
+      'DS の ToggleButtonGroup の項目の指定が、指の端末の 44px（項目ごとの sx）を上書きする',
+  },
+]
 export const EQUIVALENTS = [
   { mui: ['TextField'], ds: ['CustomTextField'] },
   { mui: ['Select'], ds: ['CustomSelect'] },

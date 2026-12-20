@@ -82,6 +82,13 @@ jobs:
       - name: Check DS core has no UI-library dependency
         run: pnpm check:ds-core
 
+      # three.js（WebGL）が初期読み込みに漏れていないこと。ESLint はファイル
+      # 単位でしか見ないので、「入口 → 殻 → runtime を静的 import」の経路は
+      # 1 ファイルずつ見ると全部合法に見える。こちらは apps も含めて依存グラフを
+      # 辿り、lock の版の重複・manualChunks・lazy の @__PURE__ も確かめる
+      - name: Check three.js stays behind the lazy boundary
+        run: pnpm check:3d-boundary
+
       # 禁止パターンが実際に守られているか。
       # 「書いてあるが守られていない」ルールは AI にとって嘘の仕様になる。
       # 説明を読んだ AI は従い、コードを読んだ AI は真似る
@@ -154,6 +161,9 @@ jobs:
       # 実際 StatCard / EmptyState を DS に足したときに再生成が漏れていた。
       # 生成物が古いまま配られないようにする。
       #
+      # foundations/spatial_design.md の値の表は spatialTokens から生成する。
+      # 文章はトークン名で値を指すので、表が古いと「読んだ値」と「動く値」が食い違う
+      #
       # metadata/components.json は MCP サーバが AI に配る唯一の部品情報。
       # 手書きだった間は公開 54 件のうち 18 件しか載っておらず、載っていない
       # ものについては AI が prop を推測して書いていた（エラーは出ない）
@@ -163,8 +173,9 @@ jobs:
           pnpm export-css
           pnpm export-metadata
           pnpm export-rules
+          pnpm export-spatial-doc
           if ! git diff --quiet design-tokens/ metadata/ foundations/; then
-            echo "::error::生成物が古いです。pnpm export-tokens && pnpm export-css && pnpm export-metadata && pnpm export-rules を実行してコミットしてください"
+            echo "::error::生成物が古いです。pnpm export-tokens && pnpm export-css && pnpm export-metadata && pnpm export-rules && pnpm export-spatial-doc を実行してコミットしてください"
             git diff --stat design-tokens/ metadata/ foundations/
             exit 1
           fi
@@ -244,6 +255,69 @@ jobs:
           path: coverage/
           retention-days: 7
 
+  # LP と 3 アプリのビルドと、成果物の 3D の検査
+  app-builds:
+    name: App Builds & 3D Bundle
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Create .npmrc for pnpm hoisting
+        run: |
+          echo "auto-install-peers=true" > .npmrc
+          echo "public-hoist-pattern[]=*types*" >> .npmrc
+          echo "public-hoist-pattern[]=prop-types" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # LP（sandbox モード → dist/）
+      - name: Build LP
+        run: pnpm build-sandbox
+
+      # アプリの build は `tsc --noEmit && vite build`。vercel-build.mjs は
+      # vite build だけを呼ぶので、アプリの型はここでしか検査されない
+      - name: Build saas-dashboard (tsc + vite)
+        run: pnpm --filter saas-dashboard build
+
+      - name: Build kaze-eats (tsc + vite)
+        run: pnpm --filter kaze-eats build
+
+      - name: Build sky-kaze (tsc + vite)
+        run: pnpm --filter sky-kaze build
+
+      # check:3d-boundary はソースを見る。実際にどのチャンクに何が入るかは
+      # バンドラが決めるので、成果物（index.html から読まれるもの）でも確かめる。
+      # 初期チャンクと modulepreload に three が 0 バイト、3D 画面の追加読み込みが
+      # gzip 300KB 以内、kaze-eats で three に届くのは注文追跡の Journey だけ
+      - name: Check 3D bundle (initial chunks / budget)
+        run: pnpm check:3d-bundle
+
   # Storybook Build Check
   storybook-build:
     name: Storybook Build
@@ -295,6 +369,12 @@ jobs:
       # ビルドした物を実際に描画して測る
       - name: Install Chromium for a11y check
         run: pnpm exec playwright install --with-deps chromium
+
+      # 立体を実際に WebGL（SwiftShader）で描いて測る。jsdom には WebGL が無く、
+      # 色空間の取り違え・描画が止まらない・context の喪失・外部への通信は
+      # 単体テストでは見えない。配信はスクリプト自身が行う
+      - name: Check 3D rendering (WebGL / SwiftShader)
+        run: pnpm check:3d-render
 
       # design-tokens/kaze-tokens.css は MUI を入れないプロダクトが読む
       # 唯一の色の入口。詳細度と順序（スキーム属性とモード属性が同じ重み、
@@ -401,7 +481,8 @@ jobs:
   quality-summary:
     name: Quality Summary
     runs-on: ubuntu-latest
-    needs: [lint-and-typecheck, test, storybook-build, change-analysis]
+    needs:
+      [lint-and-typecheck, test, app-builds, storybook-build, change-analysis]
     if: always()
     steps:
       - name: Create summary
@@ -409,6 +490,7 @@ jobs:
           LINT_RESULT: ${{ needs.lint-and-typecheck.result }}
           TEST_RESULT: ${{ needs.test.result }}
           SB_RESULT: ${{ needs.storybook-build.result }}
+          APPS_RESULT: ${{ needs.app-builds.result }}
           HAS_COMPONENT: ${{ needs.change-analysis.outputs.has_component_changes }}
           HAS_STORY: ${{ needs.change-analysis.outputs.has_story_changes }}
           CHANGED_COUNT: ${{ needs.change-analysis.outputs.changed_files_count }}
@@ -426,6 +508,12 @@ jobs:
             echo "- Unit Tests: Passed" >> $GITHUB_STEP_SUMMARY
           else
             echo "- Unit Tests: Failed" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ "${APPS_RESULT}" == "success" ]; then
+            echo "- App Builds & 3D Bundle: Passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- App Builds & 3D Bundle: Failed" >> $GITHUB_STEP_SUMMARY
           fi
 
           if [ "${SB_RESULT}" == "success" ]; then

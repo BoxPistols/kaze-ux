@@ -1,7 +1,7 @@
-import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
 import { Box, Typography } from '@mui/material'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { DepthStack } from '@/components/spatial/decor/DepthStack'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/feedback'
 import { toast } from '@/components/ui/toast'
@@ -143,7 +143,8 @@ export const OrderHistoryPage = () => {
 
       {orders.length === 0 && (
         <EmptyState
-          icon={<ReceiptLongIcon />}
+          // 空の状態は和紙の層の絵で示す（意匠。読み上げない）
+          art={<DepthStack scene='empty' size='page' />}
           title='No orders yet'
           description='When you place an order, it will show up here.'
           action={

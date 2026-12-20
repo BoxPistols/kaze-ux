@@ -1,10 +1,17 @@
 import SearchIcon from '@mui/icons-material/Search'
-import { Box, InputAdornment, Typography } from '@mui/material'
+import {
+  Box,
+  InputAdornment,
+  Typography,
+  useMediaQuery,
+  type Theme,
+} from '@mui/material'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { DepthStack } from '@/components/spatial/decor/DepthStack'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/feedback'
 import { toast } from '@/components/ui/toast'
@@ -50,6 +57,9 @@ const REORDER_LIMIT = 3
 /** 「Order again」のカード 1 枚に要る最小幅 */
 const REORDER_CARD_MIN_WIDTH = 280
 
+/** 意匠の帯の縦横比。band の既定（16 / 5）では一覧が下へ押し出されるので低くする */
+const BAND_ASPECT_RATIO = '16 / 3'
+
 const PAGE_SX = {
   maxWidth: 1200,
   mx: 'auto',
@@ -87,6 +97,8 @@ export const HomePage = () => {
   const now = useNow()
   const orders = useOrders()
   const setCartItems = useCartStore((s) => s.setItems)
+  // 意匠の帯は広い画面でだけ置く。狭い画面では検索と店の一覧を先に見せる
+  const showBand = useMediaQuery((t: Theme) => t.breakpoints.up('md'))
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -153,6 +165,20 @@ export const HomePage = () => {
 
   return (
     <Box sx={{ ...PAGE_SX, pt: { xs: 4, md: 6 }, pb: 10 }}>
+      {/* 立方体の世界（eats）の帯。意匠なので読み上げず、取り除いても情報は減らない */}
+      {showBand && (
+        <DepthStack
+          scene='eats'
+          size='band'
+          sx={{
+            aspectRatio: BAND_ASPECT_RATIO,
+            mb: 6,
+            borderRadius: 3,
+            // 奥へ退いた層が枠の外へはみ出さないように
+            overflow: 'hidden',
+          }}
+        />
+      )}
       <Typography
         component='h1'
         sx={{
@@ -329,7 +355,8 @@ export const HomePage = () => {
           </Box>
         ) : (
           <EmptyState
-            icon={<SearchIcon />}
+            // 空の状態は和紙の層の絵で示す（意匠。読み上げない）
+            art={<DepthStack scene='empty' size='page' />}
             title='No restaurants match'
             description='Try a different search, or clear the filters.'
             action={

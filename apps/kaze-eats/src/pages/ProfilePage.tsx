@@ -3,9 +3,11 @@ import { useState } from 'react'
 
 import { CustomSelect } from '@/components/Form/CustomSelect'
 import { CustomTextField } from '@/components/Form/CustomTextField'
+import { SpatialPreferences } from '@/components/spatial/core'
 import { UserAvatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/toast'
+import { useDsMessages } from '@/locale'
 
 import { Section } from '~/components/Section'
 import { account, paymentMethods, savedAddresses } from '~/data/account'
@@ -76,6 +78,8 @@ const LIST_SX = {
 } as const
 
 export const ProfilePage = () => {
+  // 3D と動きの設定の見出しは DS の文言（DsLocaleProvider の言語）から引く
+  const spatialT = useDsMessages().spatial.preferences
   const [saved, setSaved] = useState<Details>({
     name: account.name,
     email: account.email,
@@ -266,6 +270,11 @@ export const ProfilePage = () => {
               fullWidth
             />
           </Box>
+        </Section>
+
+        {/* 動きを減らす・立体表示の品質。注文の追跡の道のりと、カードの浮きに効く */}
+        <Section title={spatialT.title}>
+          <SpatialPreferences showTitle={false} />
         </Section>
 
         <Box>

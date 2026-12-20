@@ -1,5 +1,6 @@
 /**
- * 追跡ページの「道のり」の図に使う曲線の計算。
+ * 道のり（progress）の図に使う曲線の計算。平面（JourneyFigure）と
+ * 立体（JourneyScene3D）が同じ曲線を見る。
  *
  * 道は奥（発地）から手前（届け先）へ曲がりながら近づく 1 本の曲線。
  * 進んだ割合を道のりの長さで測るため、曲線を折れ線に刻んで長さを持つ
@@ -83,6 +84,16 @@ export const traveledPath = (progress: number): string => {
   return toPath([...passed, journeyPoint(p)])
 }
 
+/** 進んだ所から届け先までの道。着いていれば空文字 */
+export const remainingPath = (progress: number): string => {
+  const p = clamp01(progress)
+  if (p === 1) return ''
+  if (p === 0) return JOURNEY_PATH
+  const target = p * TOTAL
+  const ahead = JOURNEY_POINTS.filter((_, i) => CUMULATIVE[i] > target)
+  return toPath([journeyPoint(p), ...ahead])
+}
+
 /**
  * 奥行きに応じた大きさ。奥（発地）で小さく、手前（届け先）で大きい。
  * 画面の下へ行くほど手前、という 1 つの決まりだけで決める
@@ -119,3 +130,35 @@ export const ROAD_OUTLINE: string = (() => {
   const right = edges.map((e) => e.right).reverse()
   return `${toPath([...left, ...right])} Z`
 })()
+
+/**
+ * 図の座標 1 単位あたりのワールドの長さ（立体用）。
+ * 図の x はそのまま横（x）、図の y は奥行き（z）に写す（上が奥 = -z）
+ */
+export const JOURNEY_WORLD_UNIT = 1 / 40
+
+/** 図の座標を、立体の地面上の [x, z] に写す（図の中心が原点） */
+export const journeyWorldPoint = (point: Point): [number, number] => [
+  (point.x - JOURNEY_VIEW.width / 2) * JOURNEY_WORLD_UNIT,
+  (point.y - JOURNEY_VIEW.height / 2) * JOURNEY_WORLD_UNIT,
+]
+
+/** 道のりの割合の範囲（from〜to）を、立体の地面上の点列にする */
+export const journeyWorldSegment = (
+  from: number,
+  to: number
+): [number, number][] => {
+  const a = clamp01(Math.min(from, to))
+  const b = clamp01(Math.max(from, to))
+  if (b - a <= 0) return []
+  const lo = a * TOTAL
+  const hi = b * TOTAL
+  const inner = JOURNEY_POINTS.filter(
+    (_, i) => CUMULATIVE[i] > lo && CUMULATIVE[i] < hi
+  )
+  return [journeyPoint(a), ...inner, journeyPoint(b)].map(journeyWorldPoint)
+}
+
+/** 立体の外接半径（道の全体が収まる円） */
+export const JOURNEY_WORLD_RADIUS =
+  (Math.hypot(JOURNEY_VIEW.width, JOURNEY_VIEW.height) / 2) * JOURNEY_WORLD_UNIT

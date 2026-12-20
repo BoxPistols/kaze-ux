@@ -2,14 +2,30 @@ import LocalShippingIcon from '@mui/icons-material/LocalShipping'
 import PauseIcon from '@mui/icons-material/Pause'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import ViewInArIcon from '@mui/icons-material/ViewInAr'
-import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
+import { Box, Stack, Typography } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import { useEffect, useRef, useState } from 'react'
 
+import {
+  cameraCssTransform,
+  useSpatialReducedMotion,
+} from '@/components/spatial/core'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { Button } from '@/components/ui/Button'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { kazeDuration, kazeEasing, motionOf } from '@/themes/motion'
+import { mapCamera, mapColumn, mapRoute } from '@/themes/mapTokens'
+import { kazeEasing } from '@/themes/motion'
+import {
+  spatialDecor,
+  spatialDuration,
+  spatialEmphasis,
+} from '@/themes/spatialTokens'
+
+import {
+  SPATIAL_STORY_IDS,
+  SpatialSeeAlso,
+  StoryLink,
+} from '../_shared/spatialDocKit'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -27,8 +43,6 @@ const meta: Meta = {
 }
 
 export default meta
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 const Section = ({
   title,
@@ -73,7 +87,8 @@ const TRIP_MS = 9000
 
 const RouteDemo = () => {
   const theme = useTheme()
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  // OS の設定と DS の設定（ツールバーの「3D の動き」を含む）の OR
+  const reducedMotion = useSpatialReducedMotion()
   const pathRef = useRef<SVGPathElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0.35)
@@ -123,8 +138,8 @@ const RouteDemo = () => {
           d={ROUTE_PATH}
           fill='none'
           stroke={color}
-          strokeOpacity={0.55}
-          strokeWidth={2.5}
+          strokeOpacity={mapRoute.remaining.opacity}
+          strokeWidth={mapRoute.remaining.width}
           strokeDasharray='10 12'
           style={{
             animation: flowing ? 'route-flow 900ms linear infinite' : 'none',
@@ -137,8 +152,8 @@ const RouteDemo = () => {
               d={ROUTE_PATH}
               fill='none'
               stroke={color}
-              strokeOpacity={0.2}
-              strokeWidth={10}
+              strokeOpacity={mapRoute.glow.opacity}
+              strokeWidth={mapRoute.glow.width}
               strokeLinecap='round'
               strokeDasharray={`${length * progress} ${length}`}
             />
@@ -146,7 +161,8 @@ const RouteDemo = () => {
               d={ROUTE_PATH}
               fill='none'
               stroke={color}
-              strokeWidth={3.5}
+              strokeOpacity={mapRoute.traveled.opacity}
+              strokeWidth={mapRoute.traveled.width}
               strokeLinecap='round'
               strokeDasharray={`${length * progress} ${length}`}
             />
@@ -162,7 +178,7 @@ const RouteDemo = () => {
             r={14}
             fill={theme.palette.background.paper}
             stroke={color}
-            strokeWidth={2.5}
+            strokeWidth={spatialEmphasis.selected.outline}
           />
           <LocalShippingIcon
             x={-9}
@@ -213,11 +229,18 @@ const LAYERS = [
 
 const DepthDemo = () => {
   const theme = useTheme()
+  const reducedMotion = useSpatialReducedMotion()
   const [tilted, setTilted] = useState(false)
+  const tilt = `${spatialDuration(tilted ? 'tilt' : 'flatten', reducedMotion)}ms ${kazeEasing.enter}`
 
   return (
     <Stage>
-      <Box sx={{ perspective: 900, height: 300, display: 'grid' }}>
+      <Box
+        sx={{
+          perspective: `${spatialDecor.perspective}px`,
+          height: 300,
+          display: 'grid',
+        }}>
         <Box
           sx={{
             position: 'relative',
@@ -227,9 +250,9 @@ const DepthDemo = () => {
             transformStyle: 'preserve-3d',
             // 層が手前（上）へ離れるぶん、全体を少し下げて枠の中に収める
             transform: tilted
-              ? 'translateY(56px) rotateX(58deg) rotateZ(-14deg)'
+              ? `translateY(56px) ${cameraCssTransform({ ...mapCamera.tilted, zoom: 1, center: [0, 0] })}`
               : 'none',
-            transition: motionOf(['transform'], 'scene', 'standard'),
+            transition: `transform ${tilt}`,
           }}>
           {LAYERS.map((layer, i) => {
             const isSubject = i === LAYERS.length - 1
@@ -250,13 +273,9 @@ const DepthDemo = () => {
                   boxShadow: isSubject && tilted ? theme.shadows[6] : 'none',
                   // 真上からは重なって 1 枚に見える。角度を付けると順が現れる
                   transform: tilted
-                    ? `translateZ(${i * 46}px)`
+                    ? `translateZ(${i * spatialDecor.layerGap}px)`
                     : `translate(${i * 6}px, ${i * -6}px)`,
-                  transition: motionOf(
-                    ['transform', 'box-shadow'],
-                    'scene',
-                    'standard'
-                  ),
+                  transition: `transform ${tilt}, box-shadow ${tilt}`,
                 }}>
                 <Typography variant='body2' sx={{ fontWeight: 700 }}>
                   {layer.name}
@@ -314,6 +333,7 @@ const HUB_SAMPLES = [
 ] as const
 
 const ColumnDemo = () => {
+  const reducedMotion = useSpatialReducedMotion()
   const [raised, setRaised] = useState(true)
   return (
     <Stage>
@@ -334,8 +354,9 @@ const ColumnDemo = () => {
                 height: raised ? 8 + hub.count * 24 : 8,
                 borderRadius: 1,
                 bgcolor: 'primary.main',
-                opacity: 0.82,
-                transition: `height ${kazeDuration.scene}ms ${kazeEasing.enter} ${i * 40}ms`,
+                opacity: mapColumn.opacity,
+                // 立ち上がりは rise、沈むのは sink。1 本ずつ riseStagger ずらす
+                transition: `height ${spatialDuration(raised ? 'rise' : 'sink', reducedMotion)}ms ${kazeEasing.enter} ${spatialDuration('riseStagger', reducedMotion) * i}ms`,
               }}
             />
             <Typography variant='body2' color='text.secondary'>
@@ -400,7 +421,7 @@ const NumberDemo = () => {
 // --- 5. 動きを減らす設定に従う ---
 
 const ReducedMotionNote = () => {
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  const reducedMotion = useSpatialReducedMotion()
   return (
     <Stage>
       <Stack direction='row' spacing={3} sx={{ alignItems: 'center', mb: 3 }}>
@@ -432,7 +453,14 @@ const MotionAndDepthPage = () => (
     </Typography>
     <Typography sx={{ color: 'text.secondary', mb: 10, maxWidth: 720 }}>
       配送・追跡・進行中の処理のように「動くもの」を扱う画面では、動きと奥行きが
-      いま何が起きているかを伝える。飾りとしては使わない。
+      いま何が起きているかを伝える。ここで扱うのは情報の動きと奥行きで、意匠としての
+      奥行きは Spatial Design で決めた場所にだけ置く（混ぜない）。時間と角度は
+      spatialTokens / mapTokens から読んでいる（値の一覧は{' '}
+      <StoryLink storyId={SPATIAL_STORY_IDS.tokens}>
+        Design Tokens/Spatial
+      </StoryLink>{' '}
+      と <StoryLink storyId={SPATIAL_STORY_IDS.mapAnd3D}>Map and 3D</StoryLink>
+      ）。
     </Typography>
 
     <Section
@@ -464,6 +492,19 @@ const MotionAndDepthPage = () => (
       lead='prefers-reduced-motion は利用者の明示的な要求であり、意匠より優先する。状態を伝える描き分けは残し、動きだけを止める。'>
       <ReducedMotionNote />
     </Section>
+
+    <SpatialSeeAlso
+      current='motionAndDepth'
+      title='3D の指針（続き）'
+      keys={[
+        'design',
+        'interaction',
+        'ergonomics',
+        'tokens',
+        'mapAnd3D',
+        'flatAnd3D',
+      ]}
+    />
   </Box>
 )
 

@@ -115,7 +115,11 @@ const parseDescription = (src) => {
  */
 export const extractComponent = (file, root) => {
   const src = readFileSync(file, 'utf-8')
-  const title = src.match(/title:\s*'([^']+)'/)
+  // story のタイトルは 'Components/Spatial/Columns3D' のように / で区切られる。
+  // 見本データの title（'担当者別の未完了タスク' など）が先に出てくるファイルが
+  // あるので、/ を含むものを優先する
+  const title =
+    src.match(/title:\s*'([^'/]+\/[^']+)'/) ?? src.match(/title:\s*'([^']+)'/)
   if (!title) return null
   const parts = title[1].split('/')
   const name = parts[parts.length - 1]

@@ -21,3 +21,38 @@ export type {
   VehicleMarkerOptions,
   VehicleMarkerState,
 } from './mapMarkers'
+export {
+  columnBounds,
+  columnFeatures,
+  columnHeight,
+  columnRing,
+  columnStep,
+  formatColumnValue,
+} from './mapColumns'
+export type {
+  ColumnFeature,
+  ColumnFeatureCollection,
+  ColumnFeatureOptions,
+  ColumnFeatureProperties,
+  ColumnFootprint,
+  LngLat,
+  MapColumnItem,
+} from './mapColumns'
+export { createMapLibreViewApi, readMapCamera } from './mapCameraApi'
+export type {
+  MapLibreLike,
+  MapLibreViewApi,
+  MapLibreViewApiOptions,
+  MapMoveEndEventLike,
+} from './mapCameraApi'
+export { hasWebGLApi, loadMapLibre, useKazeMap } from './useKazeMap'
+export type {
+  KazeMap,
+  KazeMapStatus,
+  MapLibreModule,
+  UseKazeMapOptions,
+} from './useKazeMap'
+export { createColumnLabel, useMapColumns } from './useMapColumns'
+export type { ColumnLabelPalette, UseMapColumnsOptions } from './useMapColumns'
+export { MapFallback, fallbackExtent, projectEquirect } from './MapFallback'
+export type { MapFallbackItem, MapFallbackProps } from './MapFallback'

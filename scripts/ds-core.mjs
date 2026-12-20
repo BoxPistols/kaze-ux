@@ -37,8 +37,14 @@ export const DS_CORE_MODULES = [
   'src/themes/focus.ts',
   'src/themes/kazeMixins.ts',
   'src/themes/kazeTokens.ts',
+  'src/themes/mapTokens.ts',
   'src/themes/motion.ts',
+  // 空間（3D）。three も MUI も使わない値と計算だけ（three は runtime 側に閉じる）
+  'src/themes/spatialMath.ts',
+  'src/themes/spatialTokens.ts',
   'src/themes/typography.ts',
+  // spatialMath が型として参照する。実行時の値は持たない
+  'src/types/spatial.ts',
 ]
 
 /**

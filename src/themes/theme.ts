@@ -44,6 +44,7 @@ import {
   motionOf,
   reducedMotionOverrides,
 } from './motion'
+import { createSpatialCssVars } from './spatialTokens'
 import { COARSE_POINTER_QUERY, touchTargetAfterSx } from './touchTarget'
 import {
   fontSizesVariant,
@@ -83,6 +84,16 @@ const commonThemeOptions = {
 }
 
 /**
+ * 空間（3D）の CSS 変数。:root の中に reduced motion の上書きを入れ子にする。
+ * 入れ子にするのは出力順のため — :root と同じ詳細度の別ブロックにすると、
+ * 後に出る :root の値が reduced の 0 を打ち消してしまう
+ */
+const spatialRootVars = () => ({
+  ...createSpatialCssVars(false),
+  '@media (prefers-reduced-motion: reduce)': createSpatialCssVars(true),
+})
+
+/**
  * Tailwind が参照する CSS 変数を :root に注入した componentStyles を返す。
  *
  * 変数の値を index.css に手打ちすると、MUI 側のトークンを直しても
@@ -93,7 +104,11 @@ const withCssVars = (base: typeof componentStyles, colors: ThemeColors) => ({
   MuiCssBaseline: {
     styleOverrides: {
       ...base.MuiCssBaseline.styleOverrides,
-      ':root': { ...createCssVars(colors), ...createMotionCssVars() },
+      ':root': {
+        ...createCssVars(colors),
+        ...createMotionCssVars(),
+        ...spatialRootVars(),
+      },
     },
   },
 })
@@ -1148,6 +1163,7 @@ const cssVarsComponentStyles = {
       ':root': {
         ...createCssVars(createLightThemeColors('kaze')),
         ...createMotionCssVars(),
+        ...spatialRootVars(),
       },
       '[data-mui-color-scheme="dark"], .dark': {
         ...createDarkSchemeElevationOverrides()[
@@ -1251,6 +1267,7 @@ export const createBrandTheme = ({
           ':root': {
             ...createCssVars(light),
             ...createMotionCssVars(),
+            ...spatialRootVars(),
             ...cssVars?.light,
           },
           '[data-mui-color-scheme="dark"], .dark': {
@@ -1352,6 +1369,7 @@ export const createBrandModeTheme = (
                 ':root': {
                   ...createCssVars(colors),
                   ...createMotionCssVars(),
+                  ...spatialRootVars(),
                   ...cssVars,
                 },
               },

@@ -18,6 +18,13 @@ import {
   DS_EQUIVALENT,
   RESTRICTED_MUI_IMPORTS,
 } from './scripts/ds-equivalents.mjs'
+import {
+  BANNED_DREI_IMPORTS,
+  BANNED_DREI_MESSAGE,
+  RUNTIME_DIR,
+  RUNTIME_PACKAGES,
+  SPATIAL_BOUNDARY_MESSAGE,
+} from './scripts/spatial-boundary.mjs'
 
 export default tseslint.config({
   ignores: [
@@ -281,6 +288,86 @@ export default tseslint.config({
         })),
       },
     ],
+  },
+}, {
+  // three.js を runtime の外で値として import させない（3D の二層構成）
+  //
+  // three を import してよいのは src/components/spatial/three だけ。DOM の殻と
+  // アプリは /* @__PURE__ */ lazy(() => import(...)) で遅延読み込みする。
+  // これが崩れると初期チャンクに three（gzip で約 150KB）が乗る。
+  //
+  // **キーを @typescript-eslint/no-restricted-imports に分けている。**
+  // flat config では同じルールキーを持つ後のブロックが前のブロックの設定を
+  // 丸ごと上書きする。ds-first（apps/*/src）と ds-core は素の
+  // no-restricted-imports を使っているので、同じキーにすると apps で
+  // DS ファーストの制限が黙って消える。型だけの import は実行時に消えるので許す。
+  //
+  // 単一ソースは scripts/spatial-boundary.mjs。依存グラフを辿る検査
+  // （pnpm check:3d-boundary）も同じ表を見る。
+  name: 'kaze/spatial-runtime-boundary',
+  files: ['src/**/*.{ts,tsx}', 'apps/*/src/**/*.{ts,tsx}'],
+  ignores: [`${RUNTIME_DIR}/**`],
+  rules: {
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      {
+        // `three` のような 1 語の gitignore 形式は '../three/x' にも当たるので、
+        // 1 語のものは paths（完全一致）、`/*` を含むものは patterns に振り分ける
+        paths: RUNTIME_PACKAGES.filter((p) => !p.includes('*')).map((name) => ({
+          name,
+          message: SPATIAL_BOUNDARY_MESSAGE,
+          allowTypeImports: true,
+        })),
+        patterns: [
+          {
+            group: RUNTIME_PACKAGES.filter((p) => p.includes('*')),
+            message: SPATIAL_BOUNDARY_MESSAGE,
+            allowTypeImports: true,
+          },
+          {
+            // runtime のファイルを殻から静的に import するのも同じ違反
+            // （'../three/scenes/X' / '@/components/spatial/three/...'）
+            regex: '^(\\.{1,2}/|@/|~/)(.*/)?three(/|$)',
+            message: SPATIAL_BOUNDARY_MESSAGE,
+            allowTypeImports: true,
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  // runtime の中でも、外部ネットワークの資産を取りに行く drei 部品は使わない
+  // （CDN の HDR / テクスチャ / フォント / GPU ベンチマーク表）
+  name: 'kaze/spatial-no-banned-drei',
+  files: [`${RUNTIME_DIR}/**/*.{ts,tsx}`],
+  rules: {
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          {
+            name: '@react-three/drei',
+            importNames: BANNED_DREI_IMPORTS,
+            message: BANNED_DREI_MESSAGE,
+          },
+        ],
+        patterns: [
+          {
+            group: ['@react-three/drei/*'],
+            importNames: BANNED_DREI_IMPORTS,
+            message: BANNED_DREI_MESSAGE,
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  // R3F の JSX は three のプロパティ（args・geometry・intensity など）を取るので、
+  // DOM の属性名で判定する react/no-unknown-property は runtime では誤検出になる
+  name: 'kaze/spatial-r3f-jsx',
+  files: [`${RUNTIME_DIR}/**/*.tsx`],
+  rules: {
+    'react/no-unknown-property': 'off',
   },
 }, {
   name: 'eslint-config-prettier',

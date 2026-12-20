@@ -122,6 +122,182 @@
     },
     "toggleButton": {
       "sample": "<ToggleButtonGroup options={[{ value: 'list', label: '一覧' }]} value='list' onChange={() => {}} />"
+    },
+    "columns3D": {
+      "exportName": "Columns3D",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "既定は平面（ViewModeToggle で 平面 / 立体 / 表）",
+        "DOM の等価物（SceneObjectList の表と要約）を必ず持つ",
+        "キーボードで視点と選択を操作できる（矢印・+/-・Home・Esc）",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "読み上げは一連の操作に 1 回（SceneAnnouncer）",
+        "forced-colors では表に切り替える",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "高さに必ず数値の名札を添える。0 は台座、欠損は破線の枠"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "既定を立体にしない（S03）",
+        "高さだけで量を示さない（S04）",
+        "単系列の時系列には使わない（2D の棒・折れ線の方が正確に比べられる）",
+        "自動回転・ロール・pitch 60° 超にしない（S07）"
+      ],
+      "sample": "<Columns3D title='担当者別の未完了タスク' rows={['佐藤', '鈴木']} columns={['1週', '2週']} values={[[4, 6], [2, null]]} unit='件' viewId='team-load' />"
+    },
+    "containerView3D": {
+      "exportName": "ContainerView3D",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "既定は平面（ViewModeToggle で 平面 / 立体 / 表）",
+        "DOM の等価物（SceneObjectList の表と要約）を必ず持つ",
+        "キーボードで視点と選択を操作できる（矢印・+/-・Home・Esc）",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "読み上げは一連の操作に 1 回（SceneAnnouncer）",
+        "forced-colors では表に切り替える",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "移動はキーボードの MoveMode と数値入力（ContainerPositionFields）でもできる",
+        "重なり・はみ出しは色だけでなく斜線と文で示す"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "既定を立体にしない（S03）",
+        "ドラッグだけで移動させない（キーボードと数値入力の代替を外さない）"
+      ],
+      "sample": "<ContainerView3D title='2t 車の積み付け' bay={{ width: 310, depth: 170, height: 180 }} items={[{ id: 'p1', label: 'パレット 1', size: { width: 110, depth: 80, height: 60 }, position: { x: 0, y: 0, z: 0 } }]} viewId='truck-load' />"
+    },
+    "journeyScene": {
+      "exportName": "JourneyScene",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "role=img と ariaLabel（進み具合を文で）",
+        "summary で同じ情報を DOM に持つ",
+        "reduced motion では移動を省き結果へ直接切り替える",
+        "WebGL は allowWebGL かつ tier medium 以上・画面内・idle のときだけ遅延読み込み"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "進み具合を立体の位置だけで示さない（文と段階を添える）",
+        "初期チャンクに three を載せない（allowWebGL でも lazy）"
+      ],
+      "sample": "<JourneyScene progress={0.4} stage='moving' originLabel='風キッチン' destinationLabel='お届け先' carrier='scooter' ariaLabel='配達中。道のりの 4 割まで来ています' />"
+    },
+    "decorStage": {
+      "exportName": "DecorStage",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "aria-hidden・pointer-events: none・tabIndex なし（情報を持たない）",
+        "reduced motion / Save-Data / forced-colors / tier low 以下では DepthStack の静止画",
+        "5 秒で動きを止める"
+      ],
+      "prohibited": [
+        "three / @react-three/* を src/components/spatial/three の外で import しない（S01）",
+        "LP のヒーロー以外に置かない（WebGL の意匠は 1 画面 1 つ）（S06）",
+        "状態色・数値・文字・フォーカスを持たせない（S05）",
+        "作業面（フォーム・表・設定・ダイアログ・地図の中）に置かない（S06）"
+      ],
+      "sample": "<DecorStage scene='kaze' size='hero' />"
+    },
+    "depthStack": {
+      "exportName": "DepthStack",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "aria-hidden（情報を持たない）",
+        "reduced motion では視差と入場の動きを省く",
+        "視差は 8px まで"
+      ],
+      "prohibited": [
+        "状態色・数値・文字を持たせない（S05）",
+        "焦点になる意匠を 1 viewport に 2 つ以上置かない（S06）",
+        "地図の中に置かない"
+      ],
+      "sample": "<DepthStack scene='empty' size='card' />"
+    },
+    "depthCard": {
+      "exportName": "DepthCard",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "中身の意味・フォーカス順を変えない包み",
+        "傾きは fine pointer のときだけ。reduced motion では動かない"
+      ],
+      "prohibited": [
+        "フォーム・表・ダイアログの中のカードを傾けない（作業面に意匠を置かない）（S06）"
+      ],
+      "sample": "<DepthCard variant='lift'>内容</DepthCard>"
+    },
+    "sceneObjectList": {
+      "exportName": "SceneObjectList",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "立体と同じ情報を持つ DOM の等価物（表）",
+        "行を選ぶと立体の選択と視点が追従する",
+        "caption に title を出す"
+      ],
+      "prohibited": ["立体だけにある情報を作らない（一覧に必ず載せる）（S03）"],
+      "sample": "<SceneObjectList title='倉庫の在庫' items={[{ id: 'a', label: 'A 棟', value: 120, unit: '箱' }]} />"
+    },
+    "spatialPreferences": {
+      "exportName": "SpatialPreferences",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "動き（端末の設定に従う / 減らす）と品質（自動 / 高 / 中 / 低 / 切る）を選べる",
+        "設定は localStorage に保存し、全画面に効く"
+      ],
+      "prohibited": [
+        "アプリ独自の 3D 設定 UI を作らない（この部品を設定画面に置く）"
+      ],
+      "sample": "<SpatialPreferences showTitle />"
+    },
+    "viewControls": {
+      "exportName": "ViewControls",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "ジェスチャーとキー操作の代わりになるボタン（aria-label と Tooltip）",
+        "当たり判定 44px（coarse）/ 24px（fine）",
+        "リセット（Home）を必ず置く"
+      ],
+      "prohibited": ["MapLibre の NavigationControl を置かない（S13）"],
+      "sample": "<ViewControls api={null} showTilt />"
+    },
+    "viewModeToggle": {
+      "exportName": "ViewModeToggle",
+      "import": "@/components/spatial",
+      "accessibility": [
+        "立体を選べないときも項目は消さず aria-disabled にし、理由を出す",
+        "ホバー・フォーカスで runtime を先読みする（onIntent）"
+      ],
+      "prohibited": ["既定を立体にしない（S03）"],
+      "sample": "<ViewModeToggle value='flat' onChange={() => {}} />"
+    },
+    "map3D": {
+      "exportName": "Map3D",
+      "accessibility": [
+        "既定は平面（真上）。立体は使う人が選ぶ",
+        "柱には数値の名札と一覧（SceneObjectList）を添える",
+        "ViewControls とキーボードで視点を操作できる",
+        "協調ジェスチャー（Ctrl/⌘ + ホイール、2 本指）",
+        "reduced motion では jumpTo"
+      ],
+      "prohibited": [
+        "既定を tilted / 立体にしない（S03）",
+        "pitch 60° 超にしない（maxPitch 60）（S07）",
+        "NavigationControl を置かない（S13）",
+        "地図の中に意匠を置かない（S06）"
+      ],
+      "sample": "<Map3D latitude={35.681} longitude={139.767} zoom={13} label='東京駅周辺' />"
+    },
+    "mapLibre": {
+      "exportName": "MapLibre",
+      "accessibility": [
+        "label で地図の名前を読み上げる",
+        "協調ジェスチャー（埋め込み時にページのスクロールを奪わない）",
+        "keyboard: false にし、ViewControls で操作する"
+      ],
+      "prohibited": [
+        "NavigationControl を置かない（S13）",
+        "修飾キーなしのホイールでズームさせない（S09）"
+      ],
+      "sample": "<MapLibre latitude={35.681} longitude={139.767} zoom={13} label='東京駅周辺' />"
     }
   },
   "pending": {
