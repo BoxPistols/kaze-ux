@@ -118,9 +118,6 @@ const config = {
             ? ''
             : freshEnv.VITE_MAPBOX_ACCESS_TOKEN || ''
         ),
-        'import.meta.env.VITE_OPENAI_API_KEY': JSON.stringify(
-          configType === 'PRODUCTION' ? '' : freshEnv.VITE_OPENAI_API_KEY || ''
-        ),
         'import.meta.env.VITE_OPENAI_MODEL': JSON.stringify(
           freshEnv.VITE_OPENAI_MODEL || 'gpt-6-luna'
         ),
