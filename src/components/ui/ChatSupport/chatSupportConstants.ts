@@ -275,8 +275,9 @@ export const MODIFIER_ONLY_KEYS = new Set(['Meta', 'Control', 'Shift', 'Alt'])
 export const CHAT_STORAGE_KEY = 'storybook_chat_history'
 export const CONFIG_STORAGE_KEY = 'storybook_chat_config'
 
-// デフォルトAPIキー（ビルド時に埋め込み）
-export const DEFAULT_API_KEY = import.meta.env.VITE_OPENAI_API_KEY || ''
+// 既定のキーは持たない。環境変数から読むとバンドルに平文で入り、配信先で誰でも読める。
+// AIは設定パネルのキーか、サーバー（/api/ai）を通して使う
+export const DEFAULT_API_KEY: string = ''
 export const DEFAULT_MODEL = 'gpt-6-luna'
 
 export interface ModelOption {
