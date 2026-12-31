@@ -655,7 +655,7 @@ export const COLOR_SCHEME_STORAGE_KEY = 'color-scheme'
 /** 後方互換エイリアス */
 export const DARK_SCHEME_STORAGE_KEY = COLOR_SCHEME_STORAGE_KEY
 
-// これは、後にチャートなどの色を設計する時の参考
+// 色の値を一覧で引くための束。明るい配色を並べ、図表用の淡い色と暗い配色を添える
 export const colorData = {
   chart: {
     blue: { 50: BLUE_50, 200: BLUE_200 },

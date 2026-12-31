@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 export interface FormDialogProps {
   /** ダイアログの開閉状態 */
   open: boolean
-  /** ダイアログのタイトル */
+  /** 何を入力する窓かを示す見出し */
   title: string
   /** 説明テキスト（オプション） */
   description?: string
@@ -29,7 +29,7 @@ export interface FormDialogProps {
   submitText?: string
   /** キャンセルボタンのテキスト */
   cancelText?: string
-  /** ローディング状態 */
+  /** 保存の返事を待っている間 true */
   loading?: boolean
   /** 送信ボタン無効化 */
   submitDisabled?: boolean

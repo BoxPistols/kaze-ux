@@ -27,8 +27,8 @@ export {
   SIDEBAR_WIDTH,
   MENU_CATEGORIES,
   defaultMenuItems,
-  MAIN_ELEMENT_PADDING_TOP_SPACING,
-  MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
+  PAGE_GAP_TOP,
+  PAGE_GAP_BOTTOM,
   CONTAINER_MAX_WIDTH,
   type ContainerMaxWidthVariant,
 } from './constants'

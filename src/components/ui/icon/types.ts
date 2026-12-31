@@ -2,16 +2,12 @@
 import type { SvgIconProps } from '@mui/material/SvgIcon'
 
 /**
- * カスタムSVGアイコンコンポーネントの共通Props型
- *
- * MUI SvgIconPropsを継承することで、ダークモード対応を含む
- * MUIアイコンと同等のインターフェースを提供します。
+ * 自作の SVG アイコンが受け取る props。
+ * MUI のアイコンと差し替えて使えるよう、color や fontSize も同じ形で受ける
  */
 export type CustomIconProps = SvgIconProps & {
   /**
-   * アイコンのバリアント
-   * - filled: 塗りつぶし
-   * - outlined: アウトライン
+   * 絵の描き方。filled は面で、outlined は線だけで描く
    */
   variant?: 'filled' | 'outlined'
 }

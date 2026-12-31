@@ -51,7 +51,7 @@ export interface SplitButtonProps {
   size?: 'small' | 'medium' | 'large'
   /** 無効化 */
   disabled?: boolean
-  /** ローディング状態 */
+  /** 押した後の処理が終わるまで true */
   loading?: boolean
   /** フルワイド */
   fullWidth?: boolean

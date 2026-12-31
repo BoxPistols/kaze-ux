@@ -6,28 +6,25 @@ import { KazeLogo } from '@/components/ui/logo'
 import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
-/**
- * サイドバーヘッダーコンポーネントのProps型定義
- */
 interface SidebarHeaderProps {
-  /** サイドバーの開閉状態 */
+  /** 広げているか。畳んでいる間は名前を隠す */
   isOpen: boolean
-  /** 閉じるコールバック */
+  /** 名前を押して移動するときに呼ばれる */
   onClose: () => void
-  /** サイドバーの開閉を切り替えるコールバック */
+  /** 渡すと、畳むボタンを出す */
   onToggle?: () => void
-  /** アプリケーション名 */
+  /** ロゴの横に出す名前 */
   appName: string
-  /** デフォルトのURL */
+  /** 名前を押したときの行き先 */
   defaultUrl: string
-  /** タイトルの文字色（オプション） */
+  /** 名前の文字色 */
   titleColor?: string
-  /** タイトルの背景色（オプション） */
+  /** 名前の下地の色 */
   titleBackgroundColor?: string
 }
 
 /**
- * ロゴコンポーネント
+ * 上端に置くロゴ
  *
  * レギュレーションは src/components/ui/logo に集約している。
  * ここは後方互換のための薄いラッパー。

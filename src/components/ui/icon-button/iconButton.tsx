@@ -38,7 +38,7 @@ export interface IconButtonProps extends Omit<
     | 'inherit'
   /** ボタンのサイズ */
   size?: 'small' | 'medium' | 'large'
-  /** ローディング状態 */
+  /** 押した後の処理が終わるまで true */
   loading?: boolean
   /**
    * ツールチップテキスト

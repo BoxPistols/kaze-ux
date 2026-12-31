@@ -11,8 +11,8 @@ import { motionOf } from '@/themes/motion'
 
 import {
   CONTAINER_MAX_WIDTH,
-  MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
-  MAIN_ELEMENT_PADDING_TOP_SPACING,
+  PAGE_GAP_BOTTOM,
+  PAGE_GAP_TOP,
   MOBILE_TOP_BAR_HEIGHT,
 } from './constants'
 import { Sidebar, type SidebarProps } from './sidebar'
@@ -75,7 +75,6 @@ export const LayoutWithSidebar = ({
   centerContent = false,
   ...sidebarProps
 }: LayoutWithSidebarProps) => {
-  // Context APIからサイドバーの状態を取得
   const {
     isSidebarOpen,
     setSidebarOpen,
@@ -86,13 +85,13 @@ export const LayoutWithSidebar = ({
 
   const { layout } = useDsMessages()
 
-  // テーマとレスポンシブ判定
+  // 画面の幅の区分
   const theme = useTheme()
-  const laptopBreakpoint = theme.breakpoints.values.lg || 1366
-  const desktopBreakpoint = theme.breakpoints.values.xl || 1920
+  const laptopFrom = theme.breakpoints.values.lg || 1366
+  const desktopFrom = theme.breakpoints.values.xl || 1920
   // SSR時はデスクトップをデフォルトと仮定
   const isLaptop = useMediaQuery(
-    `(min-width:${laptopBreakpoint}px) and (max-width:${desktopBreakpoint - 1}px)`,
+    `(min-width:${laptopFrom}px) and (max-width:${desktopFrom - 1}px)`,
     { defaultMatches: false }
   )
 
@@ -100,9 +99,9 @@ export const LayoutWithSidebar = ({
   const location = useLocation()
   const pathname = location.pathname || '/'
 
-  const isValidPath = matchesAnyPath(availablePaths, pathname)
-  const shouldApplySidebar = !matchesAnyPath(sidebarExcludedPaths, pathname)
-  const shouldUseFullWidth = matchesAnyPath(fullWidthPaths, pathname)
+  const isKnownPath = matchesAnyPath(availablePaths, pathname)
+  const wantsSidebar = !matchesAnyPath(sidebarExcludedPaths, pathname)
+  const isEdgeToEdge = matchesAnyPath(fullWidthPaths, pathname)
   const shouldCollapseSidebar = matchesAnyPath(sidebarCollapsedPaths, pathname)
 
   // 前回のパスを記憶
@@ -119,21 +118,21 @@ export const LayoutWithSidebar = ({
     }
   }, [pathname, shouldCollapseSidebar, isMobile, isSidebarOpen, setSidebarOpen])
 
-  // サイドバーを閉じる（メニューアイテムクリック時は呼ばれないようにする）
-  const handleSidebarClose = () => {
+  // 項目を選んだときの後始末
+  const closeAfterSelect = () => {
     // 常設表示では何もしない（メニューを選んでもサイドバーは閉じない）。
     // 狭い画面では本文を覆っているので、選んだら閉じる
     if (isMobile) setSidebarOpen(false)
   }
 
-  const hasSidebar = isValidPath && shouldApplySidebar
+  const hasSidebar = isKnownPath && wantsSidebar
   // 狭い画面では、メニューを開くボタンの置き場として上部バーを常設する
   const hasMobileTopBar = isMobile && hasSidebar
   const mobileTopOffset = hasMobileTopBar ? MOBILE_TOP_BAR_HEIGHT : 0
 
-  // 共通のメインコンテンツスタイル
-  const getMainContentStyles = () => {
-    if (!isValidPath || shouldUseFullWidth) {
+  // 本文の余白と幅。サイドバーの有無と画面の区分で決まる
+  const mainSx = () => {
+    if (!isKnownPath || isEdgeToEdge) {
       // 余白を付けずに端まで使う。サイドバーは固定で浮いているので、その幅だけ避ける
       return {
         marginLeft: hasSidebar ? `${sidebarWidth}px` : undefined,
@@ -156,12 +155,12 @@ export const LayoutWithSidebar = ({
         height: 'auto',
         padding: 2,
         paddingTop: `calc(${theme.spacing(2)} + ${mobileTopOffset}px)`,
-        paddingBottom: MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
+        paddingBottom: PAGE_GAP_BOTTOM,
         transition: motionOf(['margin-left', 'width'], 'long'),
       }
     }
 
-    // 通常レイアウト（サイドバー考慮）
+    // 本文の最大幅を決め、サイドバーを除いた残りの中に置く
     const contentMaxWidth = toCssMaxWidth(
       maxWidth,
       theme.layout?.containerMaxWidth ?? CONTAINER_MAX_WIDTH
@@ -178,8 +177,8 @@ export const LayoutWithSidebar = ({
       height: 'auto',
       overflow: 'auto',
       padding: contentPadding,
-      paddingTop: MAIN_ELEMENT_PADDING_TOP_SPACING,
-      paddingBottom: MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
+      paddingTop: PAGE_GAP_TOP,
+      paddingBottom: PAGE_GAP_BOTTOM,
       transition: motionOf(['margin-left', 'width'], 'long'),
       ...(contentMaxWidth !== undefined && {
         maxWidth: contentMaxWidth,
@@ -193,7 +192,7 @@ export const LayoutWithSidebar = ({
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* サイドバーコンポーネント（固定位置） */}
+      {/* 常設のサイドバー。本文を送っても動かない */}
       {hasSidebar && !isMobile && (
         <Box
           sx={{
@@ -205,7 +204,7 @@ export const LayoutWithSidebar = ({
           }}>
           <Sidebar
             isOpen={isSidebarOpen}
-            onClose={handleSidebarClose}
+            onClose={closeAfterSelect}
             onToggle={toggleSidebar}
             pathname={pathname}
             {...sidebarProps}
@@ -253,7 +252,7 @@ export const LayoutWithSidebar = ({
           <Sidebar
             overlay
             isOpen={isSidebarOpen}
-            onClose={handleSidebarClose}
+            onClose={closeAfterSelect}
             onToggle={toggleSidebar}
             pathname={pathname}
             {...sidebarProps}
@@ -262,10 +261,9 @@ export const LayoutWithSidebar = ({
       )}
 
       {/* 右上に固定で浮くので、端まで使う画面では中身に重なる。そこには出さない */}
-      {!shouldUseFullWidth && <ThemeToggle />}
+      {!isEdgeToEdge && <ThemeToggle />}
 
-      {/* メインコンテンツエリア */}
-      <Box component='main' sx={getMainContentStyles()}>
+      <Box component='main' sx={mainSx()}>
         {children}
       </Box>
     </Box>
