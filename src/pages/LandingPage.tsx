@@ -7,6 +7,7 @@ import StorefrontIcon from '@mui/icons-material/Storefront'
 import { Box, Typography, alpha, useMediaQuery, useTheme } from '@mui/material'
 import { motion, useInView, useScroll, useTransform } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 
 import { Columns3D } from '@/components/spatial/columns'
 import {
@@ -16,6 +17,7 @@ import {
   type DecorSceneId,
 } from '@/components/spatial/decor'
 import { KazeLogo } from '@/components/ui/logo'
+import { KAZE_MCP_CURSOR_RULE, MCP_DIFFERENCES } from '@/constants/kazeMcp'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { parseColor } from '@/themes/contrast'
 import { motionOf } from '@/themes/motion'
@@ -686,6 +688,43 @@ const SECTION_LEAD_SX = {
   lineHeight: 1.7,
   mb: 6,
 } as const
+
+// MCP の節の説明文
+const MCP_NOTE_SX = {
+  fontSize: '0.9rem',
+  color: 'text.secondary',
+  lineHeight: 1.9,
+} as const
+
+type CommandBlockProps = {
+  children: ReactNode
+  // 文章を入れるときは折り返す。コマンドは横スクロールのまま写せるようにする
+  wrap?: boolean
+}
+
+const CommandBlock = ({ children, wrap = false }: CommandBlockProps) => {
+  const isDark = useTheme().palette.mode === 'dark'
+  return (
+    <Box
+      component='pre'
+      sx={{
+        m: 0,
+        p: 2.5,
+        borderRadius: 2,
+        overflowX: 'auto',
+        whiteSpace: wrap ? 'pre-wrap' : 'pre',
+        fontSize: '0.86rem',
+        lineHeight: 1.9,
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        color: 'text.primary',
+        border: '1px solid',
+        borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
+        bgcolor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+      }}>
+      {children}
+    </Box>
+  )
+}
 
 // 「立体で読む」の見本データ — 架空の値。実在の店舗・注文とは関係しない
 const SAMPLE_DAYS = ['月', '火', '水', '木', '金', '土', '日']
@@ -1421,42 +1460,27 @@ export const LandingPage = () => {
                 sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
                 Claude Code なら 2 コマンド
               </Typography>
-              <Box
-                component='pre'
-                sx={{
-                  m: 0,
-                  p: 2.5,
-                  borderRadius: 2,
-                  overflowX: 'auto',
-                  fontSize: '0.86rem',
-                  lineHeight: 1.9,
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                  color: 'text.primary',
-                  border: '1px solid',
-                  borderColor: isDark
-                    ? 'rgba(255,255,255,0.12)'
-                    : 'rgba(0,0,0,0.12)',
-                  bgcolor: isDark
-                    ? 'rgba(255,255,255,0.03)'
-                    : 'rgba(0,0,0,0.02)',
-                }}>
+              <CommandBlock>
                 {'/plugin marketplace add BoxPistols/kaze-ux\n'}
                 {'/plugin install kaze-design@kaze-ux'}
-              </Box>
-              <Typography
-                sx={{
-                  fontSize: '0.9rem',
-                  color: 'text.secondary',
-                  lineHeight: 1.9,
-                  mt: 2,
-                }}>
+              </CommandBlock>
+              <Typography sx={{ ...MCP_NOTE_SX, mt: 2 }}>
                 MCP に加えて Skills・レビュー用の SubAgent・禁止パターンを止める
-                Hook が一度に入る。Cursor などは
-                <Box component='code' sx={{ mx: 0.5 }}>
-                  .mcp.json
-                </Box>
-                に登録すれば MCP だけ使える
+                Hook が一度に入る
               </Typography>
+              <Typography
+                component='h3'
+                sx={{ fontSize: '0.9rem', fontWeight: 700, mt: 4, mb: 1.5 }}>
+                Cursor なら MCP だけ使える
+              </Typography>
+              <Typography sx={{ ...MCP_NOTE_SX, mb: 2 }}>
+                <Box component='code' sx={{ mr: 0.5 }}>
+                  .cursor/mcp.json
+                </Box>
+                に登録する。登録しても AI が MCP を使わないときは、次の文を
+                Cursor のルールに加える
+              </Typography>
+              <CommandBlock wrap>{KAZE_MCP_CURSOR_RULE}</CommandBlock>
             </motion.div>
 
             {/* 何が引けるか */}
@@ -1529,6 +1553,42 @@ export const LandingPage = () => {
                 導入手順と仕組みを見る →
               </Box>
             </motion.div>
+          </Box>
+
+          {/* 公式の MCP との違い */}
+          <Box sx={{ mt: { xs: 6, md: 8 } }}>
+            <Typography
+              component='h3'
+              sx={{ fontSize: '0.9rem', fontWeight: 700, mb: 1.5 }}>
+              MUI・Storybook の公式の MCP との違い
+            </Typography>
+            <Typography sx={{ ...MCP_NOTE_SX, mb: 2 }}>
+              できることが違うので、一緒に登録して使える
+            </Typography>
+            <Box component='dl' sx={{ m: 0 }}>
+              {MCP_DIFFERENCES.map((mcp) => (
+                <Box
+                  key={mcp.name}
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', md: '200px 1fr' },
+                    gap: { xs: 0.5, md: 3 },
+                    alignItems: 'baseline',
+                    py: 1.5,
+                    borderTop: '1px solid',
+                    borderColor: 'divider',
+                  }}>
+                  <Typography
+                    component='dt'
+                    sx={{ fontSize: '0.9rem', fontWeight: 700 }}>
+                    {mcp.name}
+                  </Typography>
+                  <Typography component='dd' sx={{ ...MCP_NOTE_SX, m: 0 }}>
+                    {mcp.desc}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
           </Box>
         </Box>
       </Box>
