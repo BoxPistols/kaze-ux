@@ -14,6 +14,9 @@ import { useDsMessages } from '@/locale'
 
 export type CalendarViewMode = 'day' | 'week' | 'month'
 
+/** 切り替えの並び。期間の長い順 */
+const VIEW_MODES: readonly CalendarViewMode[] = ['month', 'week', 'day']
+
 export interface CalendarControlProps {
   /** 現在の表示モード */
   viewMode: CalendarViewMode
@@ -97,24 +100,19 @@ export const CalendarControl = ({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
           {showViewModeToggle && (
             <ButtonGroup size='small'>
-              <Button
-                variant={viewMode === 'month' ? 'contained' : 'outlined'}
-                onClick={() => onViewModeChange('month')}
-                sx={{ minHeight: 38 }}>
-                {calendar.month}
-              </Button>
-              <Button
-                variant={viewMode === 'week' ? 'contained' : 'outlined'}
-                onClick={() => onViewModeChange('week')}
-                sx={{ minHeight: 38 }}>
-                {calendar.week}
-              </Button>
-              <Button
-                variant={viewMode === 'day' ? 'contained' : 'outlined'}
-                onClick={() => onViewModeChange('day')}
-                sx={{ minHeight: 38 }}>
-                {calendar.day}
-              </Button>
+              {VIEW_MODES.map((mode) => {
+                const selected = mode === viewMode
+                return (
+                  <Button
+                    key={mode}
+                    variant={selected ? 'contained' : 'outlined'}
+                    aria-pressed={selected}
+                    onClick={() => onViewModeChange(mode)}
+                    sx={{ minHeight: 38 }}>
+                    {calendar[mode]}
+                  </Button>
+                )
+              })}
             </ButtonGroup>
           )}
           {showTodayButton && (

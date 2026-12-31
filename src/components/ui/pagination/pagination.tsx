@@ -1,5 +1,7 @@
 import { Box, Button, MenuItem, Select, Typography } from '@mui/material'
-import { useEffect, useMemo, useRef, type ReactElement } from 'react'
+import { useEffect, useId, useMemo, useRef, type ReactElement } from 'react'
+
+import { clampPage, getPageRange } from './pageRange'
 
 type PaginationRenderProps<T> = {
   /** 現在のページのアイテム */
@@ -25,6 +27,38 @@ export type PaginationProps<T> = {
   children: (args: PaginationRenderProps<T>) => ReactElement
 }
 
+type PageSizePickerProps = {
+  value: number
+  options: number[]
+  onPick: (size: number) => void
+}
+
+/** 1 ページに出す件数を選ぶ欄。見出しと欄を結び、欄の名前として読ませる */
+const PageSizePicker = ({ value, options, onPick }: PageSizePickerProps) => {
+  const headingId = useId()
+  return (
+    <>
+      <Typography variant='body2' id={headingId}>
+        表示件数:
+      </Typography>
+      <Select
+        size='small'
+        value={value}
+        labelId={headingId}
+        // id が無いと、読み上げる名前に今の件数が入らない
+        id={`${headingId}-value`}
+        sx={{ height: 32 }}
+        onChange={({ target }) => onPick(Number(target.value))}>
+        {options.map((count) => (
+          <MenuItem key={count} value={count}>
+            {count}件
+          </MenuItem>
+        ))}
+      </Select>
+    </>
+  )
+}
+
 /**
  * ページネーションコンポーネント
  * テーブルやリストのページング処理を提供
@@ -38,61 +72,25 @@ export const Pagination = <T,>({
   pageSizeOptions = [20, 50, 100],
   children,
 }: PaginationProps<T>) => {
-  const isFirstRender = useRef<boolean>(true)
   const totalItemsCount = items.length
-  const totalItemsCountRef = useRef<number>(totalItemsCount)
+  const totalPages = Math.max(1, Math.ceil(totalItemsCount / pageSize))
+  // 件数が減った直後は、親の currentPage が最後のページを超えていることがある
+  const page = clampPage(currentPage, totalPages)
+  const firstIndex = (page - 1) * pageSize
+  const lastIndex = Math.min(firstIndex + pageSize, totalItemsCount)
 
-  const { pageItems, totalPages, startIndex, endIndex } = useMemo(() => {
-    const totalPagesCalc = Math.max(1, Math.ceil(totalItemsCount / pageSize))
-    const safePage = Math.min(currentPage, totalPagesCalc)
-    const start = totalItemsCount === 0 ? 0 : (safePage - 1) * pageSize
-    const end = Math.min(start + pageSize, totalItemsCount)
-    const slice = items.slice(start, end)
-    return {
-      pageItems: slice,
-      totalPages: totalPagesCalc,
-      startIndex: start,
-      endIndex: end,
-    }
-  }, [items, totalItemsCount, currentPage, pageSize])
+  const pageItems = useMemo(
+    () => items.slice(firstIndex, lastIndex),
+    [items, firstIndex, lastIndex]
+  )
 
+  // 絞り込みなどで件数が変わったら先頭のページへ戻す
+  const knownItemsCount = useRef(totalItemsCount)
   useEffect(() => {
-    // 2回目以降のレンダリングで、totalItemsCountが変わったら、1ページ目に戻す
-    if (
-      !isFirstRender.current &&
-      totalItemsCountRef.current !== totalItemsCount
-    ) {
-      onPageChange(1)
-      totalItemsCountRef.current = totalItemsCount
-    } else {
-      isFirstRender.current = false
-    }
+    if (knownItemsCount.current === totalItemsCount) return
+    knownItemsCount.current = totalItemsCount
+    onPageChange(1)
   }, [totalItemsCount, onPageChange])
-
-  const getPageNumbers = () => {
-    const pages: (number | string)[] = []
-    const maxVisiblePages = 5
-    if (totalPages <= maxVisiblePages) {
-      for (let page = 1; page <= totalPages; page++) pages.push(page)
-    } else if (currentPage <= 3) {
-      for (let page = 1; page <= 4; page++) pages.push(page)
-      pages.push('...')
-      pages.push(totalPages)
-    } else if (currentPage >= totalPages - 2) {
-      pages.push(1)
-      pages.push('...')
-      for (let page = totalPages - 3; page <= totalPages; page++)
-        pages.push(page)
-    } else {
-      pages.push(1)
-      pages.push('...')
-      for (let page = currentPage - 1; page <= currentPage + 1; page++)
-        pages.push(page)
-      pages.push('...')
-      pages.push(totalPages)
-    }
-    return pages
-  }
 
   return (
     <>
@@ -101,60 +99,67 @@ export const Pagination = <T,>({
       <Box
         sx={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 2,
           mt: 2,
         }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Typography variant='body2'>
             {totalItemsCount === 0
               ? '0 / 0 件'
-              : `${startIndex + 1} - ${endIndex} / ${totalItemsCount} 件`}
+              : `${firstIndex + 1} - ${lastIndex} / ${totalItemsCount} 件`}
           </Typography>
-          <Typography variant='body2'>表示件数:</Typography>
-          <Select
+          <PageSizePicker
             value={pageSize}
-            size='small'
-            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            sx={{ height: 32 }}>
-            {pageSizeOptions.map((size) => (
-              <MenuItem key={size} value={size}>
-                {size}件
-              </MenuItem>
-            ))}
-          </Select>
+            options={pageSizeOptions}
+            onPick={onPageSizeChange}
+          />
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box
+          component='nav'
+          aria-label='ページ送り'
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 1,
+          }}>
           <Button
             variant='outlined'
             size='small'
-            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-            disabled={currentPage === 1}>
+            onClick={() => onPageChange(page - 1)}
+            disabled={page === 1}>
             前へ
           </Button>
-          {getPageNumbers().map((page, index) => (
-            <Box key={`${page}-${index}`}>
-              {typeof page !== 'number' ? (
-                <Typography variant='body2' sx={{ px: 1.5 }}>
-                  {page}
-                </Typography>
-              ) : (
-                <Button
-                  variant={currentPage === page ? 'contained' : 'outlined'}
-                  size='small'
-                  onClick={() => onPageChange(page)}
-                  sx={{ minWidth: 40 }}>
-                  {page}
-                </Button>
-              )}
-            </Box>
-          ))}
+          {getPageRange(page, totalPages).map((item) =>
+            typeof item === 'number' ? (
+              <Button
+                key={item}
+                variant={item === page ? 'contained' : 'outlined'}
+                size='small'
+                aria-current={item === page ? 'page' : undefined}
+                onClick={() => onPageChange(item)}
+                sx={{ minWidth: 40 }}>
+                {item}
+              </Button>
+            ) : (
+              <Typography
+                key={item}
+                variant='body2'
+                aria-hidden='true'
+                sx={{ px: 1.5 }}>
+                ...
+              </Typography>
+            )
+          )}
           <Button
             variant='outlined'
             size='small'
-            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage === totalPages}>
+            onClick={() => onPageChange(page + 1)}
+            disabled={page === totalPages}>
             次へ
           </Button>
         </Box>
