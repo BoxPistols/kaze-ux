@@ -298,7 +298,7 @@ const DeviceStatusContent = () => {
                 <Button size='small'>詳細</Button>
                 {device.status === '稼働中' && (
                   <Button size='small' variant='contained' color='error'>
-                    緊急停止
+                    停止
                   </Button>
                 )}
               </CardActions>

@@ -64,9 +64,9 @@ const RadioDemo = () => {
         <FormControlLabel value='manual' control={<Radio />} label='手動操作' />
         <FormControlLabel value='standby' control={<Radio />} label='待機' />
         <FormControlLabel
-          value='emergency'
+          value='stop'
           control={<Radio disabled />}
-          label='緊急停止（無効）'
+          label='停止（無効）'
         />
       </RadioGroup>
     </FormControl>

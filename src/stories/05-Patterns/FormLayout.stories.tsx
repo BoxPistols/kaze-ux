@@ -317,17 +317,17 @@ interface NotificationSettings {
   sms: boolean
 }
 
-interface SafetySettings {
-  safetyCheck: boolean
-  weatherAutoCheck: boolean
-  emergencyStopDialog: boolean
+interface SaveSettings {
+  inputCheck: boolean
+  autoDraft: boolean
+  deleteDialog: boolean
 }
 
 interface SettingsFormState {
   notifications: NotificationSettings
   theme: string
   language: string
-  safety: SafetySettings
+  save: SaveSettings
 }
 
 const initialSettings: SettingsFormState = {
@@ -338,10 +338,10 @@ const initialSettings: SettingsFormState = {
   },
   theme: 'system',
   language: 'ja',
-  safety: {
-    safetyCheck: true,
-    weatherAutoCheck: true,
-    emergencyStopDialog: false,
+  save: {
+    inputCheck: true,
+    autoDraft: true,
+    deleteDialog: false,
   },
 }
 
@@ -371,13 +371,13 @@ const SettingsFormContent = () => {
     setSettings((prev) => ({ ...prev, language: e.target.value }))
   }
 
-  /** 安全設定のトグルハンドラ */
-  const handleSafetyChange =
-    (field: keyof SafetySettings) =>
+  /** 保存の設定のトグルハンドラ */
+  const handleSaveChange =
+    (field: keyof SaveSettings) =>
     (_e: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
       setSettings((prev) => ({
         ...prev,
-        safety: { ...prev.safety, [field]: checked },
+        save: { ...prev.save, [field]: checked },
       }))
     }
 
@@ -486,41 +486,41 @@ const SettingsFormContent = () => {
 
             <Divider />
 
-            {/* セクション3: 安全設定 */}
+            {/* セクション3: 保存の設定 */}
             <Box>
               <Typography variant='subtitle1' sx={{ fontWeight: 700, mb: 2 }}>
-                安全設定
+                保存の設定
               </Typography>
               <Typography variant='body2' color='text.secondary' sx={{ mb: 3 }}>
-                運用時の安全チェックに関する設定です。
+                保存と確認の動きに関する設定です。
               </Typography>
               <Stack spacing={1}>
                 <FormControlLabel
                   control={
                     <Checkbox
-                      checked={settings.safety.safetyCheck}
-                      onChange={handleSafetyChange('safetyCheck')}
+                      checked={settings.save.inputCheck}
+                      onChange={handleSaveChange('inputCheck')}
                     />
                   }
-                  label='実行前チェック必須'
+                  label='保存の前に入力を確かめる'
                 />
                 <FormControlLabel
                   control={
                     <Checkbox
-                      checked={settings.safety.weatherAutoCheck}
-                      onChange={handleSafetyChange('weatherAutoCheck')}
+                      checked={settings.save.autoDraft}
+                      onChange={handleSaveChange('autoDraft')}
                     />
                   }
-                  label='気象条件自動チェック'
+                  label='下書きを自動で保存する'
                 />
                 <FormControlLabel
                   control={
                     <Checkbox
-                      checked={settings.safety.emergencyStopDialog}
-                      onChange={handleSafetyChange('emergencyStopDialog')}
+                      checked={settings.save.deleteDialog}
+                      onChange={handleSaveChange('deleteDialog')}
                     />
                   }
-                  label='緊急停止確認ダイアログ'
+                  label='削除の前に確認を出す'
                 />
               </Stack>
             </Box>
