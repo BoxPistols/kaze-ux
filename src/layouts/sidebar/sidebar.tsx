@@ -16,7 +16,7 @@ import { groupMenuItemsByCategory } from './utils'
 import type { AccountMenu as AccountMenuType, MenuItem } from './types'
 
 export type SidebarProps = {
-  /** 広げているか。false ならアイコンだけの幅 */
+  /** 広げているか。false のとき、常設ならアイコンだけの幅になり、重ねた表示なら画面から消える */
   isOpen: boolean
   /** 項目か上端の名前を選んだときに呼ばれる */
   onClose: () => void

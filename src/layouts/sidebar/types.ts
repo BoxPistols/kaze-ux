@@ -12,7 +12,7 @@ export type MenuItem = {
   icon: ReactNode
   /** リンク先URL */
   href: string
-  /** 下の階層。渡すと、押したときに開く項目になる */
+  /** 下の階層。1 つ以上あれば、広げている間は押すと開閉する。畳んでいる間は href へ移る */
   children?: MenuItem[]
   /** 同じ名前の項目を、1 つの見出しの下にまとめる */
   category?: string
