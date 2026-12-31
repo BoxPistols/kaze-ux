@@ -123,6 +123,21 @@ Cursor の Settings → MCP で `kaze` が緑になれば接続完了です。
 エージェントに「kaze の `color.light.primary.main` を引いて」と頼み、
 `#0057B8` が返れば接続できています。
 
+### B-4. AI が MCP を使わないとき（Cursor）
+
+登録しても、AI が MCP を使わずにコードを書くことがあります。ルート A なら Skill と
+Hook が補いますが、ルート B には入りません。消費側リポジトリに
+`.cursor/rules/kaze.mdc` を作り、使うよう指示してください:
+
+```markdown
+---
+description: Kaze Design System で UI を書くときの手順
+alwaysApply: true
+---
+
+UI を書く前に kaze の get_component で部品の仕様を確かめ、書いた後に check_rule で禁止パターンに照合すること
+```
+
 ---
 
 ## npm 公開後はこうなる

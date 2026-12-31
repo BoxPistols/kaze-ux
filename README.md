@@ -41,7 +41,7 @@ Claude Code なら 2 コマンドで、MCP・Skills・レビュー用 SubAgent�
 /plugin install kaze-design@kaze-ux
 ```
 
-Cursor など他のクライアントは `.mcp.json` に登録すれば MCP だけ使えます。
+Cursor は `.cursor/mcp.json` に登録すれば MCP だけ使えます。
 通しの手順は [`docs/guides/using-from-other-repos.md`](docs/guides/using-from-other-repos.md)。
 
 ### このリポジトリを動かす（開発）
@@ -263,7 +263,7 @@ initialize → tools/list → tools/call まで通し、返答が空でないこ
 ```
 
 MCP + Skills + レビュー SubAgent + 禁止パターン Hook が一括で入ります。
-Cursor 等は `.mcp.json` の手動登録で MCP のみ利用できます。
+Cursor は `.cursor/mcp.json` の手動登録で MCP のみ利用できます。
 通しの導入手順は [`docs/guides/using-from-other-repos.md`](docs/guides/using-from-other-repos.md)、
 npm 公開手順（任意）は [`docs/guides/npm-publishing.md`](docs/guides/npm-publishing.md)、
 アーキテクチャは [`DESIGN.md`](DESIGN.md) を参照してください。

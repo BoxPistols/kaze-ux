@@ -14,6 +14,8 @@ import {
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
+import { KAZE_MCP_CURSOR_RULE } from '@/constants/kazeMcp'
+
 import { CodeBlock } from '../_shared/CodeBlock'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -152,6 +154,12 @@ const McpServerContent = () => {
         caption='Claude Code Plugin なら 2 コマンドで全部入り（MCP + Skills + SubAgent + Hook）'>
         {`/plugin marketplace add BoxPistols/kaze-ux
 /plugin install kaze-design@kaze-ux`}
+      </CodeBlock>
+
+      <CodeBlock
+        language='markdown'
+        caption='Cursor は .cursor/mcp.json に同じ内容を登録する。AI が MCP を使わないときは、次の文を Cursor のルールに加える'>
+        {KAZE_MCP_CURSOR_RULE}
       </CodeBlock>
 
       {/* Tools */}

@@ -2,6 +2,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { KAZE_MCP_CURSOR_RULE, MCP_DIFFERENCES } from '@/constants/kazeMcp'
 import { lightTheme } from '@/themes/theme'
 
 import { LandingPage } from '../LandingPage'
@@ -133,6 +134,21 @@ describe('LandingPage', () => {
     expect(guide.getAttribute('href')).toContain(
       'guide-spatial-interaction--overview'
     )
+  })
+
+  it('MCP の節は、公式の MCP との違いと Cursor での使い方を出す', () => {
+    renderPage()
+    expect(
+      screen.getByRole('heading', {
+        name: 'MUI・Storybook の公式の MCP との違い',
+      })
+    ).toBeInTheDocument()
+    for (const { desc } of MCP_DIFFERENCES) {
+      expect(screen.getByText(desc)).toBeInTheDocument()
+    }
+    // Cursor が読むのは .mcp.json ではなく .cursor/mcp.json
+    expect(screen.getByText('.cursor/mcp.json')).toBeInTheDocument()
+    expect(screen.getByText(KAZE_MCP_CURSOR_RULE)).toBeInTheDocument()
   })
 
   it('製品カードの添え絵は aria-hidden で、カードの名前を汚さない', () => {
