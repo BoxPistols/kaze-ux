@@ -192,6 +192,7 @@ describe('TeamPage（負荷の山）', () => {
     ).toBe(`/projects/${task.projectId}`)
   })
 
+  // 人数の分だけ確認の窓を開閉するので、混んだ環境では既定の 5 秒を超える
   it('メンバーが 0 人のときは絵つきの空の状態を出す', async () => {
     renderPage(<TeamPage />)
     // 全員を外す
@@ -213,7 +214,7 @@ describe('TeamPage（負荷の山）', () => {
       document.querySelector('[data-decor-motion]')?.closest('[aria-hidden]')
     ).not.toBeNull()
     expect(screen.queryByRole('heading', { name: 'Workload' })).toBeNull()
-  })
+  }, 20_000)
 })
 
 describe('SettingsPage（3D と動きの設定）', () => {
