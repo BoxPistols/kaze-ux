@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { fontSizesVariant } from '../typography'
+
 /**
  * タイポグラフィの禁止パターンをリポジトリ全体で機械的に止める。
  *
@@ -156,15 +158,15 @@ describe('フォントサイズの下限', () => {
 
   it('トークン自体が下限を満たす', () => {
     // ここが割れていると、トークンに従った実装がすべて違反になる
-    const src = readFileSync('src/themes/typography.ts', 'utf8')
-      .split('\n')
-      .map(stripComments)
-      .join('\n')
-    const sizes = [...src.matchAll(/(\w+): pxToRem\((\d+)\)/g)]
+    const sizes = Object.entries(fontSizesVariant)
     expect(sizes.length).toBeGreaterThan(5)
     const under = sizes
-      .filter(([, , px]) => Number.parseInt(px, 10) < MIN_PX)
-      .map(([, name, px]) => `${name}: ${px}px`)
+      .map(([name, rem]) => ({
+        name,
+        px: Number.parseFloat(rem) * BASE_FONT_SIZE,
+      }))
+      .filter(({ px }) => !(px >= MIN_PX))
+      .map(({ name, px }) => `${name}: ${px}px`)
     expect(under).toEqual([])
   })
 })

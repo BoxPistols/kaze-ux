@@ -11,6 +11,8 @@ import {
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
+import { touchTargets } from '@/themes/breakpoints'
+
 import type { Meta, StoryObj } from '@storybook/react-vite'
 
 /**
@@ -300,261 +302,120 @@ export const ContrastRatios: StoryObj = {
 // 2. TouchTargets - タッチターゲットサイズ
 // ---------------------------------------------------------------------------
 
-/** タッチターゲットサイズの定義 */
-interface TouchTargetSpec {
-  /** サイズ名 */
-  label: string
-  /** ピクセルサイズ */
-  size: number
-  /** 使用場面 */
-  usage: string
-  /** 具体例 */
-  examples: string
-  /** カラー */
-  color: 'warning' | 'primary' | 'error'
-}
+/** 押す範囲の段ごとの使いどころ */
+const TOUCH_TARGET_USES: {
+  token: keyof typeof touchTargets
+  name: string
+  basis: string
+  use: string
+  action: string
+  isDestructive?: boolean
+}[] = [
+  {
+    token: 'minimum',
+    name: '下限',
+    basis: 'WCAG 2.5.5 (Target Size, Enhanced)',
+    use: '行の中のアイコン、補助の操作',
+    action: '詳細',
+  },
+  {
+    token: 'recommended',
+    name: '推奨',
+    basis: 'Material Design の 48dp',
+    use: 'ツールバー、ナビゲーション、ふだんの操作',
+    action: '保存',
+  },
+  {
+    token: 'critical',
+    name: '重要な操作',
+    basis: 'このデザインシステムの決まり',
+    use: '画面の主な操作、削除など取り消せない操作',
+    action: '削除',
+    isDestructive: true,
+  },
+]
 
-function TouchTargetsShowcase() {
-  const touchTargetSpecs: TouchTargetSpec[] = [
-    {
-      label: '最小サイズ',
-      size: 44,
-      usage: 'WCAG 2.5.5 準拠の最小タッチターゲット',
-      examples: 'サイドバーアイコン、補助的なアクションボタン',
-      color: 'warning',
-    },
-    {
-      label: '推奨サイズ',
-      size: 48,
-      usage: 'Material Design 推奨のタッチターゲット',
-      examples: 'ナビゲーションアイコン、ツールバーボタン、一般的な操作',
-      color: 'primary',
-    },
-    {
-      label: 'クリティカル操作',
-      size: 56,
-      usage: '安全上重要な操作のタッチターゲット',
-      examples: '緊急停止、重要な操作の確認、配送中止などのクリティカル制御',
-      color: 'error',
-    },
-  ]
+const TOUCH_TARGET_NOTES = [
+  '隣り合う押せる部品は 8px 以上離す',
+  '見た目を小さくしたいときは、押せる範囲だけを広げる（touchTargetSx）',
+  'マウスで操作する画面では、密度を優先して見た目を小さくしてよい',
+]
 
-  return (
-    <Box sx={{ maxWidth: 1400, mx: 'auto', p: 4 }}>
-      <Typography variant='h3' sx={{ fontWeight: 700, mb: 1 }}>
-        タッチターゲットサイズ
-      </Typography>
-      <Typography variant='body1' color='text.secondary' sx={{ mb: 1 }}>
-        タッチ操作における最小ヒットエリアの基準
-      </Typography>
-      <Typography variant='body2' color='text.secondary' sx={{ mb: 5 }}>
-        業務プラットフォームでは、屋外環境やモバイル操作を考慮し、
-        安全上重要なコントロールには大きなタッチターゲットを採用する。
-      </Typography>
+const TouchTargetsShowcase = () => (
+  <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 4 } }}>
+    <Typography variant='h3' component='h1' gutterBottom>
+      タッチターゲットサイズ
+    </Typography>
+    <Typography variant='body1' color='text.secondary' sx={{ mb: 4 }}>
+      指で押す範囲の一辺。点線が押せる範囲で、部品は実寸
+    </Typography>
 
-      <Stack spacing={4}>
-        {touchTargetSpecs.map((spec) => (
-          <Paper
-            key={spec.label}
-            variant='outlined'
-            sx={{ borderRadius: 2, overflow: 'hidden' }}>
-            {/* ヘッダー */}
-            <Box
-              sx={{
-                px: 4,
-                py: 2,
-                bgcolor: 'action.hover',
-                borderBottom: '1px solid',
-                borderColor: 'divider',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Typography variant='body2' sx={{ fontWeight: 700 }}>
-                  {spec.label}
+    <Grid container spacing={4}>
+      {TOUCH_TARGET_USES.map(
+        ({ token, name, basis, use, action, isDestructive }) => {
+          const size = touchTargets[token]
+          const color = isDestructive ? 'error' : 'primary'
+          const hitArea = {
+            minWidth: size,
+            minHeight: size,
+            outline: '1px dashed',
+            outlineColor: 'text.secondary',
+          }
+          return (
+            <Grid key={token} size={{ xs: 12, md: 4 }}>
+              <Paper variant='outlined' sx={{ p: 4, height: '100%' }}>
+                <Typography variant='h4' component='h2'>
+                  {name}
                 </Typography>
                 <Typography
-                  variant='caption'
-                  sx={{
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    color: `${spec.color}.main`,
-                    bgcolor: `${spec.color}.lighter`,
-                    px: 1.5,
-                    py: 0.5,
-                    borderRadius: 1,
-                  }}>
-                  {spec.size}px x {spec.size}px
+                  variant='displaySmall'
+                  component='p'
+                  sx={{ fontFamily: 'monospace' }}>
+                  {size}px
                 </Typography>
-              </Box>
-              <Typography variant='caption' color='text.secondary'>
-                {spec.usage}
-              </Typography>
-            </Box>
 
-            {/* コンテンツ */}
-            <Box sx={{ p: 4 }}>
-              <Grid container spacing={4} sx={{ alignItems: 'center' }}>
-                {/* IconButton サンプル */}
-                <Grid size={{ xs: 12, sm: 4 }}>
-                  <Typography
-                    variant='caption'
-                    color='text.secondary'
-                    sx={{ mb: 2, display: 'block' }}>
-                    IconButton
-                  </Typography>
-                  <Box sx={{ display: 'inline-flex', position: 'relative' }}>
-                    {/* ヒットエリアの点線ボーダー */}
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        width: spec.size,
-                        height: spec.size,
-                        border: '2px dashed',
-                        borderColor: `${spec.color}.main`,
-                        borderRadius: 2,
-                        opacity: 0.5,
-                        pointerEvents: 'none',
-                      }}
-                    />
+                <Stack
+                  direction='row'
+                  spacing={4}
+                  sx={{ alignItems: 'center', minHeight: 96 }}>
+                  <Box sx={{ ...hitArea, display: 'inline-flex' }}>
                     <IconButton
-                      sx={{
-                        width: spec.size,
-                        height: spec.size,
-                        color: `${spec.color}.main`,
-                      }}
-                      aria-label={`${spec.label}のIconButtonサンプル`}>
+                      color={color}
+                      aria-label={`${action}（アイコンの見本）`}
+                      sx={{ width: size, height: size }}>
                       <CheckCircleIcon />
                     </IconButton>
                   </Box>
-                </Grid>
-
-                {/* Button サンプル */}
-                <Grid size={{ xs: 12, sm: 4 }}>
-                  <Typography
-                    variant='caption'
-                    color='text.secondary'
-                    sx={{ mb: 2, display: 'block' }}>
-                    Button
-                  </Typography>
-                  <Box sx={{ display: 'inline-flex', position: 'relative' }}>
-                    {/* ヒットエリアの点線ボーダー */}
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        width: '100%',
-                        height: spec.size,
-                        border: '2px dashed',
-                        borderColor: `${spec.color}.main`,
-                        borderRadius: 2,
-                        opacity: 0.5,
-                        pointerEvents: 'none',
-                      }}
-                    />
-                    <Button
-                      variant='contained'
-                      color={spec.color}
-                      sx={{
-                        minHeight: spec.size,
-                      }}>
-                      アクション
+                  <Box sx={{ ...hitArea, display: 'inline-flex' }}>
+                    <Button color={color} sx={{ minHeight: size }}>
+                      {action}
                     </Button>
                   </Box>
-                </Grid>
+                </Stack>
 
-                {/* 使用場面 */}
-                <Grid size={{ xs: 12, sm: 4 }}>
-                  <Typography
-                    variant='caption'
-                    color='text.secondary'
-                    sx={{ mb: 1, display: 'block' }}>
-                    使用例
-                  </Typography>
-                  <Typography variant='body2'>{spec.examples}</Typography>
-                </Grid>
-              </Grid>
-            </Box>
-          </Paper>
-        ))}
-      </Stack>
-
-      {/* サイズ比較図 */}
-      <Paper variant='outlined' sx={{ mt: 4, p: 4, borderRadius: 2 }}>
-        <Typography variant='body2' sx={{ fontWeight: 700, mb: 3 }}>
-          サイズ比較
-        </Typography>
-        <Stack direction='row' spacing={4} sx={{ alignItems: 'flex-end' }}>
-          {touchTargetSpecs.map((spec) => (
-            <Box key={spec.label} sx={{ textAlign: 'center' }}>
-              <Box
-                sx={{
-                  width: spec.size,
-                  height: spec.size,
-                  border: '2px solid',
-                  borderColor: `${spec.color}.main`,
-                  borderRadius: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  bgcolor: `${spec.color}.lighter`,
-                  mb: 1,
-                }}>
-                <Typography
-                  sx={{
-                    fontFamily: 'monospace',
-                    fontSize: '0.86rem',
-                    fontWeight: 700,
-                    color: `${spec.color}.main`,
-                  }}>
-                  {spec.size}
+                <Typography variant='body1'>{use}</Typography>
+                <Typography variant='body2' color='text.secondary'>
+                  根拠: {basis}
                 </Typography>
-              </Box>
-              <Typography variant='caption' color='text.secondary'>
-                {spec.label}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
-      </Paper>
+              </Paper>
+            </Grid>
+          )
+        }
+      )}
+    </Grid>
 
-      {/* 注意事項 */}
-      <Paper
-        variant='outlined'
-        sx={{
-          mt: 4,
-          p: 4,
-          borderRadius: 2,
-          bgcolor: 'action.hover',
-        }}>
-        <Typography variant='body2' sx={{ fontWeight: 700, mb: 1 }}>
-          業務運用における注意事項
+    <Typography variant='h4' component='h2' sx={{ mt: 6, mb: 1 }}>
+      置くときの決まり
+    </Typography>
+    <Box component='ul' sx={{ m: 0, pl: 5, listStyle: 'disc' }}>
+      {TOUCH_TARGET_NOTES.map((note) => (
+        <Typography key={note} component='li' variant='body1'>
+          {note}
         </Typography>
-        <Stack spacing={1}>
-          <Typography variant='caption' color='text.secondary'>
-            -
-            緊急停止・積み下ろしなどの安全上重要な操作は56px以上のタッチターゲットを使用する
-          </Typography>
-          <Typography variant='caption' color='text.secondary'>
-            - 屋外での直射日光下やグローブ着用時の操作性を考慮する
-          </Typography>
-          <Typography variant='caption' color='text.secondary'>
-            - タッチターゲット間の間隔は最低8px以上確保し、誤操作を防止する
-          </Typography>
-          <Typography variant='caption' color='text.secondary'>
-            - WCAG 2.5.5 (Target Size Enhanced) では44x44 CSS px以上を推奨
-          </Typography>
-        </Stack>
-      </Paper>
+      ))}
     </Box>
-  )
-}
+  </Box>
+)
 
 export const TouchTargets: StoryObj = {
   name: 'タッチターゲット',

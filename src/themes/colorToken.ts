@@ -681,39 +681,18 @@ export const getDarkColorData = (
 
 export const getGrey = (shade: keyof GreyShades): string => greyShades[shade]
 
-/* ===== Examples =====
-styled-componentsを使う場合
-const StyledComponent = styled('div')(({ theme }) => ({
-  backgroundColor: theme.palette.primary.main,
-}));
-
-useThemeフックを使う場合
-function SomeComponent() {
-  const theme = useTheme();
-  return <Box sx={{ backgroundColor: theme.palette.primary.main }}>Hello</Box>;
-}
-*/
-
-//  ===== CSS Variables =====
-/** CSS化する場合の生成コード */
-/**
-let cssVars = ':root {\n'
-for (const [key, value] of Object.entries(colorData)) {
-  if (typeof value === 'string') {
-    cssVars += `  --${key}: ${value};\n`
-  } else {
-    for (const [subKey, subValue] of Object.entries(value)) {
-      if (typeof subValue === 'string') {
-        cssVars += `  --${key}-${subKey}: ${subValue};\n`
-      } else {
-        for (const [nestedKey, nestedValue] of Object.entries(subValue)) {
-          cssVars += `  --${key}-${subKey}-${nestedKey}: ${nestedValue};\n`
-        }
-      }
-    }
-  }
-}
-cssVars += '}'
-
-console.log(cssVars)
-*/
+/*
+ * 部品から色を使うとき
+ *
+ * colorData を部品で import すると、ライトの値に固定されてしまう。
+ * 明暗とスキームに追従させるには、書く場所に応じて次のどれかで引く。
+ *
+ *   MUI の sx       <Box sx={{ bgcolor: 'primary.main', color: 'text.primary' }} />
+ *   MUI の styled   ({ theme }) => ({ color: theme.palette.primary.main })
+ *   Tailwind        className='bg-primary text-primary-foreground'
+ *   手書きの CSS    color: var(--color-primary);
+ *
+ * Tailwind と CSS が読む --color-* は、テーマを当てたときに createCssVars() の
+ * 値が :root に入る。MUI を使わない環境には、`pnpm export-css` が書き出す
+ * design-tokens/kaze-tokens.css を読み込ませる。
+ */

@@ -18,7 +18,11 @@ import {
   muiBreakpoints,
   touchTargets,
 } from '@/themes/breakpoints'
-import type { BreakpointKey } from '@/themes/breakpoints'
+import type {
+  BreakpointKey,
+  ContainerMaxWidthValue,
+  ContainerMaxWidthVariant,
+} from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
 
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -49,22 +53,22 @@ const breakpointInfo: {
   {
     key: 'mobile',
     label: 'Mobile',
-    description: 'スマートフォン（緊急時確認用）',
+    description: '片手で持つ端末。1 列に積む',
   },
   {
     key: 'tablet',
     label: 'Tablet',
-    description: 'タブレット（将来対応）',
+    description: 'タブレットと、幅を狭めたウィンドウ。2 列まで',
   },
   {
     key: 'laptop',
     label: 'Laptop',
-    description: 'ノートPC最小基準（メインターゲット）',
+    description: 'ノートPC。ナビゲーションと本文を並べる',
   },
   {
     key: 'desktop',
     label: 'Desktop',
-    description: 'デスクトップ推奨環境（メインターゲット）',
+    description: '広い画面。補助の列を足すか、余白を広げる',
   },
 ]
 
@@ -128,8 +132,8 @@ const BreakpointScaleDemo = () => {
         ブレークポイント
       </Typography>
       <Typography variant='body1' color='text.secondary' sx={{ mb: 3 }}>
-        最低解像度 1366x768、推奨解像度 1920x1080
-        を基準としたブレークポイント設計
+        幅が広がると、並べられる列が増える。その切り替わりの幅を 4
+        つの区分で持つ
       </Typography>
 
       {/* 現在のウィンドウ幅表示 */}
@@ -417,197 +421,108 @@ export const BreakpointScale: StoryObj = {
 // 2. ContainerWidths ストーリー
 // ---------------------------------------------------------------------------
 
-const ContainerWidthsDemo = () => {
-  const theme = useTheme()
+/** 見本に使う画面。ノートPC と広い画面の下限の幅 */
+const SAMPLE_SCREENS = [breakpointValues.laptop, breakpointValues.desktop]
 
-  const variants: {
-    key: string
-    label: string
-    value: number | string
-    description: string
-    color: string
-  }[] = [
-    {
-      key: 'narrow',
-      label: 'Narrow',
-      value: containerMaxWidth.narrow,
-      description: '読みやすさ重視（フォーム、記事など）',
-      color: theme.palette.info.main,
-    },
-    {
-      key: 'standard',
-      label: 'Standard',
-      value: containerMaxWidth.standard,
-      description: '標準コンテンツエリア（サイドバー付きページなど）',
-      color: theme.palette.primary.main,
-    },
-    {
-      key: 'wide',
-      label: 'Wide',
-      value: containerMaxWidth.wide,
-      description: '広いコンテンツエリア（ダッシュボード、テーブルなど）',
-      color: theme.palette.success.main,
-    },
-    {
-      key: 'full',
-      label: 'Full',
-      value: containerMaxWidth.full,
-      description: '全幅表示（マップ、フルスクリーンなど）',
-      color: theme.palette.warning.main,
-    },
-  ]
+/** 最大幅ごとの使いどころ。狭い順 */
+const CONTAINER_USES: [ContainerMaxWidthVariant, string][] = [
+  ['narrow', '記事や入力フォーム'],
+  ['standard', '一覧や詳細など、ふつうのページ'],
+  ['wide', '列の多い表や、カードを並べる画面'],
+  ['full', '地図やエディタなど、画面の端まで使う物'],
+]
 
-  /** バー描画の基準幅 */
-  const referenceWidth = 1920
+/** 画面の枠の中に、本文の領域がどれだけ入るかを縮尺で見せる */
+const ContainerInScreen = ({
+  screen,
+  maxWidth,
+}: {
+  screen: number
+  maxWidth: ContainerMaxWidthValue
+}) => {
+  const contentWidth =
+    typeof maxWidth === 'number' ? Math.min(maxWidth, screen) : screen
+  const sideMargin = (screen - contentWidth) / 2
 
   return (
-    <Box sx={{ maxWidth: 1400, mx: 'auto', p: 4 }}>
-      <Typography variant='h3' gutterBottom sx={{ fontWeight: 700, mb: 2 }}>
-        コンテナ最大幅
-      </Typography>
-      <Typography variant='body1' color='text.secondary' sx={{ mb: 5 }}>
-        レスポンシブレイアウトで使用する標準的な最大幅バリアント
-      </Typography>
-
-      <Stack spacing={3}>
-        {variants.map(({ key, label, value, description, color }) => {
-          const numericValue =
-            typeof value === 'number' ? value : referenceWidth
-          const barPercent = Math.min(
-            (numericValue / referenceWidth) * 100,
-            100
-          )
-
-          return (
-            <Paper
-              key={key}
-              elevation={0}
-              sx={{ p: 3, bgcolor: 'action.hover', borderRadius: 1 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  mb: 1,
-                }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant='body1' sx={{ fontWeight: 700 }}>
-                    {label}
-                  </Typography>
-                  <Chip
-                    label={key}
-                    size='small'
-                    variant='outlined'
-                    sx={{ fontFamily: 'monospace', fontSize: '0.86rem' }}
-                  />
-                </Box>
-                <Typography
-                  variant='body2'
-                  sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                  {typeof value === 'number' ? `${value}px` : value}
-                </Typography>
-              </Box>
-
-              <Typography
-                variant='caption'
-                color='text.secondary'
-                sx={{ display: 'block', mb: 2 }}>
-                {description}
-              </Typography>
-
-              {/* ビジュアルバー */}
-              <Box
-                sx={{
-                  position: 'relative',
-                  width: '100%',
-                  height: 24,
-                  bgcolor: 'action.selected',
-                  borderRadius: 1,
-                  overflow: 'hidden',
-                }}>
-                <Box
-                  sx={{
-                    height: '100%',
-                    width: `${barPercent}%`,
-                    bgcolor: color,
-                    borderRadius: 1,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    pr: 1,
-                  }}>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      color: 'white',
-                      fontWeight: 700,
-                      fontSize: '0.86rem',
-                    }}>
-                    {typeof value === 'number' ? `${value}px` : '100%'}
-                  </Typography>
-                </Box>
-              </Box>
-            </Paper>
-          )
-        })}
-      </Stack>
-
-      {/* サイズ比較 */}
-      <Box sx={{ mt: 6 }}>
-        <Typography variant='h5' gutterBottom sx={{ fontWeight: 700, mb: 3 }}>
-          サイズ比較
-        </Typography>
-        <Paper elevation={0} sx={{ p: 3, bgcolor: 'action.hover' }}>
-          <Box
-            sx={{
-              position: 'relative',
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.5,
-            }}>
-            {variants
-              .filter((v) => typeof v.value === 'number')
-              .map(({ key, label, value, color }) => {
-                const numValue = value as number
-                const percent = (numValue / referenceWidth) * 100
-                return (
-                  <Box
-                    key={key}
-                    sx={{
-                      width: `${Math.min(percent, 100)}%`,
-                      height: 36,
-                      bgcolor: color,
-                      borderRadius: 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                      px: 2,
-                      opacity: 0.85,
-                    }}>
-                    <Typography
-                      variant='caption'
-                      sx={{
-                        color: 'white',
-                        fontWeight: 700,
-                        whiteSpace: 'nowrap',
-                      }}>
-                      {label} ({numValue}px)
-                    </Typography>
-                  </Box>
-                )
-              })}
-          </Box>
-          <Typography
-            variant='caption'
-            color='text.secondary'
-            sx={{ display: 'block', mt: 2, textAlign: 'right' }}>
-            基準: {referenceWidth}px (desktop)
-          </Typography>
-        </Paper>
+    <Box component='figure' sx={{ m: 0 }}>
+      <Box
+        aria-hidden
+        sx={{
+          height: 72,
+          pt: 2,
+          border: 1,
+          borderColor: 'divider',
+          borderRadius: 1,
+          bgcolor: 'background.default',
+          overflow: 'hidden',
+        }}>
+        <Box
+          sx={{
+            width: `${(contentWidth / screen) * 100}%`,
+            height: '100%',
+            mx: 'auto',
+            bgcolor: 'primary.main',
+          }}
+        />
       </Box>
+      <Typography
+        component='figcaption'
+        variant='caption'
+        color='text.secondary'
+        sx={{ mt: 1 }}>
+        {screen}px の画面で本文 {contentWidth}px、
+        {sideMargin > 0 ? `左右の余白 ${sideMargin}px ずつ` : '左右の余白なし'}
+      </Typography>
     </Box>
   )
 }
+
+const ContainerWidthsDemo = () => (
+  <Box sx={{ maxWidth: 1400, mx: 'auto', p: { xs: 2, md: 4 } }}>
+    <Typography variant='h3' component='h1' gutterBottom>
+      コンテナ最大幅
+    </Typography>
+    <Typography variant='body1' color='text.secondary' sx={{ mb: 5 }}>
+      本文を置く領域は、画面が広がってもこの幅で止まる
+    </Typography>
+
+    <Stack spacing={6}>
+      {CONTAINER_USES.map(([variant, use]) => {
+        const maxWidth = containerMaxWidth[variant]
+        return (
+          <Grid
+            key={variant}
+            container
+            spacing={4}
+            component='section'
+            aria-labelledby={`container-${variant}`}>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Typography
+                id={`container-${variant}`}
+                variant='h4'
+                component='h2'
+                sx={{ fontFamily: 'monospace' }}>
+                {variant}
+              </Typography>
+              <Typography variant='body1' sx={{ fontFamily: 'monospace' }}>
+                {typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth}
+              </Typography>
+              <Typography variant='body1' color='text.secondary'>
+                {use}
+              </Typography>
+            </Grid>
+            {SAMPLE_SCREENS.map((screen) => (
+              <Grid key={screen} size={{ xs: 12, sm: 6, md: 4 }}>
+                <ContainerInScreen screen={screen} maxWidth={maxWidth} />
+              </Grid>
+            ))}
+          </Grid>
+        )
+      })}
+    </Stack>
+  </Box>
+)
 
 export const ContainerWidths: StoryObj = {
   name: 'コンテナ最大幅',
@@ -632,21 +547,21 @@ const TouchTargetsDemo = () => {
       key: 'minimum',
       label: 'Minimum',
       value: touchTargets.minimum,
-      description: '最小推奨サイズ（グローブ着用時）',
+      description: '下限。WCAG 2.5.5 の 44px',
       color: theme.palette.warning.main,
     },
     {
       key: 'recommended',
       label: 'Recommended',
       value: touchTargets.recommended,
-      description: '推奨サイズ（一般的な操作）',
+      description: 'ふだん使う大きさ',
       color: theme.palette.success.main,
     },
     {
       key: 'critical',
       label: 'Critical',
       value: touchTargets.critical,
-      description: '重要なアクション（緊急停止など）',
+      description: '画面の主な操作や、取り消せない操作',
       color: theme.palette.error.main,
     },
   ]
@@ -657,8 +572,7 @@ const TouchTargetsDemo = () => {
         タッチターゲットサイズ
       </Typography>
       <Typography variant='body1' color='text.secondary' sx={{ mb: 2 }}>
-        業務操作環境を考慮した推奨タッチターゲットサイズ。
-        モバイルや屋外での利用を想定しています。
+        指で押す範囲の一辺。マウスで操作する画面では、見た目をこれより小さくしてよい
       </Typography>
       <Alert severity='warning' sx={{ mb: 5 }}>
         以下の円・正方形は実寸大で表示されています。ディスプレイの DPI

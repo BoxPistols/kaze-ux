@@ -1,21 +1,36 @@
-// src/components/ui/tooltip/customTooltip.tsx
-import { styled } from '@mui/material/styles'
-import MuiTooltip, {
-  type TooltipProps,
-  tooltipClasses,
-} from '@mui/material/Tooltip'
+import MuiTooltip, { type TooltipProps } from '@mui/material/Tooltip'
+import { mergeSlotProps } from '@mui/material/utils'
 
-import { colorData } from '@/themes/colorToken'
+import type { Theme } from '@mui/material/styles'
 
-export const CustomTooltip = styled(({ className, ...props }: TooltipProps) => (
-  <MuiTooltip {...props} arrow classes={{ popper: className }} />
-))({
-  [`& .${tooltipClasses.arrow}`]: {
-    color: colorData.grey[700],
-  },
-  [`& .${tooltipClasses.tooltip}`]: {
-    backgroundColor: colorData.grey[700],
-    color: 'white',
-    padding: '8px',
-  },
-})
+/**
+ * 短い補足を出すツールチップ。矢印は既定で付ける。
+ *
+ * className と sx は、MUI のままだと children 側に渡る。
+ * この部品では吹き出し側の見た目を変える口として扱う
+ */
+export const CustomTooltip = ({
+  arrow = true,
+  className,
+  sx,
+  slotProps,
+  ...props
+}: TooltipProps) => (
+  <MuiTooltip
+    {...props}
+    arrow={arrow}
+    slotProps={{
+      ...slotProps,
+      popper: mergeSlotProps(slotProps?.popper, { className, sx }),
+      tooltip: mergeSlotProps(slotProps?.tooltip, {
+        sx: {
+          bgcolor: 'grey.700',
+          color: ({ palette }: Theme) =>
+            palette.getContrastText(palette.grey[700]),
+          p: '8px',
+        },
+      }),
+      arrow: mergeSlotProps(slotProps?.arrow, { sx: { color: 'grey.700' } }),
+    }}
+  />
+)

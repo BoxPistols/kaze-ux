@@ -15,6 +15,7 @@ import { hookUseTheme } from '@/hooks/useTheme'
 import { useDsMessages } from '@/locale/DsLocaleProvider'
 import { ensureContrast } from '@/themes/contrast'
 import { motionOf } from '@/themes/motion'
+import { belowRightEdge } from '@/utils/popoverPlacement'
 
 import { useSimulation } from '~/data/simulation'
 import { LOGI_ORANGE } from '~/theme/colors'
@@ -198,8 +199,7 @@ export const HeaderBar = () => {
         open={preferencesOpen}
         anchorEl={preferencesAnchor}
         onClose={() => setPreferencesAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        {...belowRightEdge}
         slotProps={{
           paper: {
             role: 'dialog',

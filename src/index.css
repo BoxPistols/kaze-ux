@@ -12,16 +12,21 @@
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
-/* === ベース組版（色は CssBaseline 経由でテーマが注入する） === */
+/* 文書全体の書体。大きさ・太さ・行送りは Tailwind の Preflight と
+   テーマの CssBaseline が決めるので、ここでは書体と描き方だけを持つ */
 :root {
   font-family: Inter, 'Noto Sans JP', system-ui, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+
+  /* 読み込んでいない太さや斜体を、ブラウザに変形で作らせない */
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
+
+  /* 細い線が太って見えるのを抑える。macOS だけに効く */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
 
+:root {
   /* === Kaze 骨格 CSS 変数 (v0) ===
    * 値の TypeScript ミラー: src/themes/kazeTokens.ts
    * 既存 --color-* とは独立した additive な namespace。

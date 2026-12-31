@@ -58,6 +58,9 @@ import type { AppTheme } from '../types/theme'
 /** 指で操作する端末での、押せるチップの高さ（上下に 6px ずつ広げて 44px に届く） */
 const CHIP_COARSE_HEIGHT = 32
 
+/** 上部バーの高さ。44px の押せる部品が、上下にはみ出さず収まる最小の値 */
+const TOP_BAR_HEIGHT = touchTargets.minimum
+
 // Button共通
 const CommomButtonStyles = {
   height: 'auto',
@@ -118,16 +121,16 @@ const componentStyles = {
   ...typographyComponentsOverrides,
   MuiCssBaseline: {
     styleOverrides: {
-      // 1rem = 14px に設定
+      // rem の基準。typography の rem 換算と同じ値でないと、大きさがずれる
       html: {
-        fontSize: '14px',
+        fontSize: `${typographyOptions.htmlFontSize}px`,
       },
+      // 文字の描き方（antialiased）は CssBaseline が html に当てている。
+      // ここに足すのは、地の色とその上の文字色、MUI の部品の外の文字の大きさ
       body: ({ theme }: { theme: Theme }) => ({
-        fontSize: '14px',
-        backgroundColor: theme.palette.background.default,
+        fontSize: `${typographyOptions.fontSize}px`,
         color: theme.palette.text.primary,
-        WebkitFontSmoothing: 'antialiased',
-        MozOsxFontSmoothing: 'grayscale',
+        backgroundColor: theme.palette.background.default,
       }),
       // 動きを減らす設定を持つ利用者には意匠より要求を優先する
       ...reducedMotionOverrides,
@@ -137,22 +140,23 @@ const componentStyles = {
       ...createFocusVisibleOverrides('var(--color-ring)'),
     },
   },
+  // 既定のブランド色の帯ではなく、本文と同じ紙の面にする
   MuiAppBar: {
     styleOverrides: {
       root: ({ theme }: { theme: Theme }) => ({
-        height: 44,
-        backgroundColor: theme.palette.background.paper,
+        height: TOP_BAR_HEIGHT,
         color: theme.palette.text.primary,
+        backgroundColor: theme.palette.background.paper,
       }),
     },
   },
   MuiToolbar: {
     styleOverrides: {
       root: {
-        minHeight: 44,
-        '@media(min-width:0px)': {
-          minHeight: 44,
-        },
+        minHeight: TOP_BAR_HEIGHT,
+        // MUI は画面幅と向きごとの高さをメディアクエリで持ち、素の指定より
+        // 後に出力する。全幅に当たるクエリにも書かないと負ける
+        '@media (min-width: 0px)': { minHeight: TOP_BAR_HEIGHT },
       },
     },
   },
@@ -1146,71 +1150,6 @@ const componentStyles = {
   },
 }
 
-/**
- * colorSchemes 版テーマ専用のコンポーネント設定。
- *
- * theme.shadows はライト基準で固定されるため、ダークスキーム時の影を
- * CssBaseline 側で上書きする。これが無いと CssVarsProvider を使う画面
- * (saas-dashboard) だけダークのエレベーションが効かない。
- */
-const cssVarsComponentStyles = {
-  ...componentStyles,
-  MuiCssBaseline: {
-    styleOverrides: {
-      ...componentStyles.MuiCssBaseline.styleOverrides,
-      // :root を先に、ダークスキームを後に出す。両者は同じ詳細度 (0,1,0)
-      // のため、順序が逆だとライトの変数が勝ってダークで白面が残る
-      ':root': {
-        ...createCssVars(createLightThemeColors('kaze')),
-        ...createMotionCssVars(),
-        ...spatialRootVars(),
-      },
-      '[data-mui-color-scheme="dark"], .dark': {
-        ...createDarkSchemeElevationOverrides()[
-          '[data-mui-color-scheme="dark"], .dark'
-        ],
-        ...createCssVars(createDarkThemeColors('dracula')),
-      },
-    },
-  },
-}
-
-// MUI 6のcolorSchemesを使用した統合テーマ
-const theme = createTheme({
-  ...commonThemeOptions,
-  // colorSchemes 版は shadows をスキーム別に持てないためライト基準。
-  // ダークは cssVarsComponentStyles の CssBaseline 上書きで補う
-  shadows: createShadows('light'),
-  defaultColorScheme: 'light',
-  colorSchemes: {
-    light: {
-      palette: {
-        mode: 'light',
-        ...colorData,
-        background: {
-          ...colorData.background,
-          default: colorData.background.default,
-          paper: colorData.background.paper,
-        },
-      },
-    },
-    dark: {
-      palette: {
-        mode: 'dark',
-        ...colorData.dark,
-        background: {
-          ...colorData.dark.background,
-          default: colorData.dark.background.default,
-          paper: colorData.dark.background.paper,
-        },
-      },
-    },
-  },
-  components: cssVarsComponentStyles as Components<
-    Omit<Theme, 'components' | 'palette'> & CssVarsTheme
-  >,
-})
-
 export interface BrandThemeOptions {
   /** ライトスキームの色定義 */
   light: ThemeColors
@@ -1285,45 +1224,6 @@ export const createBrandTheme = ({
   return components ? createTheme(base, { components }) : base
 }
 
-// 後方互換性のために従来のテーマも提供
-const lightThemeColors = createLightThemeColors('kaze')
-const lightTheme = createTheme({
-  ...commonThemeOptions,
-  shadows: createShadows('light'),
-  palette: {
-    mode: 'light',
-    ...colorData,
-    background: {
-      ...colorData.background,
-      default: colorData.background.default,
-      paper: colorData.background.paper,
-    },
-  } as PaletteOptions,
-  components: withCssVars(
-    componentStyles,
-    lightThemeColors
-  ) as Components<Theme>,
-})
-
-const darkThemeColors = createDarkThemeColors('dracula')
-const darkTheme = createTheme({
-  ...commonThemeOptions,
-  shadows: createShadows('dark'),
-  palette: {
-    mode: 'dark',
-    ...colorData.dark,
-    background: {
-      ...colorData.dark.background,
-      default: colorData.dark.background.default,
-      paper: colorData.dark.background.paper,
-    },
-  } as PaletteOptions,
-  components: withCssVars(
-    componentStyles,
-    darkThemeColors
-  ) as Components<Theme>,
-})
-
 export interface BrandModeThemeOptions {
   /** palette に足すブランド固有スロット（例: keGreen） */
   paletteExtras?: object
@@ -1351,11 +1251,6 @@ export const createBrandModeTheme = (
     palette: {
       mode,
       ...colors,
-      background: {
-        ...colors.background,
-        default: colors.background.default,
-        paper: colors.background.paper,
-      },
       ...paletteExtras,
     } as PaletteOptions,
     components: {
@@ -1381,6 +1276,27 @@ export const createBrandModeTheme = (
 
   return components ? createTheme(base, { components }) : base
 }
+
+/**
+ * 既定のライトの palette に足す分。スキームの色定義には無いが、
+ * 利用側は theme.palette.chart / theme.palette.dark でも引ける
+ */
+const defaultLightExtras = { chart: colorData.chart, dark: colorData.dark }
+
+/** 既定のテーマ。明暗を colorSchemes で切り替える（ThemeProvider が使う） */
+const theme = createBrandTheme({
+  light: createLightThemeColors('kaze'),
+  dark: createDarkThemeColors('dracula'),
+  paletteExtras: { light: defaultLightExtras },
+})
+
+/** 明暗を片方に固定したテーマ。theme と同じ配色 */
+const lightTheme = createBrandModeTheme(
+  createLightThemeColors('kaze'),
+  'light',
+  { paletteExtras: defaultLightExtras }
+)
+const darkTheme = createBrandModeTheme(createDarkThemeColors('dracula'), 'dark')
 
 /** 指定スキームでダークテーマを生成 */
 const createDarkTheme = (scheme?: DarkColorScheme): Theme =>
