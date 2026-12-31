@@ -1,17 +1,18 @@
 import type { MenuItem } from './types'
 
 /**
- * サイドバーの寸法設定（環境別）
- * レスポンシブ対応の値を使用
+ * 常設のサイドバーの幅（px）。
+ * 閉じた幅は、アイコン 1 つと左右の余白が収まる大きさ
  */
 export const SIDEBAR_WIDTH = {
   laptop: {
-    open: 200, // 1366x768環境では最小幅に削減
-    closed: 56, // アイコンのみ表示
+    // 本文の幅を優先し、項目名が折り返さない範囲で詰める
+    open: 200,
+    closed: 56,
   },
   desktop: {
-    open: 240, // 1920x1080環境では通常幅
-    closed: 56, // アイコンのみ表示
+    open: 240,
+    closed: 56,
   },
 } as const
 
@@ -26,35 +27,29 @@ export const OVERLAY_WIDTH = 280
  */
 export const MOBILE_TOP_BAR_HEIGHT = 48
 
-/**
- * メニューカテゴリの定数定義
- */
+/** メニューの見出しに使う、よくある分類の名前 */
 export const MENU_CATEGORIES = {
   MAIN: 'MAIN MENU',
   ADMIN: 'ADMIN',
   ACCOUNT: 'ACCOUNT',
 } as const
 
-/**
- * デフォルトメニュー項目の設定
- */
+/** メニューを渡さないときの項目 */
 export const defaultMenuItems: MenuItem[] = []
 
 /**
- * メインコンテンツエリアのパディング設定
- * nextと同等のヘッダーレス設計
+ * 本文の上下の余白（テーマの spacing の単位）。
+ * 広い画面には上部バーが無いので、上を少し広く空ける
  */
 export const MAIN_ELEMENT_PADDING_TOP_SPACING = 4
 export const MAIN_ELEMENT_PADDING_BOTTOM_SPACING = 3
 
-/**
- * コンテナの最大幅設定
- */
+/** 本文の最大幅。テーマに layout が無いときに使う。値の意味はテーマ側と同じ */
 export const CONTAINER_MAX_WIDTH = {
-  standard: 1280, // デフォルト、1366と1920の両環境で快適
-  narrow: 960, // フォーム、記事など、読みやすさ重視
-  wide: 1600, // ダッシュボード、テーブルなど、desktop環境で最適
-  full: '100%', // マップ、フルスクリーンなど
+  standard: 1280,
+  narrow: 960,
+  wide: 1600,
+  full: '100%',
 } as const
 
 export type ContainerMaxWidthVariant = keyof typeof CONTAINER_MAX_WIDTH

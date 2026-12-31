@@ -1,6 +1,5 @@
 // MultiSelectAutocomplete: 視認性の良い複数選択フォームコンポーネント
 import CheckIcon from '@mui/icons-material/Check'
-import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined'
 import {
   Autocomplete,
   Box,
@@ -9,7 +8,6 @@ import {
   FormHelperText,
   InputLabel,
   TextField,
-  Tooltip,
   useTheme,
 } from '@mui/material'
 import { styled } from '@mui/material/styles'
@@ -19,6 +17,9 @@ import type { SyntheticEvent } from 'react'
 
 import { useDsMessages } from '@/locale'
 import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
+
+import { HelpHint } from '../HelpHint'
+import { RequiredMark } from '../RequiredMark'
 
 // オプションの型定義
 export interface OptionType {
@@ -83,26 +84,6 @@ const StyledInputLabel = styled(InputLabel, {
   fontWeight: 'bold',
   marginBottom: FIELD_TEXT_GAP,
   color: error ? theme.palette.error.main : 'inherit',
-}))
-
-const RequiredMark = styled('span')(({ theme }) => ({
-  color: theme.palette.error.main,
-  marginRight: theme.spacing(1),
-  marginLeft: 0,
-  fontSize: '1.2em',
-  // 大きく描く必須マークが行を押し広げないようにする。広がると、必須の欄だけ
-  // ラベルが高くなり、同じ行の隣の欄と枠の上端がずれる
-  lineHeight: 0,
-  verticalAlign: 'middle',
-}))
-
-const TooltipIcon = styled(HelpOutlineOutlinedIcon)<{
-  size?: 'small' | 'medium'
-}>(({ size }) => ({
-  fontSize: size === 'small' ? '0.875rem' : '1rem',
-  marginLeft: '4px',
-  color: 'inherit',
-  verticalAlign: 'middle',
 }))
 
 export const MultiSelectAutocomplete = ({
@@ -197,30 +178,9 @@ export const MultiSelectAutocomplete = ({
           lineHeight: FIELD_LABEL_LINE_HEIGHT,
           color: theme.palette.text.primary,
         }}>
-        {required && (
-          <RequiredMark
-            aria-hidden='true'
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-              mr: 1,
-              ml: 0,
-              lineHeight: 0,
-              color: theme.palette.error.main,
-            }}>
-            *
-          </RequiredMark>
-        )}
+        {required && <RequiredMark size={size} />}
         {label}
-        {tooltip && (
-          <Tooltip
-            title={tooltip}
-            arrow
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-            }}>
-            <TooltipIcon aria-label={`${label}についてのヘルプ`} size={size} />
-          </Tooltip>
-        )}
+        {tooltip && <HelpHint fieldLabel={label} text={tooltip} size={size} />}
       </StyledInputLabel>
 
       {/* Autocomplete本体 */}

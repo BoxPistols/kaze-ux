@@ -17,28 +17,41 @@ interface TypographyOptions {
   allVariants?: CSSProperties
   [key: string]: unknown
 }
-// Typography-related constants and functions
+
+/** 1rem にあたる px。theme.ts の CssBaseline が html に同じ値を当てる */
 const baseFontSize = 14
 
-const pxToRem = (px: number) => {
-  const remValue = (px / baseFontSize).toFixed(2)
-  return `${Number.parseFloat(remValue)}rem`
-}
+/**
+ * サイズの段（px）。文字の大きさも字間もここから計算する。
+ *
+ * 下限は 12px。10px の段は置かない — 用途を問わず小さすぎるうえ、
+ * 12px に上げると sm と同じになる
+ */
+const SIZE_PX = {
+  displayLarge: 32,
+  displayMedium: 28,
+  displaySmall: 24,
+  xxl: 22,
+  xl: 20,
+  lg: 18,
+  ml: 16,
+  md: 14,
+  sm: 12,
+} as const
 
-export const fontSizesVariant = {
-  displayLarge: pxToRem(32),
-  displayMedium: pxToRem(28),
-  displaySmall: pxToRem(24),
-  xxl: pxToRem(22),
-  xl: pxToRem(20),
-  lg: pxToRem(18),
-  ml: pxToRem(16),
-  md: pxToRem(14),
-  // 12px が下限。これ未満は用途を問わず使わない。
-  // 以前は xs: pxToRem(10) があったが 9.94px になり規約を満たさず、
-  // 12px に上げると sm と同値になるため variant ごと廃止した
-  sm: pxToRem(12),
-}
+type SizeName = keyof typeof SIZE_PX
+
+/** 全部の段に同じ計算を当てる */
+const mapSizes = (convert: (px: number) => string) =>
+  Object.fromEntries(
+    Object.entries(SIZE_PX).map(([name, px]) => [name, convert(px)])
+  ) as Record<SizeName, string>
+
+/** px を rem へ。小数 2 桁に丸め、末尾の 0 は付けない（14px は 1rem） */
+const pxToRem = (px: number) =>
+  `${Math.round((px / baseFontSize) * 100) / 100}rem`
+
+export const fontSizesVariant = mapSizes(pxToRem)
 
 // ウェイトは 2 値のみ。normal か bold か、それ以外は無い。
 //
@@ -81,17 +94,7 @@ const trackingFor = (px: number) =>
   `${(TRACKING_A + TRACKING_B * Math.exp(TRACKING_C * px)).toFixed(4)}em`
 
 /** サイズ (px) → letter-spacing。Storybook のトークン表示でも参照する */
-export const letterSpacingVariant = {
-  displayLarge: trackingFor(32),
-  displayMedium: trackingFor(28),
-  displaySmall: trackingFor(24),
-  xxl: trackingFor(22),
-  xl: trackingFor(20),
-  lg: trackingFor(18),
-  ml: trackingFor(16),
-  md: trackingFor(14),
-  sm: trackingFor(12),
-}
+export const letterSpacingVariant = mapSizes(trackingFor)
 
 /** display 帯 (24px 以上): 太字は大きいほど重く見えるため semibold + 詰めた行送り */
 const display = {

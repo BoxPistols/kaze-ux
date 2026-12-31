@@ -1,20 +1,21 @@
 import { useMediaQuery, useTheme } from '@mui/material'
 import {
   createContext,
-  useContext,
-  useState,
-  useEffect,
   useCallback,
+  useContext,
+  useEffect,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react'
 
-import { SIDEBAR_WIDTH } from './constants'
+import { useSidebarWidth } from './useSidebarWidth'
 
-interface SidebarContextType {
+type SidebarContextValue = {
   isSidebarOpen: boolean
   setSidebarOpen: (open: boolean) => void
   toggleSidebar: () => void
+  /** 本文の横に空ける幅（px）。狭い画面では 0 */
   sidebarWidth: number
   isHydrated: boolean
   /**
@@ -24,118 +25,77 @@ interface SidebarContextType {
   isMobile: boolean
 }
 
-const SidebarContext = createContext<SidebarContextType | undefined>(undefined)
+const SidebarContext = createContext<SidebarContextValue | null>(null)
 
-const SIDEBAR_STORAGE_KEY = 'kaze-ux-sidebar-open'
+const STORAGE_KEY = 'kaze-ux-sidebar-open'
 
-// LocalStorageから初期値を同期的に取得
-const getInitialSidebarState = (): boolean => {
-  if (typeof window !== 'undefined') {
-    try {
-      const savedState = localStorage.getItem(SIDEBAR_STORAGE_KEY)
-      if (savedState !== null) {
-        return JSON.parse(savedState)
-      }
-    } catch {
-      // エラー時はデフォルト値を返す
-    }
+/** 保存した開閉を読む。未保存・読めないときは開いた状態から始める */
+const loadDockedOpen = (): boolean => {
+  if (typeof window === 'undefined') return true
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== 'false'
+  } catch {
+    return true
   }
-  return true // デフォルトは開いた状態
 }
 
-export function SidebarProvider({ children }: { children: ReactNode }) {
-  // 初期値をLocalStorageから同期的に取得
-  const [isSidebarOpen, setIsSidebarOpen] = useState(getInitialSidebarState)
-  // 狭い画面の開閉は保存しない。保存すると「PC で開いたまま」が
-  // スマホへ持ち越され、最初の表示で本文が半分隠れる
-  const [isMobileOpen, setIsMobileOpen] = useState(false)
+const saveDockedOpen = (open: boolean) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(open))
+  } catch (error) {
+    console.warn('サイドバーの開閉を保存できませんでした:', error)
+  }
+}
+
+export const SidebarProvider = ({ children }: { children: ReactNode }) => {
+  // 常設（広い画面）と重ね表示（狭い画面）の開閉は別の状態として持つ。
+  // 1 つにすると「PC で開いたまま」がスマホへ持ち越され、
+  // 最初の表示で本文が半分隠れる。保存するのも常設のほうだけ
+  const [isDockedOpen, setIsDockedOpen] = useState(loadDockedOpen)
+  const [isOverlayOpen, setIsOverlayOpen] = useState(false)
   const [isHydrated, setIsHydrated] = useState(false)
+
   const theme = useTheme()
-  const tabletBreakpoint = theme.breakpoints.values.md || 768
-  const isMobile = useMediaQuery(`(max-width:${tabletBreakpoint - 1}px)`, {
-    defaultMatches: false,
-  })
-  // desktopブレークポイントが未定義の場合は1920pxをフォールバックとして使用
-  const desktopBreakpoint = theme.breakpoints.values.xl || 1920
-  const isDesktop = useMediaQuery(`(min-width:${desktopBreakpoint}px)`, {
-    // SSR時のデフォルト値を設定（デスクトップを仮定）
+  const isMobile = !useMediaQuery(theme.breakpoints.up('md'), {
     defaultMatches: true,
   })
+  const dockedWidth = useSidebarWidth(isDockedOpen)
 
-  // ハイドレーション完了を検知
+  useEffect(() => setIsHydrated(true), [])
+
   useEffect(() => {
-    setIsHydrated(true)
-  }, [])
-
-  const setSidebarOpen = useCallback(
-    (open: boolean) => {
-      if (isMobile) {
-        setIsMobileOpen(open)
-        return
-      }
-      setIsSidebarOpen(open)
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(open))
-        } catch (error) {
-          console.warn('Failed to save sidebar state to localStorage:', error)
-        }
-      }
-    },
-    [isMobile]
-  )
-
-  const toggleSidebar = useCallback(() => {
-    if (isMobile) {
-      setIsMobileOpen((prev) => !prev)
-      return
-    }
-    setIsSidebarOpen((prev) => {
-      const newState = !prev
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(newState))
-        } catch (error) {
-          console.warn('Failed to save sidebar state to localStorage:', error)
-        }
-      }
-      return newState
-    })
-  }, [isMobile])
+    // 開いただけの画面では書き込まない
+    if (isDockedOpen !== loadDockedOpen()) saveDockedOpen(isDockedOpen)
+  }, [isDockedOpen])
 
   // 画面幅を跨いだら、重ねて開いた状態を持ち越さない
   useEffect(() => {
-    if (!isMobile) setIsMobileOpen(false)
+    if (!isMobile) setIsOverlayOpen(false)
   }, [isMobile])
 
-  // 環境に応じたサイドバー幅を計算（狭い画面では本文を押しのけないので 0）
-  const sidebarWidth = isMobile
-    ? 0
-    : isSidebarOpen
-      ? isDesktop
-        ? SIDEBAR_WIDTH.desktop.open
-        : SIDEBAR_WIDTH.laptop.open
-      : isDesktop
-        ? SIDEBAR_WIDTH.desktop.closed
-        : SIDEBAR_WIDTH.laptop.closed
+  const setSidebarOpen = isMobile ? setIsOverlayOpen : setIsDockedOpen
+  const toggleSidebar = useCallback(
+    () => setSidebarOpen((open) => !open),
+    [setSidebarOpen]
+  )
 
-  const value = useMemo<SidebarContextType>(
+  const value = useMemo<SidebarContextValue>(
     () => ({
-      isSidebarOpen: isMobile ? isMobileOpen : isSidebarOpen,
+      isSidebarOpen: isMobile ? isOverlayOpen : isDockedOpen,
       setSidebarOpen,
       toggleSidebar,
-      sidebarWidth,
+      sidebarWidth: isMobile ? 0 : dockedWidth,
       isHydrated,
       isMobile,
     }),
     [
+      dockedWidth,
+      isDockedOpen,
+      isHydrated,
       isMobile,
-      isMobileOpen,
-      isSidebarOpen,
+      isOverlayOpen,
       setSidebarOpen,
       toggleSidebar,
-      sidebarWidth,
-      isHydrated,
     ]
   )
 
@@ -144,10 +104,13 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useSidebar() {
-  const context = useContext(SidebarContext)
-  if (!context) {
-    throw new Error('useSidebar must be used within SidebarProvider')
+/** サイドバーの開閉と幅を読む。SidebarProvider の外では使えない */
+export const useSidebar = (): SidebarContextValue => {
+  const sidebar = useContext(SidebarContext)
+  if (sidebar === null) {
+    throw new Error(
+      'サイドバーの状態がありません。画面を <SidebarProvider> で囲んでください'
+    )
   }
-  return context
+  return sidebar
 }

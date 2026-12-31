@@ -1,17 +1,19 @@
 // CustomTextField
-import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined'
 import {
+  FormControl,
+  InputLabel,
   TextField,
   type TextFieldProps,
-  Tooltip,
   useTheme,
 } from '@mui/material'
-import { FormControl, InputLabel } from '@mui/material'
 import { styled } from '@mui/material/styles'
 import type { CSSProperties } from 'react'
 
 import { useDsMessages } from '@/locale'
 import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
+
+import { HelpHint } from '../HelpHint'
+import { RequiredMark } from '../RequiredMark'
 
 type CustomTextFieldProps = TextFieldProps & {
   label: string
@@ -45,24 +47,6 @@ const StyledInputLabel = styled(InputLabel, {
   fontWeight: 'bold',
   marginBottom: FIELD_TEXT_GAP,
   color: error ? theme.palette.error.main : 'inherit',
-}))
-
-const RequiredMark = styled('span')(({ theme }) => ({
-  color: theme.palette.error.main,
-  marginRight: theme.spacing(1),
-  marginLeft: 0,
-  fontSize: '1.2em',
-  // 大きく描く必須マークが行を押し広げないようにする。広がると、必須の欄だけ
-  // ラベルが高くなり、同じ行の隣の欄と枠の上端がずれる
-  lineHeight: 0,
-}))
-
-const TooltipIcon = styled(HelpOutlineOutlinedIcon)<{
-  size?: 'small' | 'medium'
-}>(({ size }) => ({
-  fontSize: size === 'small' ? '0.875rem' : '1rem',
-  marginLeft: '4px',
-  color: 'inherit',
 }))
 
 const CustomTextField = ({
@@ -100,31 +84,9 @@ const CustomTextField = ({
           // sx の数値は spacing の単位になる（4 → 16px）。px で渡す
           marginBottom: `${FIELD_TEXT_GAP}px`,
         }}>
-        {required && (
-          <RequiredMark
-            aria-hidden='true'
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-              mr: 1,
-              ml: 0,
-              lineHeight: 0,
-              color: theme.palette.error.main,
-            }}>
-            *
-          </RequiredMark>
-        )}
+        {required && <RequiredMark size={size} />}
         {label}
-        {tooltip && (
-          <Tooltip
-            title={tooltip}
-            arrow
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-              // color: theme.palette.text.secondary,
-            }}>
-            <TooltipIcon aria-label={`${label}についてのヘルプ`} size={size} />
-          </Tooltip>
-        )}
+        {tooltip && <HelpHint fieldLabel={label} text={tooltip} size={size} />}
       </StyledInputLabel>
       <TextField
         {...props}

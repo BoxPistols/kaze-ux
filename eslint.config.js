@@ -26,6 +26,80 @@ import {
   SPATIAL_BOUNDARY_MESSAGE,
 } from './scripts/spatial-boundary.mjs'
 
+/** 使わないと分かっている名前は `_` で始める。JS と TS の両方の規則で同じ扱いにする */
+const UNUSED_VARS_OPTIONS = {
+  vars: 'all',
+  varsIgnorePattern: '^_',
+  args: 'after-used',
+  argsIgnorePattern: '^_',
+}
+
+/** 書かれていたら必ず誤りか古い書き方だと言い切れるもの */
+const ALWAYS_WRONG_RULES = [
+  'no-debugger',
+  'no-empty',
+  'no-constant-condition',
+  'no-duplicate-case',
+  'no-fallthrough',
+  'no-var',
+  'prefer-const',
+  'no-prototype-builtins',
+]
+
+/**
+ * 部品の型注釈に使わせない型。`FC` と `React.FC` は構文木の形が違うので、
+ * 1 つの型につき、名前だけの参照と React 経由の参照の 2 つを止める
+ */
+const BANNED_COMPONENT_TYPES = [
+  { type: 'FC', bareName: 'React.FC' },
+  { type: 'FunctionComponent', bareName: 'FunctionComponent' },
+]
+
+const bannedComponentTypeMessage = (name) =>
+  `🚨 ${name} の使用は禁止されています。代わりに通常の関数定義とprops型定義を使用してください。See CODING_RULES.md for details.`
+
+const BANNED_COMPONENT_TYPE_SELECTORS = BANNED_COMPONENT_TYPES.flatMap(
+  ({ type, bareName }) => [
+    {
+      selector: `TSTypeReference[typeName.name='${type}']`,
+      message: bannedComponentTypeMessage(bareName),
+    },
+    {
+      selector: `TSTypeReference[typeName.left.name='React'][typeName.right.name='${type}']`,
+      message: bannedComponentTypeMessage(`React.${type}`),
+    },
+  ]
+)
+
+/** 外部のうち、並びの先頭か末尾へ寄せるもの */
+const pinExternal = (pattern, position) => ({
+  pattern,
+  group: 'external',
+  position,
+})
+
+/** import の並び。外から順に、外部・自前（@/）・相対パス・型 */
+const IMPORT_ORDER_OPTIONS = {
+  groups: [
+    'builtin',
+    'external',
+    'internal',
+    ['parent', 'sibling'],
+    'index',
+    'object',
+    'type',
+  ],
+  pathGroups: [
+    pinExternal('@mui/icons-material/**', 'before'),
+    pinExternal('@mui/material', 'after'),
+    pinExternal('react', 'after'),
+    { pattern: '@/**', group: 'internal', position: 'after' },
+  ],
+  distinctGroup: false,
+  'newlines-between': 'always',
+  alphabetize: { order: 'asc', caseInsensitive: true },
+}
+
 export default tseslint.config({
   ignores: [
     '**/node_modules',
@@ -60,18 +134,11 @@ export default tseslint.config({
   languageOptions: {
     parser: tseslint.parser,
     parserOptions: {
-      ecmaFeatures: {
-        jsx: true,
-      },
       ecmaVersion: 2020,
       sourceType: 'module',
+      ecmaFeatures: { jsx: true },
     },
-    globals: {
-      browser: true,
-      es2021: true,
-      node: true,
-      process: true,
-    },
+    // globals は書かない。未定義の名前は no-undef ではなく型検査が見つける
   },
   plugins: {
     import: eslintPluginImport,
@@ -86,91 +153,10 @@ export default tseslint.config({
     },
   },
   rules: {
-    'import/order': [
-      'error',
-      {
-        'groups': [
-          'builtin',
-          'external',
-          'internal',
-          ['parent', 'sibling'],
-          'index',
-          'object',
-          'type'
-        ],
-        'pathGroups': [
-          {
-            'pattern': '@mui/icons-material/**',
-            'group': 'external',
-            'position': 'before'
-          },
-          {
-            'pattern': '@mui/material',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': '@tanstack/**',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': 'react',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': '@maplibre/**',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': '@googlemaps/**',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': 'geojson',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': '@repo/**',
-            'group': 'external',
-            'position': 'after'
-          },
-          {
-            'pattern': '@/**',
-            'group': 'internal',
-            'position': 'after'
-          }
-        ],
-        'distinctGroup': false,
-        'newlines-between': 'always',
-        'alphabetize': {
-          'order': 'asc',
-          'caseInsensitive': true
-        }
-      }
-    ],
+    'import/order': ['error', IMPORT_ORDER_OPTIONS],
     'unused-imports/no-unused-imports': 'error',
-    'unused-imports/no-unused-vars': [
-      'error',
-      {
-        vars: 'all',
-        varsIgnorePattern: '^_',
-        args: 'after-used',
-        argsIgnorePattern: '^_'
-      }
-    ],
-    'no-debugger': 'error',
-    'no-empty': 'error',
-    'no-constant-condition': 'error',
-    'no-duplicate-case': 'error',
-    'no-fallthrough': 'error',
-    'no-var': 'error',
-    'prefer-const': 'error',
-    'no-prototype-builtins': 'error',
+    'unused-imports/no-unused-vars': ['error', UNUSED_VARS_OPTIONS],
+    ...Object.fromEntries(ALWAYS_WRONG_RULES.map((rule) => [rule, 'error'])),
   },
 }, {
   files: ['**/*.ts', '**/*.tsx'],
@@ -180,47 +166,16 @@ export default tseslint.config({
     eslintPluginReact.configs.flat['jsx-runtime'],
   ],
   rules: {
-    '@typescript-eslint/no-unused-vars': ['error', {
-      vars: 'all',
-      varsIgnorePattern: '^_',
-      args: 'after-used',
-      argsIgnorePattern: '^_'
-    }],
-    '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
+    ...eslintPluginReactHooks.configs.recommended.rules,
+    '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARS_OPTIONS],
     // CLAUDE.md は any を禁止と書いている。warn のままだと lint に
     // --max-warnings が無い限り一度も落ちないので、宣言に合わせて error にする
     '@typescript-eslint/no-explicit-any': 'error',
+    '@typescript-eslint/no-non-null-assertion': 'error',
     '@typescript-eslint/no-extra-non-null-assertion': 'warn',
+    '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
     'react/display-name': 'off',
-    '@typescript-eslint/no-non-null-assertion': 'error', // Changed from array to string
-    // React.FCの使用を完全に禁止（通常のno-restricted-syntaxを使用）
-    'no-restricted-syntax': [
-      'error',
-      {
-        selector: "TSTypeReference[typeName.name='FC']",
-        message: '🚨 React.FC の使用は禁止されています。代わりに通常の関数定義とprops型定義を使用してください。See CODING_RULES.md for details.',
-      },
-      {
-        selector: "TSTypeReference[typeName.left.name='React'][typeName.right.name='FC']",
-        message: '🚨 React.FC の使用は禁止されています。代わりに通常の関数定義とprops型定義を使用してください。See CODING_RULES.md for details.',
-      },
-      {
-        selector: "TSTypeReference[typeName.name='FunctionComponent']",
-        message: '🚨 FunctionComponent の使用は禁止されています。代わりに通常の関数定義とprops型定義を使用してください。See CODING_RULES.md for details.',
-      },
-      {
-        selector: "TSTypeReference[typeName.left.name='React'][typeName.right.name='FunctionComponent']",
-        message: '🚨 React.FunctionComponent の使用は禁止されています。代わりに通常の関数定義とprops型定義を使用してください。See CODING_RULES.md for details.',
-      },
-    ],
-    'react-hooks/exhaustive-deps': [
-      'warn',
-      {
-        'enableDangerousAutofixThisMayCauseInfiniteLoops': true,
-        'additionalHooks': '(useRecoilCallback|useRecoilTransaction_UNSTABLE)'
-      }
-    ],
-    ...eslintPluginReactHooks.configs.recommended.rules,
+    'no-restricted-syntax': ['error', ...BANNED_COMPONENT_TYPE_SELECTORS],
   },
 }, {
   // プロダクト側から MUI を直に取らせない（DS に同等品があるものだけ）

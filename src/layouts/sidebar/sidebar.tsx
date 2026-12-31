@@ -1,25 +1,19 @@
 import { Menu as MenuIcon } from '@mui/icons-material'
-import {
-  Box,
-  Drawer,
-  Stack,
-  Divider,
-  IconButton,
-  useMediaQuery,
-} from '@mui/material'
-import { useTheme } from '@mui/material/styles'
-import { useEffect, useState } from 'react'
+import { Box, Divider, Drawer, IconButton, Stack } from '@mui/material'
+import { alpha } from '@mui/material/styles'
+import { useState } from 'react'
 
 import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
 import { AccountMenu } from './accountMenu'
-import { OVERLAY_WIDTH, SIDEBAR_WIDTH } from './constants'
+import { OVERLAY_WIDTH } from './constants'
 import { MenuCategory } from './menuCategory'
 import { SidebarHeader } from './sidebarHeader'
+import { useSidebarWidth } from './useSidebarWidth'
 import { groupMenuItemsByCategory } from './utils'
 
-import type { MenuItem, AccountMenu as AccountMenuType } from './types'
+import type { AccountMenu as AccountMenuType, MenuItem } from './types'
 
 /**
  * サイドバーコンポーネントのProps型定義
@@ -53,73 +47,23 @@ export type SidebarProps = {
   overlay?: boolean
 }
 
-export const Sidebar = ({
-  isOpen,
-  onClose,
-  onToggle,
-  menuItems = [],
-  appName = 'Kaze UX',
-  pathname = '',
-  defaultUrl = '/',
-  accountMenu,
-  titleColor,
-  titleBackgroundColor,
-  overlay = false,
-}: SidebarProps) => {
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>(
-    {}
-  )
-  const theme = useTheme()
-  // desktopブレークポイントが未定義の場合は1920pxをフォールバックとして使用
-  const desktopBreakpoint = theme.breakpoints.values.xl || 1920
-  const isDesktop = useMediaQuery(`(min-width:${desktopBreakpoint}px)`, {
-    // SSR時はデスクトップをデフォルトと仮定
-    defaultMatches: true,
-  })
+/**
+ * サイドバー。置き方（常設・重ね表示）だけをここで選び、
+ * 中身は SidebarPanel が両方に同じものを出す
+ */
+export const Sidebar = ({ overlay = false, ...panelProps }: SidebarProps) => {
+  const { isOpen, onToggle } = panelProps
+  const [expandedItems, toggleExpanded] = useExpandedItems(isOpen)
+  const width = useSidebarWidth(isOpen)
 
-  // 環境に応じたサイドバー幅を取得
-  const openWidth = isDesktop
-    ? SIDEBAR_WIDTH.desktop.open
-    : SIDEBAR_WIDTH.laptop.open
-  const closedWidth = isDesktop
-    ? SIDEBAR_WIDTH.desktop.closed
-    : SIDEBAR_WIDTH.laptop.closed
-
-  const toggleExpanded = (itemId: string) => {
-    setExpandedItems((prev) => ({
-      ...prev,
-      [itemId]: !prev[itemId],
-    }))
-  }
-
-  // サイドバーが閉じられた時に展開状態をリセット
-  useEffect(() => {
-    if (!isOpen) {
-      setExpandedItems({})
-    }
-  }, [isOpen])
-
-  const groupedMenuItems = groupMenuItemsByCategory(menuItems)
-  const menuCategories = Object.entries(groupedMenuItems)
-
-  // 重ねて開く表示では、中身は常に展開形で描く（閉じている間は画面に無い）
-  const isExpanded = overlay || isOpen
-
-  const content = (
-    <SidebarContent
-      isOpen={isExpanded}
-      onClose={onClose}
-      onToggle={onToggle}
-      appName={appName}
-      defaultUrl={defaultUrl}
-      titleColor={titleColor}
-      titleBackgroundColor={titleBackgroundColor}
-      accountMenu={accountMenu}
-      menuCategories={menuCategories}
+  const panel = (
+    <SidebarPanel
+      {...panelProps}
+      // 重ね表示は、閉じると画面から消える。細い列の形にはしない
+      isOpen={overlay || isOpen}
+      isOpaque={overlay}
       expandedItems={expandedItems}
       onToggleExpanded={toggleExpanded}
-      pathname={pathname}
-      solid={overlay}
     />
   )
 
@@ -138,153 +82,110 @@ export const Sidebar = ({
             overflowX: 'hidden',
           },
         }}>
-        {content}
+        {panel}
       </Drawer>
     )
   }
 
+  // 場所を取る外側と面を同じ幅・同じ動きにし、本文との間に隙間を作らない
+  const dockedWidthSx = { width, transition: motionOf(['width'], 'long') }
+
   return (
     <Drawer
       variant='permanent'
-      open={isOpen}
+      open
       sx={{
-        width: isOpen ? openWidth : closedWidth,
+        ...dockedWidthSx,
         flexShrink: 0,
-        transition: motionOf(['width'], 'long'),
         '& .MuiDrawer-paper': {
-          width: isOpen ? openWidth : closedWidth,
+          ...dockedWidthSx,
+          position: 'relative',
+          height: '100vh',
           boxSizing: 'border-box',
           overflowX: 'hidden',
           backgroundColor: 'transparent',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
           borderRight: '1px solid',
           borderColor: 'divider',
           boxShadow: 2,
-          position: 'relative',
-          transform: 'none !important',
-          height: '100vh',
-          maxHeight: '100vh',
-          transition: motionOf(['width'], 'long'),
         },
       }}>
-      {content}
+      {panel}
     </Drawer>
   )
 }
 
-type SidebarContentProps = Pick<
-  SidebarProps,
-  | 'isOpen'
-  | 'onClose'
-  | 'onToggle'
-  | 'appName'
-  | 'defaultUrl'
-  | 'titleColor'
-  | 'titleBackgroundColor'
-  | 'accountMenu'
-  | 'pathname'
-> & {
-  menuCategories: [string, MenuItem[]][]
-  expandedItems: Record<string, boolean>
-  onToggleExpanded: (itemId: string) => void
-  /** 面を不透明にする（重ねて開く表示用） */
-  solid: boolean
+/** 下位を出している項目を覚える。サイドバーを閉じたら忘れる */
+const useExpandedItems = (isOpen: boolean) => {
+  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>(
+    {}
+  )
+  const [wasOpen, setWasOpen] = useState(isOpen)
+
+  // effect で消すと、消える前の形が一度描かれる
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen)
+    setExpandedItems({})
+  }
+
+  const toggle = (itemId: string) =>
+    setExpandedItems((current) => ({ ...current, [itemId]: !current[itemId] }))
+
+  return [expandedItems, toggle] as const
 }
 
-/** サイドバーの中身。常設と重ね表示で共有する */
-const SidebarContent = ({
-  isOpen,
-  onClose,
-  onToggle,
+type SidebarPanelProps = Omit<SidebarProps, 'overlay'> & {
+  /** 面を透かさない（重ね表示では背後が本文なので、透かすと読めない） */
+  isOpaque: boolean
+  expandedItems: Record<string, boolean>
+  onToggleExpanded: (itemId: string) => void
+}
+
+/** 上から、見出し・開くボタン・メニュー・アカウント */
+const SidebarPanel = ({
+  menuItems = [],
   appName = 'Kaze UX',
+  pathname = '',
   defaultUrl = '/',
-  titleColor,
-  titleBackgroundColor,
   accountMenu,
-  menuCategories,
+  isOpaque,
   expandedItems,
   onToggleExpanded,
-  pathname = '',
-  solid,
-}: SidebarContentProps) => {
-  const { layout } = useDsMessages()
+  // 残りは開閉と見出しの配色。見出しへそのまま渡す
+  ...headerProps
+}: SidebarPanelProps) => {
+  const { isOpen, onClose, onToggle } = headerProps
   return (
     <Box
       sx={{
         height: '100vh',
         display: 'flex',
         flexDirection: 'column',
-        // 重ねて開く面は背後が本文なので、透かすと文字が読めなくなる
-        ...(solid
+        overflow: 'hidden',
+        ...(isOpaque
           ? { backgroundColor: 'background.paper' }
           : {
-              backgroundColor: (theme) => `${theme.palette.background.paper}CC`,
+              backgroundColor: (theme) =>
+                alpha(theme.palette.background.paper, 0.8),
               backdropFilter: 'blur(10px)',
               WebkitBackdropFilter: 'blur(10px)',
             }),
-        overflow: 'hidden',
       }}>
-      {/* サイドバーヘッダー */}
       <SidebarHeader
-        isOpen={isOpen}
-        onClose={onClose}
-        onToggle={onToggle}
+        {...headerProps}
         appName={appName}
         defaultUrl={defaultUrl}
-        titleColor={titleColor}
-        titleBackgroundColor={titleBackgroundColor}
       />
 
-      {/* 折りたたみ時の開くボタン */}
-      {!isOpen && onToggle && (
-        <>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              pt: 2,
-              pb: 2,
-              mt: 1,
-              mb: 1,
-            }}>
-            <IconButton
-              size='small'
-              onClick={onToggle}
-              aria-label={layout.openSidebar}
-              sx={{
-                color: 'text.secondary',
-                '&:hover': {
-                  backgroundColor: 'action.hover',
-                },
-              }}>
-              <MenuIcon fontSize='small' />
-            </IconButton>
-          </Box>
-          <Divider sx={{ mx: 2 }} />
-        </>
-      )}
+      {!isOpen && <RailOpener onOpen={onToggle} />}
 
-      {/* メニューコンテンツエリア */}
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          flexGrow: 1,
-          py: 1,
-          overflowX: 'hidden',
-          minHeight: 0,
-          justifyContent: 'space-between',
-        }}>
-        <Stack
-          divider={<Divider sx={{ mx: 2 }} />}
-          spacing={0}
-          sx={{
-            minHeight: 0,
-            flex: 1,
-            overflowY: 'auto',
-          }}>
-          {menuCategories.map(([category, items]) => (
+      <Stack
+        component='nav'
+        aria-label={appName}
+        divider={<Divider sx={{ mx: 2 }} />}
+        // メニューが長いときはここだけを送り、アカウントを常に見せておく
+        sx={{ flex: 1, minHeight: 0, mt: 1, overflowX: 'hidden' }}>
+        {Object.entries(groupMenuItemsByCategory(menuItems)).map(
+          ([category, items]) => (
             <MenuCategory
               key={category}
               category={category}
@@ -295,17 +196,33 @@ const SidebarContent = ({
               onToggleExpanded={onToggleExpanded}
               pathname={pathname}
             />
-          ))}
-        </Stack>
-        {accountMenu && (
-          <AccountMenu
-            userName={accountMenu.userName}
-            userEmail={accountMenu.userEmail}
-            menuItems={accountMenu.menuItems}
-            isOpen={isOpen}
-          />
+          )
         )}
+      </Stack>
+
+      <Box sx={{ pb: 1 }}>
+        {accountMenu && <AccountMenu {...accountMenu} isOpen={isOpen} />}
       </Box>
     </Box>
+  )
+}
+
+/** アイコンだけの列に置く、サイドバーを開くボタン */
+const RailOpener = ({ onOpen }: { onOpen: () => void }) => {
+  const { layout } = useDsMessages()
+  return (
+    <>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 2, my: 1 }}>
+        <IconButton
+          size='small'
+          onClick={onOpen}
+          aria-label={layout.openSidebar}
+          aria-expanded={false}
+          sx={{ color: 'text.secondary' }}>
+          <MenuIcon fontSize='small' />
+        </IconButton>
+      </Box>
+      <Divider sx={{ mx: 2 }} />
+    </>
   )
 }

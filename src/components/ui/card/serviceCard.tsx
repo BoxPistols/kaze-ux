@@ -5,6 +5,7 @@ import {
   Card,
   CardContent,
   Skeleton,
+  Stack,
   Typography,
 } from '@mui/material'
 import { type ReactNode } from 'react'
@@ -33,6 +34,37 @@ export interface ServiceCardProps {
   /** カスタムヘッダー */
   headerContent?: ReactNode
 }
+
+/** 読み込み中に出す行の数。連携が 1〜2 件のときに高さがほぼ変わらない */
+const SKELETON_ROWS = ['first', 'second'] as const
+
+/** 状態のラベル・見出し・アカウントの一覧という、読み込み後の並びをなぞる */
+const ServiceCardSkeleton = () => (
+  <Stack spacing={3} aria-hidden='true' sx={{ pb: 1 }}>
+    <Skeleton variant='rounded' width={80} height={24} />
+    <Stack spacing={1}>
+      <Skeleton variant='text' width={120} height={20} />
+      {SKELETON_ROWS.map((row) => (
+        <Stack
+          key={row}
+          direction='row'
+          sx={{
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            p: 2,
+            borderRadius: 1,
+            bgcolor: 'action.hover',
+          }}>
+          <Skeleton variant='text' width={100} height={20} />
+          <Stack direction='row' spacing={1}>
+            <Skeleton variant='circular' width={24} height={24} />
+            <Skeleton variant='circular' width={24} height={24} />
+          </Stack>
+        </Stack>
+      ))}
+    </Stack>
+  </Stack>
+)
 
 /**
  * サービスカードコンポーネント
@@ -116,6 +148,7 @@ export const ServiceCard = ({
 
       {/* コンテンツ */}
       <CardContent
+        aria-busy={loading}
         sx={{
           flex: 1,
           display: 'flex',
@@ -123,38 +156,7 @@ export const ServiceCard = ({
           justifyContent: 'space-between',
           p: 3,
         }}>
-        {loading ? (
-          <Box>
-            <Skeleton
-              variant='rectangular'
-              width={80}
-              height={24}
-              sx={{ borderRadius: 1, mb: 3 }}
-            />
-            <Skeleton variant='text' width={120} height={20} sx={{ mb: 1 }} />
-            {Array.from({ length: 2 }).map((_, index) => (
-              <Box
-                key={index}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  p: 2,
-                  mb: 1,
-                  bgcolor: 'action.hover',
-                  borderRadius: 1,
-                }}>
-                <Skeleton variant='text' width={100} height={20} />
-                <Box sx={{ display: 'flex', gap: 1 }}>
-                  <Skeleton variant='circular' width={24} height={24} />
-                  <Skeleton variant='circular' width={24} height={24} />
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        ) : (
-          <>{children}</>
-        )}
+        {loading ? <ServiceCardSkeleton /> : <>{children}</>}
 
         {/* 登録ボタン */}
         {onRegisterClick && (

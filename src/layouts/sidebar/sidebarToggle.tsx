@@ -1,33 +1,25 @@
-import { Menu, Close } from '@mui/icons-material'
-import { Fab, Tooltip, useMediaQuery } from '@mui/material'
-import { useTheme } from '@mui/material/styles'
+import { Close, Menu } from '@mui/icons-material'
+import { Fab, Tooltip } from '@mui/material'
 import type { SxProps, Theme } from '@mui/material'
 
 import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 
-import { SIDEBAR_WIDTH } from './constants'
+import { useSidebarWidth } from './useSidebarWidth'
 
-interface SidebarToggleProps {
+type SidebarToggleProps = {
   isOpen: boolean
   onToggle: () => void
   sx?: SxProps<Theme>
 }
 
+const TOGGLE_SIZE = 40
+
+/** サイドバーの右の縁に、中心を合わせて浮かべる開閉ボタン */
 export const SidebarToggle = ({ isOpen, onToggle, sx }: SidebarToggleProps) => {
   const { layout } = useDsMessages()
-  const theme = useTheme()
-  // desktopブレークポイントが未定義の場合は1920pxをフォールバックとして使用
-  const desktopBreakpoint = theme.breakpoints.values.xl || 1920
-  const isDesktop = useMediaQuery(`(min-width:${desktopBreakpoint}px)`)
-
-  // 環境に応じたサイドバー幅を取得
-  const openWidth = isDesktop
-    ? SIDEBAR_WIDTH.desktop.open
-    : SIDEBAR_WIDTH.laptop.open
-  const closedWidth = isDesktop
-    ? SIDEBAR_WIDTH.desktop.closed
-    : SIDEBAR_WIDTH.laptop.closed
+  const sidebarEdge = useSidebarWidth(isOpen)
+  const Icon = isOpen ? Close : Menu
 
   return (
     <Tooltip
@@ -39,14 +31,15 @@ export const SidebarToggle = ({ isOpen, onToggle, sx }: SidebarToggleProps) => {
         size='small'
         onClick={onToggle}
         disableRipple
+        aria-expanded={isOpen}
         sx={{
           position: 'fixed',
           top: 32,
-          width: 40,
-          height: 40,
-          minWidth: 40,
-          minHeight: 40,
-          left: isOpen ? `${openWidth - 20}px` : `${closedWidth - 20}px`,
+          left: `${sidebarEdge - TOGGLE_SIZE / 2}px`,
+          width: TOGGLE_SIZE,
+          height: TOGGLE_SIZE,
+          minWidth: TOGGLE_SIZE,
+          minHeight: TOGGLE_SIZE,
           zIndex: 1300,
           backgroundColor: 'background.paper',
           color: 'text.primary',
@@ -56,7 +49,7 @@ export const SidebarToggle = ({ isOpen, onToggle, sx }: SidebarToggleProps) => {
           transition: motionOf(['left'], 'long'),
           ...sx,
         }}>
-        {isOpen ? <Close /> : <Menu />}
+        <Icon />
       </Fab>
     </Tooltip>
   )

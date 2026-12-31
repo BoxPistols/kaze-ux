@@ -1,111 +1,111 @@
-import { Box, Typography, List } from '@mui/material'
+import { Box, List, Typography } from '@mui/material'
+import { useId } from 'react'
 
 import { MenuItemButton } from './menuItemButton'
+import { isCurrentPath } from './utils'
 
 import type { MenuItem } from './types'
 
-/**
- * メニューカテゴリコンポーネントのProps型定義
- */
-interface MenuCategoryProps {
-  /** カテゴリ名 */
+type MenuCategoryProps = {
+  /** カテゴリ名。サイドバーが開いている間だけ見出しに出す */
   category: string
-  /** カテゴリ内のメニューアイテム */
+  /** カテゴリに属する項目 */
   items: MenuItem[]
-  /** サイドバーの開閉状態 */
+  /** サイドバーが開いているか */
   isOpen: boolean
-  /** 閉じるコールバック */
+  /** リンクを選んだときに呼ぶ */
   onClose: () => void
-  /** 展開状態の管理オブジェクト */
+  /** 下位を出している項目（id → true） */
   expandedItems: Record<string, boolean>
-  /** 展開切り替えコールバック */
+  /** 下位の開閉を切り替えるときに呼ぶ */
   onToggleExpanded: (itemId: string) => void
   /** 現在のパス */
   pathname: string
 }
 
-/**
- * メニューカテゴリコンポーネント
- * サイドバー内のメニューアイテムをカテゴリ別にグルーピングして表示する
- */
+type MenuEntryProps = Omit<MenuCategoryProps, 'category' | 'items'> & {
+  item: MenuItem
+}
+
+/** 1 項目と、その下位の一覧。下位は 1 段だけ出す */
+const MenuEntry = ({ item, ...shared }: MenuEntryProps) => {
+  const { isOpen, onClose, expandedItems, onToggleExpanded, pathname } = shared
+  const submenuId = useId()
+  const submenu = item.children ?? []
+  const isExpanded =
+    submenu.length > 0 && isOpen && Boolean(expandedItems[item.id])
+
+  const common = { isOpen, onClose, onToggleExpanded }
+
+  return (
+    <MenuItemButton
+      {...common}
+      item={item}
+      isActive={isCurrentPath(pathname, item.href)}
+      isCurrentPage={pathname === item.href}
+      hasChildren={submenu.length > 0}
+      isExpanded={isExpanded}
+      submenuId={isExpanded ? submenuId : undefined}>
+      {isExpanded && (
+        <List
+          id={submenuId}
+          aria-label={item.label}
+          disablePadding
+          // 親の項目も下に同じ間隔を持つので、最後の項目の分は重ねない
+          sx={{ pl: 4, pt: 0.5, '& > li:last-of-type': { mb: 0 } }}>
+          {submenu.map((child) => (
+            <MenuItemButton
+              key={child.id}
+              {...common}
+              item={child}
+              isActive={isCurrentPath(pathname, child.href)}
+              isCurrentPage={pathname === child.href}
+              hasChildren={false}
+              isExpanded={false}
+            />
+          ))}
+        </List>
+      )}
+    </MenuItemButton>
+  )
+}
+
+/** カテゴリの見出しと、その項目の一覧 */
 export const MenuCategory = ({
   category,
   items,
-  isOpen,
-  onClose,
-  expandedItems,
-  onToggleExpanded,
-  pathname,
+  ...entryProps
 }: MenuCategoryProps) => {
+  const headingId = useId()
+  const { isOpen } = entryProps
+
   return (
     <Box>
-      {/* カテゴリラベルタイトル（サイドバー展開時のみ表示） */}
       {isOpen && (
         <Typography
+          id={headingId}
+          component='span'
           variant='caption'
-          color='text.secondary'
-          fontWeight={700}
           sx={{
             display: 'block',
             px: 2.5,
             pt: 4,
             pb: 1,
             color: 'text.secondary',
+            fontWeight: 700,
           }}>
           {category}
         </Typography>
       )}
-      {/* カテゴリ内のメニューアイテムリスト */}
-      <List sx={{ py: 0, backgroundColor: 'transparent' }}>
-        {items.map((item) => {
-          // 現在のパスと一致するか、パスの開始部分と一致するかでアクティブ状態を判定
-          const isActive =
-            pathname === item.href ||
-            (item.href !== '/' && pathname.startsWith(item.href))
-          // サブメニューの有無をチェック
-          const hasChildren = Boolean(item.children && item.children.length > 0)
-          // 展開状態を取得
-          const isExpanded = expandedItems[item.id]
-
-          return (
-            <Box key={item.id}>
-              <MenuItemButton
-                item={item}
-                isActive={isActive}
-                isOpen={isOpen}
-                hasChildren={hasChildren}
-                isExpanded={isExpanded}
-                onClose={onClose}
-                onToggleExpanded={onToggleExpanded}
-              />
-
-              {/* 子メニューの表示（展開時かつ子要素がある場合のみ） */}
-              {hasChildren && isExpanded && (
-                <List sx={{ pl: 4, py: 0, backgroundColor: 'transparent' }}>
-                  {item.children?.map((childItem) => {
-                    const childIsActive =
-                      pathname === childItem.href ||
-                      (childItem.href !== '/' &&
-                        pathname.startsWith(childItem.href))
-
-                    return (
-                      <MenuItemButton
-                        key={childItem.id}
-                        item={childItem}
-                        isActive={childIsActive}
-                        isOpen={isOpen}
-                        hasChildren={false}
-                        isExpanded={false}
-                        onClose={onClose}
-                        onToggleExpanded={onToggleExpanded}
-                      />
-                    )
-                  })}
-                </List>
-              )}
-            </Box>
-          )
-        })}
+      {/* 細い列では見出しが無いので、分け目が伝わるよう名前だけ付ける */}
+      <List
+        disablePadding
+        {...(isOpen
+          ? { 'aria-labelledby': headingId }
+          : { 'aria-label': category })}>
+        {items.map((item) => (
+          <MenuEntry key={item.id} item={item} {...entryProps} />
+        ))}
       </List>
     </Box>
   )

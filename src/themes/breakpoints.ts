@@ -1,21 +1,101 @@
 /**
- * ブレイクポイント設定
- * 最低解像度1366x768、推奨解像度1920x1080を基準とした設計
+ * 画面幅の区切りと、画面幅や操作方法から決まる寸法。
+ *
+ * 区切りの値はこのファイルにだけ書く。MUI・Tailwind・手書きの
+ * メディアクエリに渡す形は、どれも breakpointValues から組み立てる。
  */
 
-// ブレイクポイント値の定義
+/**
+ * 区切りの下限（px）。各区分は、自分の値から次の値の手前まで。
+ * 狭い順に並べる（次の区切りを並び順で探すため）
+ */
 export const breakpointValues = {
-  mobile: 0, // 0-767px: スマートフォン（緊急時確認用、将来対応）
-  tablet: 768, // 768-1365px: タブレット（将来対応、暫定でlaptopレイアウト流用）
-  laptop: 1366, // 1366-1919px: ノートPC最小基準（メインターゲット）
-  desktop: 1920, // 1920px以上: デスクトップ推奨環境（メインターゲット）
+  /** 片手で持つ端末。1 列に積む */
+  mobile: 0,
+  /** タブレットと、幅を狭めたウィンドウ。2 列まで */
+  tablet: 768,
+  /** ノートPC。ナビゲーションと本文を並べる */
+  laptop: 1366,
+  /** 広い画面。補助の列を足すか、余白を広げる */
+  desktop: 1920,
 } as const
 
-// ブレイクポイントキーの型定義
 export type BreakpointKey = keyof typeof breakpointValues
 export type BreakpointValue = (typeof breakpointValues)[BreakpointKey]
 
-// コンテナ最大幅の型定義
+/**
+ * 隣り合う区分の境目に空ける隙間。MUI の `step` と同じく 1/100 px 単位。
+ * 表示倍率によっては幅が小数になり、整数で区切るとどちらの区分にも
+ * 入らない幅が残る。両方が同時に当たることも防ぐ
+ */
+const BOUNDARY_STEP = 5
+
+/** from 以上 until 未満の幅に当たるメディアクエリ。省いた側は制限しない */
+const widthQuery = ({ from, until }: { from?: number; until?: number }) => {
+  // 0px 未満の画面は無い。負の値を書かず、必ず外れる条件にする
+  if (until !== undefined && until <= 0) return '@media not all'
+
+  const conditions = [
+    from !== undefined && `(min-width: ${from}px)`,
+    until !== undefined && `(max-width: ${until - BOUNDARY_STEP / 100}px)`,
+  ].filter(Boolean)
+  return `@media ${conditions.join(' and ')}`
+}
+
+/** 1 つ広い区分の下限。最も広い区分では undefined */
+const nextLowerBound = (key: BreakpointKey): number | undefined =>
+  Object.values(breakpointValues).find((value) => value > breakpointValues[key])
+
+/** 区分の名前で書くメディアクエリ。範囲の数え方は MUI の theme.breakpoints と同じ */
+export const mediaQueries = {
+  /** key の下限以上 */
+  up: (key: BreakpointKey) => widthQuery({ from: breakpointValues[key] }),
+  /** key の下限未満（key 自身は含まない） */
+  down: (key: BreakpointKey) => widthQuery({ until: breakpointValues[key] }),
+  /** start の下限以上、end の下限未満 */
+  between: (start: BreakpointKey, end: BreakpointKey) =>
+    widthQuery({ from: breakpointValues[start], until: breakpointValues[end] }),
+  /** key の区分だけ */
+  only: (key: BreakpointKey) =>
+    widthQuery({ from: breakpointValues[key], until: nextLowerBound(key) }),
+}
+
+/**
+ * MUI の createTheme に渡す形。
+ *
+ * MUI の部品は内部で xs〜xl を参照するので、独自の名前に置き換えず併記する。
+ * sm だけは対応する区分が無いため、Tailwind の sm（640px）に合わせる
+ */
+export const muiBreakpoints = {
+  values: {
+    xs: breakpointValues.mobile,
+    sm: 640,
+    md: breakpointValues.tablet,
+    lg: breakpointValues.laptop,
+    xl: breakpointValues.desktop,
+    ...breakpointValues,
+  },
+  unit: 'px',
+  step: BOUNDARY_STEP,
+}
+
+/** Tailwind の screens に渡す形。mobile は接頭辞なしのクラスが受け持つ */
+export const tailwindBreakpoints = {
+  tablet: `${breakpointValues.tablet}px`,
+  laptop: `${breakpointValues.laptop}px`,
+  desktop: `${breakpointValues.desktop}px`,
+}
+
+/** 指で押す範囲の一辺（px） */
+export const touchTargets = {
+  /** 下限。WCAG 2.5.5 (Target Size, Enhanced) の 44px */
+  minimum: 44,
+  /** ふだん使う大きさ。Material Design の 48dp に合わせる */
+  recommended: 48,
+  /** 画面の主な操作や、取り消せない操作 */
+  critical: 56,
+}
+
 export type ContainerMaxWidthVariant = 'standard' | 'narrow' | 'wide' | 'full'
 export type ContainerMaxWidthValue = number | string
 export type ContainerMaxWidth = Record<
@@ -23,143 +103,50 @@ export type ContainerMaxWidth = Record<
   ContainerMaxWidthValue
 >
 
-// MUIのBreakpoints型拡張（TypeScript用）
+/** 本文を置く領域の最大幅。数値は px */
+export const containerMaxWidth: ContainerMaxWidth = {
+  /** 一覧や詳細など、ふつうのページ。laptop の幅でも左右に余白が残る */
+  standard: 1280,
+  /** 記事や入力フォーム。1 行が長くなりすぎない幅で止める */
+  narrow: 960,
+  /** 列の多い表や、カードを並べる画面 */
+  wide: 1600,
+  /** 地図やエディタなど、画面の端まで使う物 */
+  full: '100%',
+}
+
+export const getContainerMaxWidth = (
+  variant: ContainerMaxWidthVariant = 'standard'
+): ContainerMaxWidthValue => containerMaxWidth[variant]
+
+const baseFontSizes = { xs: 12, sm: 13, base: 14, lg: 16, xl: 18, '2xl': 20 }
+
+/**
+ * 区分ごとの文字の大きさ（px）。
+ * タブレットは机に置くなど目から離して使うことがあるので、一段大きくする
+ */
+export const responsiveFontSizes = {
+  mobile: { ...baseFontSizes },
+  tablet: { xs: 13, sm: 14, base: 15, lg: 17, xl: 19, '2xl': 22 },
+  desktop: { ...baseFontSizes },
+}
+
+/** テーマに足すレイアウトの寸法。theme.layout で引く */
+type ThemeLayout = { containerMaxWidth: ContainerMaxWidth }
+
 declare module '@mui/material/styles' {
   interface BreakpointOverrides {
-    // デフォルトのMUIブレイクポイントを有効にする
-    xs: true
-    sm: true
-    md: true
-    lg: true
-    xl: true
-    // カスタムブレイクポイントを追加
     mobile: true
     tablet: true
     laptop: true
     desktop: true
   }
 
-  // テーマにlayout設定を追加
   interface Theme {
-    layout: {
-      containerMaxWidth: ContainerMaxWidth
-    }
+    layout: ThemeLayout
   }
 
   interface ThemeOptions {
-    layout?: {
-      containerMaxWidth?: ContainerMaxWidth
-    }
+    layout?: Partial<ThemeLayout>
   }
-}
-
-// メディアクエリヘルパー関数
-export const mediaQueries = {
-  up: (key: BreakpointKey) => `@media (min-width: ${breakpointValues[key]}px)`,
-  down: (key: BreakpointKey) => {
-    const keys = Object.keys(breakpointValues) as BreakpointKey[]
-    const index = keys.indexOf(key)
-    if (index === 0) return '@media (max-width: 0px)' // mobileより小さいサイズはない
-    const prevKey = keys[index - 1]
-    return `@media (max-width: ${breakpointValues[prevKey] - 0.05}px)`
-  },
-  between: (start: BreakpointKey, end: BreakpointKey) =>
-    `@media (min-width: ${breakpointValues[start]}px) and (max-width: ${breakpointValues[end] - 0.05}px)`,
-  only: (key: BreakpointKey) => {
-    const keys = Object.keys(breakpointValues) as BreakpointKey[]
-    const index = keys.indexOf(key)
-    if (index === keys.length - 1) {
-      // 最後のブレイクポイントの場合
-      return mediaQueries.up(key)
-    }
-    const nextKey = keys[index + 1]
-    return mediaQueries.between(key, nextKey)
-  },
-}
-
-// MUI用のブレイクポイント設定（MUIの標準キーを保持）
-export const muiBreakpoints = {
-  values: {
-    // MUI標準キー（互換性維持）
-    xs: breakpointValues.mobile, // 0px
-    sm: 640, // Tailwindとの互換性
-    md: breakpointValues.tablet, // 768px
-    lg: breakpointValues.laptop, // 1366px
-    xl: breakpointValues.desktop, // 1920px
-    // カスタムキー
-    ...breakpointValues,
-  },
-  unit: 'px',
-  step: 5, // メディアクエリの境界値調整用
-}
-
-// Tailwind用のブレイクポイント設定
-export const tailwindBreakpoints = {
-  tablet: `${breakpointValues.tablet}px`,
-  laptop: `${breakpointValues.laptop}px`,
-  desktop: `${breakpointValues.desktop}px`,
-}
-
-// 推奨タッチターゲットサイズ
-export const touchTargets = {
-  // 最小推奨サイズ（グローブ着用時）
-  minimum: 44,
-  // 推奨サイズ（一般的な操作）
-  recommended: 48,
-  // 重要なアクション（緊急停止など）
-  critical: 56,
-}
-
-/**
- * コンテナ最大幅の定義
- * レスポンシブレイアウトで使用する標準的な最大幅を提供
- */
-export const containerMaxWidth: ContainerMaxWidth = {
-  /** 標準コンテンツエリア（サイドバー付きページなど） */
-  standard: 1280, // 1366と1920の両環境で快適に使える妥協点
-  /** 狭いコンテンツエリア（フォーム、記事など） */
-  narrow: 960, // 読みやすさ重視
-  /** 広いコンテンツエリア（ダッシュボード、テーブルなど） */
-  wide: 1600, // desktop環境でデータ表示に最適
-  /** 全幅表示（マップ、フルスクリーンなど） */
-  full: '100%',
-} as const
-
-/**
- * コンテナ最大幅を取得するユーティリティ関数
- * @param variant - 幅のバリエーション
- * @returns 対応する最大幅の値
- */
-export const getContainerMaxWidth = (
-  variant: ContainerMaxWidthVariant = 'standard'
-): ContainerMaxWidthValue => {
-  return containerMaxWidth[variant]
-}
-
-// レスポンシブフォントサイズ（視認性重視）
-export const responsiveFontSizes = {
-  mobile: {
-    xs: 12,
-    sm: 13,
-    base: 14,
-    lg: 16,
-    xl: 18,
-    '2xl': 20,
-  },
-  tablet: {
-    xs: 13,
-    sm: 14,
-    base: 15,
-    lg: 17,
-    xl: 19,
-    '2xl': 22,
-  },
-  desktop: {
-    xs: 12,
-    sm: 13,
-    base: 14,
-    lg: 16,
-    xl: 18,
-    '2xl': 20,
-  },
 }

@@ -1,429 +1,274 @@
 import ClearIcon from '@mui/icons-material/Clear'
-import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined'
 import {
-  Box,
   FormControl,
   FormHelperText,
+  FormLabel,
   IconButton,
-  InputLabel,
   MenuItem,
   Select,
-  Tooltip,
-  useTheme,
 } from '@mui/material'
-import { styled } from '@mui/material/styles'
-import { useCallback, useState } from 'react'
-import type { SelectProps } from '@mui/material'
-import type { SelectChangeEvent } from '@mui/material'
-import type React from 'react'
+import { useForkRef } from '@mui/material/utils'
+import { useRef, useState } from 'react'
+import type { SelectChangeEvent, SelectProps } from '@mui/material'
+import type { MouseEvent } from 'react'
 
 import { useDsMessages } from '@/locale'
 import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
+import { fontSizesVariant } from '@/themes/typography'
 
-// 定数定義
-const CONSTANTS = {
-  MENU_MAX_HEIGHT: 300,
-  CLEAR_BUTTON_RIGHT_POSITION: 32,
-  CLEAR_BUTTON_PADDING: 4,
-  CLEAR_BUTTON_SPACE: 64,
-  DEFAULT_BUTTON_SPACE: 32,
-} as const
+import { isBlank, isClearable, labelsOf, valueAfterClear } from './selection'
+import { HelpHint } from '../HelpHint'
+import { RequiredMark } from '../RequiredMark'
 
-// ユーティリティ関数
-const createInputId = (id: string | undefined, label: string) =>
-  id || `custom-select-${label.replace(/\s/g, '-').toLowerCase()}`
+import type { SelectOption, SelectValue } from './selection'
 
-const getInitialValue = (
-  propValue: string | string[] | number | number[] | undefined,
-  multiple: boolean
-) => {
-  if (propValue !== undefined) return propValue
-  return multiple ? [] : ''
-}
+type FieldSize = 'small' | 'medium'
 
-const hasValue = (
-  val: string | string[] | number | number[],
-  multiple: boolean
-): boolean =>
-  multiple
-    ? Array.isArray(val) && val.length > 0
-    : val !== undefined && val !== ''
-
-// 拡張されたPropsの型定義
 type CustomSelectProps = Omit<
   SelectProps,
-  'label' | 'multiple' | 'value' | 'onChange'
+  'label' | 'multiple' | 'value' | 'onChange' | 'size'
 > & {
+  /** 欄の上に出す名前。読み上げにも使う */
   label: string
+  options: SelectOption[]
+  /** 渡すと親が値を管理する。省くと部品の中で値を持つ */
+  value?: SelectValue
+  onChange?: (event: SelectChangeEvent<unknown>, value: SelectValue) => void
+  multiple?: boolean
+  /** 選んだ値を解除する操作を出す */
+  clearable?: boolean
+  size?: FieldSize
+  /** 何も選んでいないときに欄へ出す文 */
+  placeholder?: string
   tooltip?: string
   helperText?: string
-  options: Array<{ value: string | number; label: string }>
-  placeholder?: string
-  multiple?: boolean
-  value?: string | string[] | number | number[]
-  onChange?: (
-    event: SelectChangeEvent<unknown>,
-    value: string | string[] | number | number[]
-  ) => void
-  required?: boolean
-  error?: boolean
-  size?: 'small' | 'medium'
-  fullWidth?: boolean
-  id?: string
-  name?: string
-  inputProps?: SelectProps['inputProps']
-  clearable?: boolean // クリア機能の制御用prop
 }
 
-// スタイル付きコンポーネントの定義
-const StyledFormControl = styled(FormControl)({
-  width: '100%',
-})
+/** 一覧を開いたときの高さの上限（px） */
+const MENU_MAX_HEIGHT = 300
+/** 右端の矢印が占める幅（px） */
+const ARROW_SPACE = 32
+/** 解除ボタンの一辺（px） */
+const CLEAR_BUTTON_SIZE = 28
+const CLEAR_BUTTON_GAP = 4
 
-const StyledInputLabel = styled(InputLabel, {
-  shouldForwardProp: (prop) => prop !== 'error' && prop !== 'size',
-})<{ error?: boolean }>(({ theme, error }) => ({
-  position: 'static',
-  transform: 'none',
-  transition: 'none',
-  pointerEvents: 'auto',
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  alignSelf: 'start',
-  fontWeight: 'bold',
-  marginBottom: FIELD_TEXT_GAP,
-  color: error ? theme.palette.error.main : 'inherit',
-}))
+/** 「すべて解除」の項目の値。選択肢の値と重ならない文字列にする */
+const CLEAR_ALL = '__kaze-select-clear-all__'
 
-const RequiredMark = styled('span')(({ theme }) => ({
-  color: theme.palette.error.main,
-  marginRight: theme.spacing(1),
-  marginLeft: 0,
-  fontSize: '1.2em',
-  // 大きく描く必須マークが行を押し広げないようにする。広がると、必須の欄だけ
-  // ラベルが高くなり、同じ行の隣の欄と枠の上端がずれる
-  lineHeight: 0,
-  verticalAlign: 'middle',
-}))
+const defaultIdOf = (label: string) =>
+  `custom-select-${label.replace(/\s/g, '-').toLowerCase()}`
 
-const TooltipIcon = styled(HelpOutlineOutlinedIcon)<{
-  size?: 'small' | 'medium'
-}>(({ size }) => ({
-  fontSize: size === 'small' ? '0.875rem' : '1rem',
-  marginLeft: '4px',
-  color: 'inherit',
-  verticalAlign: 'middle',
-}))
-
-// クリアボタンのスタイル定義
-const ClearButton = styled(IconButton)(({ theme }) => ({
-  position: 'absolute',
-  right: CONSTANTS.CLEAR_BUTTON_RIGHT_POSITION, // セレクトボックスの矢印アイコンの左に配置
-  padding: `${CONSTANTS.CLEAR_BUTTON_PADDING}px`,
-  color: theme.palette.text.secondary,
-  '&:hover': {
-    backgroundColor: 'transparent',
-    color: theme.palette.text.primary,
-  },
-}))
-
-// カスタムフック：Select状態管理
-const useSelectState = (
-  propValue: string | string[] | number | number[] | undefined,
-  multiple: boolean,
-  required: boolean,
-  onChange?: (
-    event: SelectChangeEvent<unknown>,
-    value: string | string[] | number | number[]
-  ) => void
-) => {
-  // 内部状態。**value を渡さない使い方のときだけ効く。**
-  //
-  // 以前はここが唯一の正で、`value` prop はマウント時に 1 回読まれるだけ
-  // だった。制御コンポーネントの見た目をしていて制御されておらず、
-  // フォームのリセットや非同期の初期値の流し込みで表示が親の state と
-  // ずれる（エラーは出ないので気づけない）。
-  //
-  // value を渡しているときは prop を正とし、以後の変更にも追従する。
-  // 姉妹の MultiSelectAutocomplete と同じ形
-  const [internalValue, setInternalValue] = useState<
-    string | string[] | number | number[]
-  >(() => getInitialValue(propValue, multiple))
-  const value = propValue !== undefined ? propValue : internalValue
-
-  // 値変更のハンドラー
-  const handleChange = useCallback(
-    (event: SelectChangeEvent<unknown>) => {
-      const newValue = event.target.value
-
-      // 必須かつ複数選択の場合、空の配列を防ぐ
-      if (
-        multiple &&
-        required &&
-        Array.isArray(newValue) &&
-        newValue.length === 0
-      ) {
-        return // 空の選択を防ぐ
-      }
-
-      // 型を適切に処理
-      const processedValue = multiple
-        ? (newValue as string[] | number[])
-        : (newValue as string | number)
-
-      setInternalValue(processedValue)
-      if (onChange) {
-        onChange(event, processedValue)
-      }
-    },
-    [multiple, required, onChange]
-  )
-
-  return { value, setValue: setInternalValue, handleChange }
-}
+const toList = <T,>(value: T | readonly T[]): readonly T[] =>
+  Array.isArray(value) ? value : [value as T]
 
 export const CustomSelect = ({
   label,
-  tooltip,
-  helperText,
   options,
-  required,
+  value: controlledValue,
+  onChange,
+  multiple = false,
+  clearable = true,
+  required = false,
   error,
+  disabled,
   size = 'medium',
   fullWidth = false,
+  placeholder,
+  tooltip,
+  helperText,
   id,
   name,
   inputProps,
-  multiple = false,
-  placeholder: placeholderProp,
-  // 既定値を置かない。置くと `value` を渡していないときも propValue が
-  // 埋まってしまい、制御・非制御の判別（undefined かどうか）が成立しない。
-  // 未指定のときの値は useSelectState 側の getInitialValue が決める
-  value: propValue,
-  onChange,
-  clearable = true,
-  ...props
+  inputRef,
+  MenuProps,
+  SelectDisplayProps,
+  ...selectProps
 }: CustomSelectProps) => {
-  const theme = useTheme()
   const { common, form } = useDsMessages()
-  const placeholder =
-    placeholderProp ??
+  const fieldId = id || defaultIdOf(label)
+  const fieldName = name || fieldId
+  const labelId = `${fieldId}-label`
+  const tooltipId = `${fieldId}-tooltip`
+  const helperTextId = `${fieldId}-helper-text`
+
+  const [ownValue, setOwnValue] = useState<SelectValue>(multiple ? [] : '')
+  const value = controlledValue ?? ownValue
+
+  const focusTarget = useRef<{ focus: () => void }>(null)
+  const handleInputRef = useForkRef(focusTarget, inputRef)
+
+  const blank = isBlank(value)
+  const emptyText =
+    placeholder ??
     (multiple ? form.multiSelectPlaceholder : form.selectPlaceholder)
-  const inputId = createInputId(id, label)
-  const inputName = name || inputId
+  const canClear =
+    clearable &&
+    !disabled &&
+    !selectProps.readOnly &&
+    isClearable(value, required)
 
-  // カスタムフックを使用して状態管理を行う
-  const { value, setValue, handleChange } = useSelectState(
-    propValue,
-    multiple,
-    required || false,
-    onChange
-  )
-
-  // クリア処理のハンドラーを汎用的に改善
-  const handleClear = useCallback(
-    (event: React.MouseEvent<HTMLElement, MouseEvent>) => {
-      event.stopPropagation()
-
-      // 必須かつ複数選択の場合、最後の1つは残す
-      if (multiple && required && Array.isArray(value)) {
-        const newValue = value.slice(0, 1) // 最初の選択を残す
-        setValue(newValue)
-
-        if (onChange) {
-          const customEvent = {
-            target: { value: newValue },
-          } as SelectChangeEvent<unknown>
-          onChange(customEvent, newValue)
-        }
-        return
-      }
-
-      // その他の場合（単一選択など）
-      const newValue = multiple ? [] : ''
-      setValue(newValue)
-
-      if (onChange) {
-        const customEvent = {
-          target: { value: newValue },
-        } as SelectChangeEvent<unknown>
-        onChange(customEvent, newValue)
-      }
-    },
-    [multiple, required, value, onChange, setValue]
-  )
-
-  // すべての選択を解除するためのカスタムコンポーネント
-  const ClearAllOption = useCallback(() => {
-    if (!multiple || !clearable || !hasValue(value, multiple) || required)
-      return null
-
-    return (
-      <MenuItem
-        onClick={handleClear}
-        sx={{
-          color: theme.palette.text.secondary,
-          borderBottom: `1px solid ${theme.palette.divider}`,
-          '&:hover': {
-            backgroundColor: theme.palette.action.hover,
-          },
-          py: 1.5, // パディングを少し広めに
-        }}>
-        {form.clearAll}
-      </MenuItem>
-    )
-  }, [multiple, clearable, value, required, handleClear, theme, form])
-
-  // カスタムメニュー設定
-  const customMenuProps = {
-    ...props.MenuProps,
-    PaperProps: {
-      ...props.MenuProps?.PaperProps,
-      sx: {
-        ...(props.MenuProps?.PaperProps?.sx ?? {}),
-        maxHeight: CONSTANTS.MENU_MAX_HEIGHT,
-      },
-    },
+  const commit = (event: SelectChangeEvent<unknown>, next: SelectValue) => {
+    if (controlledValue === undefined) setOwnValue(next)
+    onChange?.(event, next)
   }
 
-  // 選択値の表示ロジックを分離
-  const renderSelectedValue = useCallback(
-    (selected: unknown) => {
-      if (multiple) {
-        if (!selected || (Array.isArray(selected) && selected.length === 0)) {
-          return <em>{placeholder}</em>
-        }
-        return (Array.isArray(selected) ? selected : [selected])
-          .map(
-            (value) => options.find((option) => option.value === value)?.label
-          )
-          .join(', ')
-      }
+  const clear = () => {
+    const next = valueAfterClear(value, required)
+    // 呼び出し側は event.target.value も読むので、選択のときと同じ形で渡す
+    commit(
+      {
+        target: { value: next, name: fieldName },
+      } as SelectChangeEvent<unknown>,
+      next
+    )
+  }
 
-      if (!selected) {
-        return <em>{placeholder}</em>
-      }
-      return options.find((option) => option.value === selected)?.label
-    },
-    [multiple, options, placeholder]
-  )
-
-  // クリアボタンの表示条件を改善
-  const shouldShowClearButton = useCallback(() => {
-    if (!clearable || !hasValue(value, multiple)) return false
-
-    // 複数選択の場合、最低1つの選択を必須とする
-    if (multiple && required) {
-      return Array.isArray(value) && value.length > 1
+  const handleSelect = (event: SelectChangeEvent<unknown>) => {
+    const next = event.target.value as SelectValue
+    if (Array.isArray(next)) {
+      if (next.some((picked) => picked === CLEAR_ALL)) return clear()
+      // 必須の欄では、最後の 1 件を外させない
+      if (required && next.length === 0) return
     }
+    commit(event, next)
+  }
 
-    // 単一選択の場合は必須項目ではクリア不可
-    return !required
-  }, [clearable, value, multiple, required])
+  const handleClearClick = (event: MouseEvent<HTMLElement>) => {
+    event.stopPropagation()
+    clear()
+    // 押したボタンは消えるので、フォーカスを欄へ戻す
+    focusTarget.current?.focus()
+  }
+
+  const describedBy =
+    [helperText && helperTextId, tooltip && tooltipId]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   return (
-    <StyledFormControl fullWidth={fullWidth} error={error} size={size}>
-      <StyledInputLabel
-        shrink
-        htmlFor={inputId}
-        error={error}
-        size={size as 'small' | undefined}
-        sx={{
-          // 入力部品のラベルは行の高さ・間隔を field.ts でそろえる
+    <FormControl
+      fullWidth={fullWidth}
+      error={error}
+      size={size}
+      sx={{ width: '100%' }}>
+      <FormLabel
+        // 欄は input ではないので、label の for では結べない。Select に labelId を
+        // 渡すと、ラベルを押したときに欄へフォーカスが移る
+        component='div'
+        id={labelId}
+        sx={(theme) => ({
+          display: 'flex',
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          mb: `${FIELD_TEXT_GAP}px`,
+          fontSize:
+            size === 'small' ? fontSizesVariant.sm : fontSizesVariant.md,
+          fontWeight: 'bold',
           lineHeight: FIELD_LABEL_LINE_HEIGHT,
-          color: theme.palette.text.primary,
-        }}>
-        {required && (
-          <RequiredMark
-            aria-hidden='true'
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-              mr: 1,
-              ml: 0,
-              lineHeight: 0,
-              color: theme.palette.error.main,
-            }}>
-            *
-          </RequiredMark>
-        )}
+          cursor: disabled ? 'default' : 'pointer',
+          '&, &.Mui-focused': { color: theme.palette.text.primary },
+          '&.Mui-error': {
+            color: theme.palette.error.textContrast ?? theme.palette.error.main,
+          },
+        })}>
+        {required && <RequiredMark size={size} />}
         {label}
-        {tooltip && (
-          <Tooltip
-            title={tooltip}
-            arrow
-            sx={{
-              fontSize: size === 'small' ? '1.3em' : '1.5em',
-            }}>
-            <TooltipIcon aria-label={`${label}についてのヘルプ`} size={size} />
-          </Tooltip>
-        )}
-      </StyledInputLabel>
+        {tooltip && <HelpHint fieldLabel={label} text={tooltip} size={size} />}
+      </FormLabel>
+
       <Select
         variant='outlined'
-        {...props}
-        multiple={multiple}
-        id={inputId}
-        name={inputName}
+        labelId={labelId}
+        {...selectProps}
+        id={fieldId}
+        name={fieldName}
         label=''
+        multiple={multiple}
+        value={value}
+        onChange={handleSelect}
         required={required}
         error={error}
+        disabled={disabled}
         size={size}
-        value={value}
-        onChange={handleChange}
         displayEmpty
-        aria-required={required ? 'true' : 'false'}
-        aria-invalid={error ? 'true' : 'false'}
-        aria-describedby={
-          helperText // helperText を直接参照
-            ? `${inputId}-helper-text`
-            : tooltip
-              ? `${inputId}-tooltip`
-              : undefined // どちらもない場合は undefined
+        renderValue={() =>
+          blank ? <em>{emptyText}</em> : labelsOf(value, options)
         }
-        renderValue={renderSelectedValue}
-        // クリアボタンとアイコンの制御
-        endAdornment={
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            {shouldShowClearButton() && (
-              <ClearButton
-                onClick={handleClear}
-                size='small'
-                aria-label={form.clearSelectionOf(label)}
-                title={form.clearSelection}>
-                <ClearIcon fontSize='small' />
-              </ClearButton>
-            )}
-          </Box>
-        }
-        // メニューのカスタマイズ
-        MenuProps={customMenuProps}
+        aria-describedby={describedBy}
+        inputRef={handleInputRef}
         inputProps={{
-          ...inputProps,
           'aria-label': required ? common.requiredLabel(label) : label,
+          ...inputProps,
         }}
+        SelectDisplayProps={{
+          // labelId を渡すとラベルの要素が名前になり、「（必須）」が抜ける。
+          // 欄自身を指して aria-label を使わせ、それも空なら今の値を名前にする
+          'aria-labelledby': fieldId,
+          ...SelectDisplayProps,
+        }}
+        MenuProps={{
+          ...MenuProps,
+          PaperProps: {
+            ...MenuProps?.PaperProps,
+            sx: [
+              { maxHeight: MENU_MAX_HEIGHT },
+              ...toList(MenuProps?.PaperProps?.sx ?? null),
+            ],
+          },
+        }}
+        endAdornment={
+          canClear && (
+            <IconButton
+              size='small'
+              onClick={handleClearClick}
+              aria-label={form.clearSelectionOf(label)}
+              title={form.clearSelection}
+              sx={{
+                position: 'absolute',
+                top: `calc(50% - ${CLEAR_BUTTON_SIZE / 2}px)`,
+                right: ARROW_SPACE,
+                width: CLEAR_BUTTON_SIZE,
+                height: CLEAR_BUTTON_SIZE,
+                p: 0,
+                color: 'text.secondary',
+                '&:hover': {
+                  backgroundColor: 'transparent',
+                  color: 'text.primary',
+                },
+              }}>
+              <ClearIcon fontSize='small' />
+            </IconButton>
+          )
+        }
         sx={{
-          '& .MuiSelect-icon': {
-            color: theme.palette.text.secondary,
-          },
-          '& .MuiSelect-select': {
-            paddingRight:
-              clearable && hasValue(value, multiple)
-                ? `${CONSTANTS.CLEAR_BUTTON_SPACE}px`
-                : `${CONSTANTS.DEFAULT_BUTTON_SPACE}px`, // クリアボタンのスペースを確保
-          },
-          '& .MuiSelect-select.MuiSelect-select': {
-            color: hasValue(value, multiple)
-              ? theme.palette.text.primary
-              : theme.palette.text.secondary,
+          // 解除ボタンは枠に重ねて置く。末尾の要素のための余白が残ると、
+          // その幅だけ押しても一覧が開かない
+          pr: 0,
+          '& .MuiSelect-icon': { color: 'text.secondary' },
+          // MUI は矢印の余白をクラス 3 つ分の強さで指定している
+          '& .MuiSelect-select.MuiSelect-select.MuiSelect-select': {
+            color: blank ? 'text.secondary' : 'text.primary',
+            pr: canClear
+              ? `${ARROW_SPACE + CLEAR_BUTTON_SIZE + CLEAR_BUTTON_GAP}px`
+              : `${ARROW_SPACE}px`,
           },
         }}>
-        {/* すべての選択を解除するオプション（複数選択時のみ） */}
-        <ClearAllOption />
-        {/* プレースホルダーと選択肢の表示 */}
-        {placeholder && !multiple && (
+        {multiple && canClear && !required && (
+          <MenuItem
+            value={CLEAR_ALL}
+            divider
+            // 解除するとこの項目は消える。次の項目へ移して矢印キーの操作を続けられるようにする
+            onClick={(event) => {
+              const next = event.currentTarget.nextElementSibling
+              if (next instanceof HTMLElement) next.focus()
+            }}
+            sx={{ py: 1.5, color: 'text.secondary' }}>
+            {form.clearAll}
+          </MenuItem>
+        )}
+        {!multiple && emptyText && (
           <MenuItem value='' disabled>
-            <em>{placeholder}</em>
+            <em>{emptyText}</em>
           </MenuItem>
         )}
         {options.map((option) => (
@@ -432,20 +277,15 @@ export const CustomSelect = ({
           </MenuItem>
         ))}
       </Select>
-      {/* ヘルパーテキストとツールチップの表示 */}
-      {helperText && ( // helperText が存在する場合のみ表示
-        <FormHelperText id={`${inputId}-helper-text`} error={error}>
-          {' '}
-          {/* error prop を追加 */}
-          {helperText}
-        </FormHelperText>
+
+      {helperText && (
+        <FormHelperText id={helperTextId}>{helperText}</FormHelperText>
       )}
-      {tooltip &&
-        !helperText && ( // tooltip があり、helperText がない場合のみ span を表示
-          <span id={`${inputId}-tooltip`} style={{ display: 'none' }}>
-            {tooltip}
-          </span>
-        )}
-    </StyledFormControl>
+      {tooltip && (
+        <span id={tooltipId} hidden>
+          {tooltip}
+        </span>
+      )}
+    </FormControl>
   )
 }

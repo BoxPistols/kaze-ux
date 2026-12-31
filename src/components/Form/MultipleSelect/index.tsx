@@ -1,15 +1,16 @@
 import {
   Checkbox,
   FormControl,
+  FormHelperText,
   InputLabel,
   ListItemText,
   MenuItem,
-  OutlinedInput,
   Select,
   type SelectChangeEvent,
   type SxProps,
   type Theme,
 } from '@mui/material'
+import { useId } from 'react'
 
 const ITEM_HEIGHT = 48
 const ITEM_PADDING_TOP = 8
@@ -56,35 +57,55 @@ export const MultipleSelect = ({
   onSelectedItemsChange,
   sx,
   error = false,
+  helperText,
   disabled = false,
   required = false,
   size = 'medium',
 }: MultipleSelectProps) => {
-  const handleChange = (event: SelectChangeEvent<string[]>) => {
-    const {
-      target: { value },
-    } = event
-    onSelectedItemsChange(typeof value === 'string' ? value.split(',') : value)
+  const fieldId = useId()
+  const labelId = `${fieldId}-label`
+  const helperTextId = `${fieldId}-helper-text`
+
+  // ブラウザの自動入力は、選んだ値をカンマでつないだ文字列で届ける
+  const handleChange = ({ target }: SelectChangeEvent<string[]>) => {
+    onSelectedItemsChange(
+      Array.isArray(target.value) ? target.value : target.value.split(',')
+    )
   }
 
   return (
-    <FormControl fullWidth sx={{ ...sx }} error={error} disabled={disabled}>
-      <InputLabel required={required}>{label}</InputLabel>
+    <FormControl fullWidth sx={sx} error={error} disabled={disabled}>
+      <InputLabel id={labelId} required={required}>
+        {label}
+      </InputLabel>
       <Select
         multiple
+        id={fieldId}
+        labelId={labelId}
+        aria-describedby={helperText ? helperTextId : undefined}
+        SelectDisplayProps={{ 'aria-required': required || undefined }}
+        // 枠線の切れ目を、ラベルの幅に合わせる
+        label={label}
         value={selectedItems}
-        onChange={handleChange}
-        input={<OutlinedInput label={label} />}
         renderValue={(selected) => selected.join(', ')}
+        onChange={handleChange}
         MenuProps={MenuProps}
         size={size}>
         {items.map((item) => (
           <MenuItem key={item} value={item}>
-            <Checkbox checked={selectedItems.indexOf(item) > -1} />
+            {/* 選択の状態は項目の側が伝える。二重に読ませず、Tab でも止めない */}
+            <Checkbox
+              checked={selectedItems.includes(item)}
+              tabIndex={-1}
+              inputProps={{ 'aria-hidden': true }}
+            />
             <ListItemText primary={item} />
           </MenuItem>
         ))}
       </Select>
+      {helperText && (
+        <FormHelperText id={helperTextId}>{helperText}</FormHelperText>
+      )}
     </FormControl>
   )
 }
