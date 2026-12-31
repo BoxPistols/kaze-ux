@@ -4,10 +4,10 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  IconButton,
   Tooltip,
 } from '@mui/material'
 import { Link } from 'react-router-dom'
+import type { ReactNode } from 'react'
 
 import { touchTargets } from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
@@ -15,29 +15,66 @@ import { COARSE_POINTER_QUERY } from '@/themes/touchTarget'
 
 import type { MenuItem } from './types'
 
-/**
- * メニューアイテムボタンコンポーネントのProps型定義
- */
-interface MenuItemButtonProps {
-  /** メニューアイテムデータ */
+type MenuItemButtonProps = {
   item: MenuItem
-  /** アクティブ状態 */
+  /** 現在地を指している項目か */
   isActive: boolean
-  /** サイドバーの開閉状態 */
+  /** サイドバーが開いているか（閉じている間はアイコンだけを出す） */
   isOpen: boolean
-  /** サブメニューの有無 */
+  /** 下位の項目を持つか */
   hasChildren: boolean
-  /** 展開状態 */
+  /** 下位の項目を出しているか */
   isExpanded: boolean
-  /** 閉じるコールバック */
+  /** リンクを選んだときに呼ぶ */
   onClose: () => void
-  /** 展開切り替えコールバック */
+  /** 下位の項目の開閉を切り替えるときに呼ぶ */
   onToggleExpanded: (itemId: string) => void
+  /** 下位の一覧の id（出している間だけ渡す） */
+  submenuId?: string
+  /** 下位の一覧。項目の中に置き、階層を読み上げに伝える */
+  children?: ReactNode
 }
 
+const ROW_HEIGHT = 36
+
+const rowSx = (isOpen: boolean) => ({
+  // 開閉ボタンは button なので、指定しないと文字の幅までしか広がらない
+  width: '100%',
+  height: ROW_HEIGHT,
+  minHeight: ROW_HEIGHT,
+  // 項目どうしが隣り合うので、透明な範囲を足さずに項目自体を高くする
+  [COARSE_POINTER_QUERY]: {
+    height: touchTargets.minimum,
+    minHeight: touchTargets.minimum,
+  },
+  px: isOpen ? 2.5 : 0,
+  justifyContent: 'center',
+  // 選択中の塗りはテーマが持つ。キーボードで来たときに MUI の既定の
+  // 薄い塗りへ変わると、白い文字が読めなくなるのでここで濃い塗りを保つ
+  '&.Mui-selected.Mui-focusVisible': {
+    backgroundColor: 'primary.dark',
+  },
+})
+
+const iconSx = (isOpen: boolean) => ({
+  minWidth: 0,
+  width: isOpen ? 'auto' : '100%',
+  mr: isOpen ? 2 : 0,
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: 'text.secondary',
+  '& svg': { width: '1.25rem', height: '1.25rem' },
+})
+
+const linkTo = (href: string) =>
+  href.startsWith('http')
+    ? { component: 'a' as const, href }
+    : { component: Link, to: href }
+
 /**
- * メニューアイテムボタンコンポーネント
- * サイドバー内の個別メニューアイテムを表示し、クリック処理を管理する
+ * サイドバーの 1 項目。
+ * 下位を持つ項目は開閉ボタン、それ以外はリンクになる。
+ * 閉じたサイドバーには下位を出す場所が無いので、常にリンクにする
  */
 export const MenuItemButton = ({
   item,
@@ -47,116 +84,57 @@ export const MenuItemButton = ({
   isExpanded,
   onClose,
   onToggleExpanded,
+  submenuId,
+  children,
 }: MenuItemButtonProps) => {
-  // ツールチップはサイドバーが閉じている時（アイコンのみ表示）のみ表示
-  const showTooltip = !isOpen
-  const tooltipTitle = item.label
+  const icon = <ListItemIcon sx={iconSx(isOpen)}>{item.icon}</ListItemIcon>
 
-  // 共通のListItemButtonスタイル
-  const listItemButtonSx = {
-    minHeight: 36,
-    height: 36,
-    // 指で操作する端末では、項目そのものを押せる高さまで広げる
-    // （項目どうしが隣り合うので、透明な範囲を足す方法は使えない）
-    [COARSE_POINTER_QUERY]: {
-      minHeight: touchTargets.minimum,
-      height: touchTargets.minimum,
-    },
-    px: isOpen ? 2.5 : 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-    '&:hover': {
-      backgroundColor: 'action.hover',
-    },
-    '&.Mui-selected': {
-      backgroundColor: 'primary.main',
-      color: 'primary.contrastText',
-      '& .MuiListItemIcon-root': {
-        color: 'primary.contrastText',
-        '& .MuiSvgIcon-root': {
-          color: 'primary.contrastText',
-        },
-      },
-      '&:hover': {
-        backgroundColor: 'primary.dark',
-      },
-    },
-  }
-
-  // 共通のListItemIconスタイル
-  const listItemIconSx = {
-    minWidth: 0,
-    mr: isOpen ? 2 : 0,
-    justifyContent: 'center',
-    display: 'flex',
-    alignItems: 'center',
-    width: isOpen ? 'auto' : '100%',
-    color: 'text.secondary',
-    '& .MuiSvgIcon-root': {
-      fontSize: '1.25rem',
-    },
-    '& svg': {
-      width: '1.25rem',
-      height: '1.25rem',
-    },
-  }
-
-  const menuButton =
+  const row =
     hasChildren && isOpen ? (
-      // hasChildren && isOpen が true のブランチ
       <ListItemButton
-        component='div'
-        onClick={() => onToggleExpanded(item.id)}
+        component='button'
+        type='button'
         selected={isActive}
-        sx={listItemButtonSx}>
-        <ListItemIcon sx={listItemIconSx}>{item.icon}</ListItemIcon>
+        aria-expanded={Boolean(isExpanded)}
+        aria-controls={submenuId}
+        onClick={() => onToggleExpanded(item.id)}
+        sx={rowSx(isOpen)}>
+        {icon}
         <ListItemText primary={item.label} />
-        <IconButton
-          size='small'
-          // アイコンだけのボタンなので読み上げ名が要る（DS ルール A05）。
-          // 開閉状態で語を変える（何が起きるかを名前で伝える）
-          aria-label={`${item.label}を${isExpanded ? '閉じる' : '開く'}`}
+        <ExpandIcon
+          aria-hidden
           sx={{
-            color: 'inherit',
-            transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
+            fontSize: '1rem',
+            mx: 1.5,
+            transform: isExpanded ? 'rotate(90deg)' : 'none',
             transition: motionOf(['transform'], 'short'),
-          }}>
-          <ExpandIcon sx={{ fontSize: '1rem' }} />
-        </IconButton>
+          }}
+        />
       </ListItemButton>
     ) : (
-      // 子メニューなし、または閉じた状態のブランチ。
-      // 項目そのものをリンクにする（外部は <a>、内部は <Link>）。
-      // 描画のたびに包みの部品を作ると、項目が毎回作り直されて
-      // フォーカスが失われるので、包まない
       <ListItemButton
-        {...(item.href.startsWith('http')
-          ? { component: 'a' as const, href: item.href }
-          : { component: Link, to: item.href })}
-        onClick={onClose}
+        {...linkTo(item.href)}
         selected={isActive}
-        sx={listItemButtonSx}>
-        <ListItemIcon sx={listItemIconSx}>{item.icon}</ListItemIcon>
+        aria-current={isActive ? 'page' : undefined}
+        onClick={onClose}
+        sx={rowSx(isOpen)}>
+        {icon}
         {isOpen && <ListItemText primary={item.label} />}
       </ListItemButton>
     )
 
   return (
-    <ListItem
-      disablePadding
-      sx={{ mb: 0.5, backgroundColor: 'transparent', display: 'block' }}>
-      {showTooltip ? (
-        <Tooltip
-          title={tooltipTitle}
-          placement='right'
-          enterDelay={500}
-          leaveDelay={200}>
-          {menuButton}
-        </Tooltip>
-      ) : (
-        menuButton
-      )}
+    <ListItem disablePadding sx={{ display: 'block', mb: 0.5 }}>
+      {/* 名前が見えている間はツールチップを出さない。包む形は変えず、
+          開閉で項目が作り直されてフォーカスが外れるのを防ぐ */}
+      <Tooltip
+        title={isOpen ? null : item.label}
+        placement='right'
+        enterDelay={500}
+        leaveDelay={200}>
+        {row}
+      </Tooltip>
+      {children}
     </ListItem>
   )
 }

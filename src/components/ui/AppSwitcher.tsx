@@ -16,6 +16,7 @@ import { KazeLogo } from '@/components/ui/logo'
 import { useDsMessages } from '@/locale'
 import { motionOf } from '@/themes/motion'
 import { APP_LINKS } from '@/utils/appLinks'
+import { belowRightEdge } from '@/utils/popoverPlacement'
 
 type AppEntry = {
   id: string
@@ -92,6 +93,8 @@ export const AppSwitcher = ({ currentApp }: AppSwitcherProps) => {
         onClick={handleOpen}
         tooltip={layout.appSwitcher}
         aria-label={layout.openAppSwitcher}
+        aria-haspopup='dialog'
+        aria-expanded={open}
         size='small'
         sx={{ color: 'text.secondary' }}>
         <AppsIcon sx={{ fontSize: 20 }} />
@@ -101,15 +104,16 @@ export const AppSwitcher = ({ currentApp }: AppSwitcherProps) => {
         open={open}
         anchorEl={anchorEl}
         onClose={handleClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        {...belowRightEdge}
         slotProps={{
           paper: {
+            role: 'dialog',
+            'aria-label': layout.appSwitcher,
             sx: {
-              borderRadius: 2,
               mt: 1,
               minWidth: 280,
               maxWidth: 340,
+              borderRadius: 2,
               boxShadow: 6,
             },
           },

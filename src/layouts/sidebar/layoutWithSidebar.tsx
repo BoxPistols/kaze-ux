@@ -5,89 +5,61 @@ import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { ThemeToggle } from '@/components/ui/themeToggle'
+import { useDsMessages } from '@/locale'
 import type { ContainerMaxWidthVariant } from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
 
 import {
+  CONTAINER_MAX_WIDTH,
   MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
   MAIN_ELEMENT_PADDING_TOP_SPACING,
   MOBILE_TOP_BAR_HEIGHT,
 } from './constants'
 import { Sidebar, type SidebarProps } from './sidebar'
 import { useSidebar } from './sidebarContext'
+import { matchesAnyPath, toCssMaxWidth } from './utils'
+
+/** パスの指定。文字列は完全一致、正規表現は一致する箇所があるかで見る */
+type PathPattern = string | RegExp
 
 /**
- * サイドバー付きレイアウトコンポーネントのProps型定義
+ * パスの一覧ごとに、外枠の出し方が決まる。どの一覧に入れるかは画面の側が選ぶ。
  *
  * @example
  * ```tsx
- * // 標準レイアウト（最大幅1280px、左寄せ）
  * <LayoutWithSidebar
- *   availablePaths={['/dashboard', /^\/project\/\d+$/]}
- *   fullWidthPaths={['/map']}
- *   sidebarExcludedPaths={[]}
- *   maxWidth="standard"
+ *   appName='Shop Admin'
+ *   defaultUrl='/orders'
  *   menuItems={menuItems}
- *   accountMenu={accountMenu}
- *   appName="Operation"
- *   defaultUrl="/dashboard"
- * >
- *   {children}
- * </LayoutWithSidebar>
- *
- * // 狭いレイアウト（最大幅960px、中央寄せ）
- * <LayoutWithSidebar
- *   availablePaths={['/form']}
- *   fullWidthPaths={[]}
- *   sidebarExcludedPaths={[]}
- *   maxWidth="narrow"
- *   centerContent
- *   menuItems={menuItems}
- *   accountMenu={accountMenu}
- *   appName="System"
- *   defaultUrl="/form"
- * >
- *   {children}
+ *   accountMenu={{ userName: 'Aoi' }}
+ *   availablePaths={['/orders', /^\/orders\/\d+$/, '/editor', '/print']}
+ *   fullWidthPaths={['/editor']}
+ *   sidebarExcludedPaths={['/print']}
+ *   sidebarCollapsedPaths={['/editor']}>
+ *   <Outlet />
  * </LayoutWithSidebar>
  * ```
  */
 export type LayoutWithSidebarProps = {
+  /** アプリに在るパス。どれにも当たらない画面（404 など）は外枠なしで出す */
+  availablePaths: PathPattern[]
+  /** 余白も幅の上限も付けず、残りの領域を全部使うパス */
+  fullWidthPaths: PathPattern[]
+  /** サイドバーを出さないパス */
+  sidebarExcludedPaths: PathPattern[]
+  /** 移ってきたときにサイドバーを閉じるパス。利用者はあとから開ける */
+  sidebarCollapsedPaths?: PathPattern[]
+  /** 幅の上限が付いた本文を、左右の中央に置く */
+  centerContent?: boolean
   /**
-   * 全てのパス一覧
-   * 例: ['/dashboard', '/new-page', /^\/project\/new$/]
-   */
-  availablePaths: (string | RegExp)[]
-  /**
-   * 全幅表示を行うページのパス一覧
-   * 例: ['/dashboard', '/new-page', /^\/project\/new$/]
-   */
-  fullWidthPaths: (string | RegExp)[]
-  /**
-   * サイドバーを表示しないページのパス一覧
-   * 例: ['/project/new', '/^\/project\/new$/',]
-   */
-  sidebarExcludedPaths: (string | RegExp)[]
-  /**
-   * サイドバーを自動的に閉じるページのパス一覧
-   * 例: ['/dashboard', '/map']
-   */
-  sidebarCollapsedPaths?: (string | RegExp)[]
-  /**
-   * メインコンテンツエリアの最大幅
-   * - 'standard': 1280px（デフォルト、1366と1920の両環境で快適）
-   * - 'narrow': 960px（フォーム、記事など、読みやすさ重視）
-   * - 'wide': 1600px（ダッシュボード、テーブルなど、desktop環境で最適）
-   * - 'full': 全幅（マップ、フルスクリーンなど）
-   * - number: カスタム幅（px）
-   * - string: カスタム幅（CSS値）
+   * 本文の幅の上限。
+   * 名前（`standard` / `narrow` / `wide`）で渡すとテーマの
+   * `layout.containerMaxWidth` の値になり、`full` は上限なし。
+   * 名前に合わないときは、数値を px、文字列を CSS の値（`80ch` など）として使う。
+   * 文章や入力欄は `narrow`、列の多い表は `wide` が目安
+   * @default 'standard'
    */
   maxWidth?: ContainerMaxWidthVariant | number | string
-  /**
-   * メインコンテンツを中央寄せにするかどうか
-   * @default false
-   */
-  centerContent?: boolean
-  /** メインコンテンツ */
   children: React.ReactNode
 } & Required<
   Pick<SidebarProps, 'accountMenu' | 'menuItems' | 'appName' | 'defaultUrl'>
@@ -112,6 +84,8 @@ export const LayoutWithSidebar = ({
     isMobile,
   } = useSidebar()
 
+  const { layout } = useDsMessages()
+
   // テーマとレスポンシブ判定
   const theme = useTheme()
   const laptopBreakpoint = theme.breakpoints.values.lg || 1366
@@ -126,25 +100,10 @@ export const LayoutWithSidebar = ({
   const location = useLocation()
   const pathname = location.pathname || '/'
 
-  // 存在するパスか判定（パス自動判定）
-  const isValidPath = availablePaths.some((pattern) =>
-    typeof pattern === 'string' ? pattern === pathname : pattern.test(pathname)
-  )
-
-  // サイドバー表示の判定（パス自動判定）
-  const shouldApplySidebar = !sidebarExcludedPaths.some((pattern) =>
-    typeof pattern === 'string' ? pattern === pathname : pattern.test(pathname)
-  )
-
-  // 全幅表示の判定（パス自動判定）
-  const shouldUseFullWidth = fullWidthPaths.some((pattern) =>
-    typeof pattern === 'string' ? pattern === pathname : pattern.test(pathname)
-  )
-
-  // サイドバー自動折りたたみの判定
-  const shouldCollapseSidebar = sidebarCollapsedPaths.some((pattern) =>
-    typeof pattern === 'string' ? pattern === pathname : pattern.test(pathname)
-  )
+  const isValidPath = matchesAnyPath(availablePaths, pathname)
+  const shouldApplySidebar = !matchesAnyPath(sidebarExcludedPaths, pathname)
+  const shouldUseFullWidth = matchesAnyPath(fullWidthPaths, pathname)
+  const shouldCollapseSidebar = matchesAnyPath(sidebarCollapsedPaths, pathname)
 
   // 前回のパスを記憶
   const prevPathRef = useRef(pathname)
@@ -160,9 +119,6 @@ export const LayoutWithSidebar = ({
     }
   }, [pathname, shouldCollapseSidebar, isMobile, isSidebarOpen, setSidebarOpen])
 
-  // Map系画面の判定（テーマ切り替えボタンを非表示にする）
-  const isMapPage = shouldUseFullWidth
-
   // サイドバーを閉じる（メニューアイテムクリック時は呼ばれないようにする）
   const handleSidebarClose = () => {
     // 常設表示では何もしない（メニューを選んでもサイドバーは閉じない）。
@@ -175,30 +131,13 @@ export const LayoutWithSidebar = ({
   const hasMobileTopBar = isMobile && hasSidebar
   const mobileTopOffset = hasMobileTopBar ? MOBILE_TOP_BAR_HEIGHT : 0
 
-  // maxWidthの値を解決する
-  const resolveMaxWidth = (): string | number => {
-    if (typeof maxWidth === 'number') {
-      return `${maxWidth}px`
-    }
-    if (typeof maxWidth === 'string' && maxWidth !== 'full') {
-      const widthVariant = maxWidth as ContainerMaxWidthVariant
-      const variantValue = theme.layout?.containerMaxWidth[widthVariant]
-      return typeof variantValue === 'number'
-        ? `${variantValue}px`
-        : variantValue
-    }
-    return maxWidth === 'full' ? '100%' : '100%'
-  }
-
   // 共通のメインコンテンツスタイル
   const getMainContentStyles = () => {
     if (!isValidPath || shouldUseFullWidth) {
-      // 全幅表示（sidebar不要ページ、Mapページなど）
-      // サイドバーが表示されている場合はmarginLeftを設定してオーバーラップを防ぐ
-      const hasVisibleSidebar = isValidPath && shouldApplySidebar
+      // 余白を付けずに端まで使う。サイドバーは固定で浮いているので、その幅だけ避ける
       return {
-        marginLeft: hasVisibleSidebar ? `${sidebarWidth}px` : undefined,
-        width: hasVisibleSidebar ? `calc(100% - ${sidebarWidth}px)` : '100%',
+        marginLeft: hasSidebar ? `${sidebarWidth}px` : undefined,
+        width: hasSidebar ? `calc(100% - ${sidebarWidth}px)` : '100%',
         height: hasMobileTopBar
           ? `calc(100vh - ${mobileTopOffset}px)`
           : '100vh',
@@ -223,7 +162,10 @@ export const LayoutWithSidebar = ({
     }
 
     // 通常レイアウト（サイドバー考慮）
-    const resolvedMaxWidth = resolveMaxWidth()
+    const contentMaxWidth = toCssMaxWidth(
+      maxWidth,
+      theme.layout?.containerMaxWidth ?? CONTAINER_MAX_WIDTH
+    )
 
     // 環境別のマージンとパディング
     const sideMargin = isLaptop ? 16 : 24
@@ -239,8 +181,8 @@ export const LayoutWithSidebar = ({
       paddingTop: MAIN_ELEMENT_PADDING_TOP_SPACING,
       paddingBottom: MAIN_ELEMENT_PADDING_BOTTOM_SPACING,
       transition: motionOf(['margin-left', 'width'], 'long'),
-      ...(resolvedMaxWidth !== '100%' && {
-        maxWidth: resolvedMaxWidth,
+      ...(contentMaxWidth !== undefined && {
+        maxWidth: contentMaxWidth,
         ...(centerContent && {
           marginLeft: 'auto',
           marginRight: 'auto',
@@ -295,7 +237,7 @@ export const LayoutWithSidebar = ({
             }}>
             <IconButton
               onClick={toggleSidebar}
-              aria-label='メニューを開く'
+              aria-label={layout.openSidebar}
               aria-expanded={isSidebarOpen}
               sx={{ color: 'text.primary' }}>
               <MenuIcon />
@@ -319,8 +261,8 @@ export const LayoutWithSidebar = ({
         </>
       )}
 
-      {/* テーマ切り替えボタン（右上に固定表示、Map系画面では非表示） */}
-      {!isMapPage && <ThemeToggle />}
+      {/* 右上に固定で浮くので、端まで使う画面では中身に重なる。そこには出さない */}
+      {!shouldUseFullWidth && <ThemeToggle />}
 
       {/* メインコンテンツエリア */}
       <Box component='main' sx={getMainContentStyles()}>

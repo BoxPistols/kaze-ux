@@ -162,6 +162,8 @@ export interface DsMessages {
     clearSelection: string
     clearSelectionOf: (label: string) => string
     clearAll: string
+    /** ラベルに付く「?」の名前（読み上げ用） */
+    helpOf: (label: string) => string
   }
   notFound: {
     title: string
@@ -478,6 +480,7 @@ export const JA_MESSAGES: DsMessages = {
     clearSelection: '選択を解除',
     clearSelectionOf: (label) => `${label}の選択を解除`,
     clearAll: 'すべての選択を解除',
+    helpOf: (label) => `${label}についてのヘルプ`,
   },
   notFound: {
     title: 'ページが見つかりません',
@@ -812,6 +815,7 @@ export const EN_MESSAGES: DsMessages = {
     clearSelection: 'Clear selection',
     clearSelectionOf: (label) => `Clear ${label}`,
     clearAll: 'Clear all',
+    helpOf: (label) => `Help for ${label}`,
   },
   notFound: {
     title: 'Page not found',

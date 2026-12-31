@@ -1,94 +1,80 @@
-import { styled } from '@mui/material'
 import {
-  // useTheme,
-  type CSSObject,
   AppBar as MuiAppBar,
   Drawer as MuiDrawer,
-  type Theme,
+  type AppBarProps as MuiAppBarProps,
+  type DrawerProps as MuiDrawerProps,
 } from '@mui/material'
-import type React from 'react'
+import { styled } from '@mui/material/styles'
+import type { ComponentProps, ComponentType } from 'react'
 
-import { getLayoutValue } from '@/constants/layout'
-import { LAYOUT_CONSTANTS } from '@/constants/layout'
+import { getLayoutValue, LAYOUT_CONSTANTS } from '@/constants/layout'
+import { motionOf } from '@/themes/motion'
 
-import type { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar'
-
-const drawerWidth = getLayoutValue(LAYOUT_CONSTANTS.SIDEBAR.WIDTH_OPENED)
-
-interface AppBarProps extends MuiAppBarProps {
+type WithOpen<Props> = Props & {
+  /** ドロワーが開いているか */
   open?: boolean
 }
 
-const openedMixin = (theme: Theme): CSSObject => ({
-  width: drawerWidth,
-  transition: theme.transitions.create('width', {
-    easing: theme.transitions.easing.sharp,
-    duration: theme.transitions.duration.enteringScreen,
-  }),
-  // transition: 'none', // アニメーションを無効化
-  overflowX: 'hidden',
-})
+const OPEN_WIDTH = getLayoutValue(LAYOUT_CONSTANTS.SIDEBAR.WIDTH_OPENED)
 
-const closedMixin = (theme: Theme): CSSObject => ({
-  transition: theme.transitions.create('width', {
-    easing: theme.transitions.easing.sharp,
-    duration: theme.transitions.duration.leavingScreen,
-  }),
-  // transition: 'none', // アニメーションを無効化
-  overflowX: 'hidden',
-  width: `calc(${theme.spacing(7 * 2)} + 1px)`,
-  [theme.breakpoints.up('sm')]: {
-    width: `calc(${theme.spacing(8 * 2)} + 1px)`,
-  },
-})
-
-// AppBar
-export const AppBar: React.ComponentType<AppBarProps> = styled(MuiAppBar, {
-  shouldForwardProp: (prop) => prop !== 'open',
-})<AppBarProps>(({ theme, open }) => ({
-  zIndex: theme.zIndex.drawer + 1,
-  transition: theme.transitions.create(['width', 'margin'], {
-    easing: theme.transitions.easing.sharp,
-    duration: theme.transitions.duration.leavingScreen,
-  }),
-  ...(open && {
-    marginLeft: drawerWidth,
-    width: `calc(100% - ${drawerWidth}px)`,
-    transition: theme.transitions.create(['width', 'margin'], {
-      easing: theme.transitions.easing.sharp,
-      duration: theme.transitions.duration.enteringScreen,
-    }),
-  }),
-}))
-
-// Drawer
-interface DrawerProps {
-  open?: boolean
-  theme?: Theme
+/** 面の右の罫線 1px を足し、アイコンの置き場を罫線に食わせない */
+const RAIL_WIDTH = {
+  narrow: getLayoutValue(56 + 1),
+  regular: getLayoutValue(LAYOUT_CONSTANTS.SIDEBAR.WIDTH_CLOSED + 1),
 }
 
-export const Drawer: React.ComponentType<DrawerProps> = styled(MuiDrawer, {
-  shouldForwardProp: (prop) => prop !== 'open',
-})<DrawerProps>(({ theme, open }) => ({
-  width: drawerWidth,
-  flexShrink: 0,
-  whiteSpace: 'nowrap',
-  boxSizing: 'border-box',
-  ...(open && {
-    ...openedMixin(theme),
-    '& .MuiDrawer-paper': openedMixin(theme),
-  }),
-  ...(!open && {
-    ...closedMixin(theme),
-    '& .MuiDrawer-paper': closedMixin(theme),
-  }),
-}))
+/** 上部バーとドロワーは縁が接して動くので、同じ時間と曲線を使う */
+const slide = (properties: string[], open?: boolean) =>
+  motionOf(properties, open ? 'macro' : 'short', 'sharp')
 
-// DrawerHeader
-export const DrawerHeader: React.ComponentType = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  padding: theme.spacing(0, 0),
-  ...theme.mixins.toolbar,
-}))
+const isOwnProp = (prop: PropertyKey) => prop !== 'open'
+
+/** ドロワーが開いた分だけ、左端と幅を詰める上部バー */
+export const AppBar: ComponentType<WithOpen<MuiAppBarProps>> = styled(
+  MuiAppBar,
+  { shouldForwardProp: isOwnProp }
+)<WithOpen<MuiAppBarProps>>(({ theme, open }) => {
+  const offset = open ? OPEN_WIDTH : '0px'
+  return {
+    zIndex: theme.zIndex.drawer + 1,
+    marginLeft: offset,
+    width: `calc(100% - ${offset})`,
+    transition: slide(['width', 'margin'], open),
+  }
+})
+
+/**
+ * 閉じるとアイコンの列だけが残るドロワー。
+ * 場所を取る外側と、固定で描かれる面の幅がずれないよう、
+ * 幅は CSS 変数 1 つで決めて両方から参照する
+ */
+export const Drawer: ComponentType<WithOpen<MuiDrawerProps>> = styled(
+  MuiDrawer,
+  { shouldForwardProp: isOwnProp }
+)<WithOpen<MuiDrawerProps>>(({ theme, open }) => {
+  const surface = {
+    width: 'var(--nav-width)',
+    overflowX: 'hidden',
+    transition: slide(['width'], open),
+  } as const
+
+  return {
+    '--nav-width': open ? OPEN_WIDTH : RAIL_WIDTH.narrow,
+    [theme.breakpoints.up('sm')]: {
+      '--nav-width': open ? OPEN_WIDTH : RAIL_WIDTH.regular,
+    },
+    ...surface,
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    whiteSpace: 'nowrap',
+    '& .MuiDrawer-paper': surface,
+  }
+})
+
+/** 上部バーの高さの分だけ、ドロワーの中身を下げる */
+export const DrawerHeader: ComponentType<ComponentProps<'div'>> = styled('div')(
+  ({ theme }) => [
+    theme.mixins.toolbar,
+    { display: 'flex', justifyContent: 'flex-end', alignItems: 'center' },
+  ]
+)

@@ -2,16 +2,18 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import {
   Avatar,
   Box,
-  IconButton,
+  ButtonBase,
   ListItemIcon,
   Menu,
   MenuItem,
   Typography,
+  type MenuProps,
 } from '@mui/material'
-import { styled } from '@mui/material/styles'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
+import { touchTargets } from '@/themes/breakpoints'
 import { motionOf } from '@/themes/motion'
+import { COARSE_POINTER_QUERY } from '@/themes/touchTarget'
 
 import type { AccountMenuItem } from './types'
 
@@ -23,126 +25,116 @@ export type AccountMenuProps = {
   menuItems?: AccountMenuItem[]
 }
 
-const StyledAccountButton = styled(IconButton)(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  padding: theme.spacing(1),
-  borderRadius: theme.shape.borderRadius,
-  transition: theme.transitions.create(['background-color']),
-  '&:hover': {
-    transform: 'none !important', // ホバー時のサイズ変更を無効化
-  },
-}))
+type Placement = Pick<MenuProps, 'anchorOrigin' | 'transformOrigin'>
+
+/** ボタンは画面の左下にあるので、開いた形では真上へ左端を揃えて出す */
+const ABOVE_BUTTON: Placement = {
+  anchorOrigin: { vertical: 'top', horizontal: 'left' },
+  transformOrigin: { vertical: 'bottom', horizontal: 'left' },
+}
+
+/** アイコンだけの細い列では、列に重ねず右隣へ下端を揃えて出す */
+const BESIDE_RAIL: Placement = {
+  anchorOrigin: { vertical: 'bottom', horizontal: 'right' },
+  transformOrigin: { vertical: 'bottom', horizontal: 'left' },
+}
 
 export const AccountMenu = ({
   userName = 'ユーザー名',
   userEmail = 'user@example.com',
-  menuItems,
+  menuItems = [],
   isOpen = true,
 }: AccountMenuProps) => {
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
-  const open = Boolean(anchorEl)
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  const isMenuOpen = anchorEl !== null
+  const buttonId = useId()
+  const menuId = useId()
 
-  const handleClick = (event: React.MouseEvent<HTMLElement>) =>
-    setAnchorEl(event.currentTarget)
+  const closeMenu = () => setAnchorEl(null)
 
-  const handleClose = () => setAnchorEl(null)
-
-  const handleMenuItemClick = (item: AccountMenuItem) => {
-    handleClose()
+  const selectItem = (item: AccountMenuItem) => {
+    closeMenu()
     item.onClick()
   }
 
   return (
     <Box sx={{ width: '100%' }}>
-      <StyledAccountButton
-        onClick={handleClick}
-        size='small'
-        aria-controls={open ? 'account-menu' : undefined}
-        aria-haspopup='true'
-        aria-expanded={open ? 'true' : undefined}
+      <ButtonBase
+        id={buttonId}
+        onClick={(event) => setAnchorEl(event.currentTarget)}
+        aria-haspopup='menu'
+        aria-expanded={isMenuOpen}
+        aria-controls={isMenuOpen ? menuId : undefined}
+        // 細い列では頭文字しか見えないので、名前を補う
+        aria-label={isOpen ? undefined : userName}
         sx={{
           width: '100%',
-          justifyContent: isOpen ? 'flex-start' : 'center',
           p: 1,
+          gap: 1,
+          justifyContent: isOpen ? 'flex-start' : 'center',
+          borderRadius: 1,
+          transition: motionOf(['background-color'], 'micro'),
+          '&:hover': { backgroundColor: 'action.hover' },
+          [COARSE_POINTER_QUERY]: { minHeight: touchTargets.minimum },
         }}>
-        <Avatar sx={{ width: 32, height: 32 }}>
+        <Avatar aria-hidden sx={{ width: 32, height: 32 }}>
           {userName.charAt(0).toUpperCase()}
         </Avatar>
         {isOpen && (
           <>
-            <Box sx={{ flex: 1, minWidth: 0, ml: 1 }}>
+            <Box
+              component='span'
+              sx={{ flex: 1, minWidth: 0, ml: 1, textAlign: 'left' }}>
               <Typography
+                component='span'
                 variant='body2'
-                fontWeight='medium'
                 noWrap
-                color='text.primary'
-                sx={{ textAlign: 'left', lineHeight: 1.2 }}>
+                sx={{
+                  display: 'block',
+                  lineHeight: 1.2,
+                  color: 'text.primary',
+                }}>
                 {userName}
               </Typography>
               <Typography
-                component='p'
+                component='span'
                 variant='caption'
                 noWrap
-                color='text.secondary'
-                sx={{ textAlign: 'left', lineHeight: 1.2 }}>
+                sx={{
+                  display: 'block',
+                  lineHeight: 1.2,
+                  color: 'text.secondary',
+                }}>
                 {userEmail}
               </Typography>
             </Box>
             <ExpandMoreIcon
               fontSize='small'
               sx={{
+                color: 'action.active',
                 transition: motionOf(['transform'], 'short'),
-                transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                transform: isMenuOpen ? 'rotate(180deg)' : 'none',
               }}
             />
           </>
         )}
-      </StyledAccountButton>
+      </ButtonBase>
 
       <Menu
+        id={menuId}
         anchorEl={anchorEl}
-        id='account-menu'
-        open={open}
-        onClose={handleClose}
-        onClick={handleClose}
+        open={isMenuOpen}
+        onClose={closeMenu}
+        {...(isOpen ? ABOVE_BUTTON : BESIDE_RAIL)}
         slotProps={{
-          paper: {
-            elevation: 0,
-            sx: {
-              overflow: 'visible',
-              filter: 'drop-shadow(0px 2px 8px rgba(0,0,0,0.32))',
-              mb: 1.5,
-              '&::before': {
-                content: '""',
-                display: 'block',
-                position: 'absolute',
-                bottom: 0,
-                ...(isOpen ? { right: 14 } : { left: 14 }),
-                width: 10,
-                height: 10,
-                bgcolor: 'background.paper',
-                transform: 'translateY(50%) rotate(45deg)',
-                zIndex: 0,
-              },
-            },
-          },
-        }}
-        transformOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        anchorOrigin={{ horizontal: 'right', vertical: 'top' }}>
-        {menuItems?.map((item) => (
-          <MenuItem key={item.id} onClick={() => handleMenuItemClick(item)}>
+          list: { 'aria-labelledby': buttonId },
+          // ボタンとの間を空け、どちらの面か見分けられるようにする
+          paper: { sx: isOpen ? { mt: -1, minWidth: 180 } : { ml: 1 } },
+        }}>
+        {menuItems.map((item) => (
+          <MenuItem key={item.id} onClick={() => selectItem(item)}>
             <ListItemIcon
-              sx={{
-                '& .MuiSvgIcon-root': {
-                  fontSize: '1.25rem',
-                },
-                '& svg': {
-                  width: '1.25rem',
-                  height: '1.25rem',
-                },
-              }}>
+              sx={{ '& svg': { width: '1.25rem', height: '1.25rem' } }}>
               {item.icon}
             </ListItemIcon>
             {item.label}
