@@ -19,6 +19,8 @@ type MenuItemButtonProps = {
   item: MenuItem
   /** 現在地を指している項目か */
   isActive: boolean
+  /** 現在のページそのものを指す項目か（下の階層にいるときは含めない） */
+  isCurrentPage?: boolean
   /** サイドバーが開いているか（閉じている間はアイコンだけを出す） */
   isOpen: boolean
   /** 下位の項目を持つか */
@@ -79,6 +81,7 @@ const linkTo = (href: string) =>
 export const MenuItemButton = ({
   item,
   isActive,
+  isCurrentPage,
   isOpen,
   hasChildren,
   isExpanded,
@@ -115,7 +118,7 @@ export const MenuItemButton = ({
       <ListItemButton
         {...linkTo(item.href)}
         selected={isActive}
-        aria-current={isActive ? 'page' : undefined}
+        aria-current={isCurrentPage ? 'page' : undefined}
         onClick={onClose}
         sx={rowSx(isOpen)}>
         {icon}

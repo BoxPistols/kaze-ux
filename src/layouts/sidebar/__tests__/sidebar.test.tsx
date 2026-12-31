@@ -56,6 +56,21 @@ describe('Sidebar', () => {
     expect(within(main).queryByRole('link', { name: 'settings' })).toBeNull()
   })
 
+  it('下の階層にいるときは親も選択中に見せ、現在のページとは伝えない', () => {
+    render(
+      tree({
+        pathname: '/projects/new',
+        menuItems: [item('projects'), item('new', { href: '/projects/new' })],
+      })
+    )
+    const parent = screen.getByRole('link', { name: 'projects' })
+    expect(parent.className).toContain('Mui-selected')
+    expect(parent.getAttribute('aria-current')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'new' }).getAttribute('aria-current')
+    ).toBe('page')
+  })
+
   it('下位を持つ項目はキーボードで開閉でき、状態が伝わる', async () => {
     const user = userEvent.setup()
     render(tree({ pathname: '/reports/daily' }))

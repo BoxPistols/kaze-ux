@@ -14,23 +14,33 @@ export const CustomTooltip = ({
   className,
   sx,
   slotProps,
+  componentsProps,
   ...props
-}: TooltipProps) => (
-  <MuiTooltip
-    {...props}
-    arrow={arrow}
-    slotProps={{
-      ...slotProps,
-      popper: mergeSlotProps(slotProps?.popper, { className, sx }),
-      tooltip: mergeSlotProps(slotProps?.tooltip, {
-        sx: {
-          bgcolor: 'grey.700',
-          color: ({ palette }: Theme) =>
-            palette.getContrastText(palette.grey[700]),
-          p: '8px',
-        },
-      }),
-      arrow: mergeSlotProps(slotProps?.arrow, { sx: { color: 'grey.700' } }),
-    }}
-  />
-)
+}: TooltipProps) => {
+  // slotProps を渡すと MUI は componentsProps を見なくなるので、ここで引き継ぐ
+  const slots = { ...componentsProps, ...slotProps }
+
+  return (
+    <MuiTooltip
+      {...props}
+      arrow={arrow}
+      slotProps={{
+        ...slots,
+        popper: mergeSlotProps(slots.popper, {
+          className,
+          // 値の無い sx を渡すと、PopperProps の sx が消える
+          ...(sx && { sx }),
+        }),
+        tooltip: mergeSlotProps(slots.tooltip, {
+          sx: {
+            bgcolor: 'grey.700',
+            color: ({ palette }: Theme) =>
+              palette.getContrastText(palette.grey[700]),
+            p: '8px',
+          },
+        }),
+        arrow: mergeSlotProps(slots.arrow, { sx: { color: 'grey.700' } }),
+      }}
+    />
+  )
+}

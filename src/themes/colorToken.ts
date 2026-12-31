@@ -687,12 +687,12 @@ export const getGrey = (shade: keyof GreyShades): string => greyShades[shade]
  * colorData を部品で import すると、ライトの値に固定されてしまう。
  * 明暗とスキームに追従させるには、書く場所に応じて次のどれかで引く。
  *
- *   MUI の sx       <Box sx={{ bgcolor: 'primary.main', color: 'text.primary' }} />
- *   MUI の styled   ({ theme }) => ({ color: theme.palette.primary.main })
+ *   MUI の sx       <Box sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }} />
+ *   MUI の styled   ({ theme }) => ({ color: theme.palette.primary.textContrast })
  *   Tailwind        className='bg-primary text-primary-foreground'
- *   手書きの CSS    color: var(--color-primary);
+ *   手書きの CSS    color: var(--color-primary-ink);
  *
- * Tailwind と CSS が読む --color-* は、テーマを当てたときに createCssVars() の
- * 値が :root に入る。MUI を使わない環境には、`pnpm export-css` が書き出す
+ * Tailwind と CSS が読む --color-* は、ThemeProvider の中に CssBaseline を置くと
+ * createCssVars() の値が :root に入る。MUI を使わない環境には、`pnpm export-css` が書き出す
  * design-tokens/kaze-tokens.css を読み込ませる。
  */

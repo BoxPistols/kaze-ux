@@ -53,6 +53,24 @@ describe('CustomTooltip', () => {
     expect(surface()).toEqual(['rgb(78, 78, 78)', '12px'])
   })
 
+  it('PopperProps と componentsProps の指定も効く', () => {
+    const { unmount } = renderTooltip({
+      open: true,
+      PopperProps: { sx: { zIndex: 2000 } },
+    })
+    expect(getComputedStyle(screen.getByRole('tooltip')).zIndex).toBe('2000')
+    unmount()
+    const { container } = renderTooltip({
+      open: true,
+      componentsProps: {
+        popper: { disablePortal: true },
+        tooltip: { className: 'custom-surface' },
+      },
+    })
+    expect(container.contains(screen.getByRole('tooltip'))).toBe(true)
+    expect(document.querySelector('.custom-surface')).toBeInTheDocument()
+  })
+
   it('className は対象ではなく吹き出し側に付く', () => {
     renderTooltip({ open: true, className: 'custom' })
     expect(screen.getByRole('tooltip').className).toContain('custom')

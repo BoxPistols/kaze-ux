@@ -42,6 +42,7 @@ const MenuEntry = ({ item, ...shared }: MenuEntryProps) => {
       {...common}
       item={item}
       isActive={isCurrentPath(pathname, item.href)}
+      isCurrentPage={pathname === item.href}
       hasChildren={submenu.length > 0}
       isExpanded={isExpanded}
       submenuId={isExpanded ? submenuId : undefined}>
@@ -58,6 +59,7 @@ const MenuEntry = ({ item, ...shared }: MenuEntryProps) => {
               {...common}
               item={child}
               isActive={isCurrentPath(pathname, child.href)}
+              isCurrentPage={pathname === child.href}
               hasChildren={false}
               isExpanded={false}
             />
