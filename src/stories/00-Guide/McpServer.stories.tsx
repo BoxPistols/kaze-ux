@@ -158,7 +158,7 @@ const McpServerContent = () => {
 
       <CodeBlock
         language='markdown'
-        caption='Cursor は .cursor/mcp.json に同じ内容を登録する。AI が MCP を使わないときは、次の文を Cursor のルールに加える'>
+        caption='Cursor は .cursor/mcp.json に同じ内容を登録する。AI が MCP を使わないときは、上の文を Cursor のルールに加える'>
         {KAZE_MCP_CURSOR_RULE}
       </CodeBlock>
 
