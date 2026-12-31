@@ -15,29 +15,26 @@ import { groupMenuItemsByCategory } from './utils'
 
 import type { AccountMenu as AccountMenuType, MenuItem } from './types'
 
-/**
- * サイドバーコンポーネントのProps型定義
- */
 export type SidebarProps = {
-  /** サイドバーの開閉状態 */
+  /** 広げているか。false のとき、常設ならアイコンだけの幅になり、重ねた表示なら画面から消える */
   isOpen: boolean
-  /** サイドバーを閉じるコールバック */
+  /** 項目か上端の名前を選んだときに呼ばれる */
   onClose: () => void
-  /** サイドバーの開閉を切り替えるコールバック */
+  /** 広げる・畳むのボタンと、重ねた表示の背景を押したときに呼ばれる */
   onToggle: () => void
-  /** メニューアイテム配列（オプション） */
+  /** 並べる行き先 */
   menuItems?: MenuItem[]
-  /** アプリケーション名（オプション） */
+  /** 上端に出す名前 */
   appName?: string
-  /** 現在のパス名（オプション） */
+  /** いま開いている場所。一致する項目に印を付ける */
   pathname?: string
-  /** デフォルトのURL（オプション） */
+  /** 上端の名前を押したときの行き先 */
   defaultUrl?: string
   /** アカウントメニュー */
   accountMenu?: AccountMenuType
-  /** タイトルの文字色（オプション） */
+  /** 上端の名前の文字色 */
   titleColor?: string
-  /** タイトルの背景色（オプション） */
+  /** 上端の名前の下地の色 */
   titleBackgroundColor?: string
   /**
    * 狭い画面用の表示にする。

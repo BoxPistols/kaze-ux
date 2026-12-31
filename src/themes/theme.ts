@@ -1,4 +1,3 @@
-// src/themes/theme.ts（統合後）
 import {
   type Components,
   type CssVarsTheme,
@@ -97,12 +96,12 @@ const spatialRootVars = () => ({
 })
 
 /**
- * Tailwind が参照する CSS 変数を :root に注入した componentStyles を返す。
+ * Tailwind が参照する CSS 変数を :root に注入した muiOverrides を返す。
  *
  * 変数の値を index.css に手打ちすると、MUI 側のトークンを直しても
  * Tailwind 側が古い値のまま残る。テーマ生成時に注入して同期させる。
  */
-const withCssVars = (base: typeof componentStyles, colors: ThemeColors) => ({
+const withCssVars = (base: typeof muiOverrides, colors: ThemeColors) => ({
   ...base,
   MuiCssBaseline: {
     styleOverrides: {
@@ -116,8 +115,8 @@ const withCssVars = (base: typeof componentStyles, colors: ThemeColors) => ({
   },
 })
 
-// コンポーネントスタイルの定義
-const componentStyles = {
+// MUI の部品ごとの見た目の上書き。明暗のどちらでも同じ物を使う
+const muiOverrides = {
   ...typographyComponentsOverrides,
   MuiCssBaseline: {
     styleOverrides: {
@@ -511,7 +510,7 @@ const componentStyles = {
       columnHeaderTitle: { fontWeight: 700 },
     },
   },
-  // ツールチップのカスタマイズ
+  // 補足の吹き出し
   MuiTooltip: {
     styleOverrides: {
       tooltip: ({ theme }: { theme: Theme }) => ({
@@ -1197,10 +1196,10 @@ export const createBrandTheme = ({
       dark: { palette: { mode: 'dark', ...dark, ...paletteExtras?.dark } },
     },
     components: {
-      ...componentStyles,
+      ...muiOverrides,
       MuiCssBaseline: {
         styleOverrides: {
-          ...componentStyles.MuiCssBaseline.styleOverrides,
+          ...muiOverrides.MuiCssBaseline.styleOverrides,
           // :root を先に、ダークスキームを後に出す。両者は同じ詳細度 (0,1,0)
           // のため、順序が逆だとライトの変数が勝ってダークで白面が残る
           ':root': {
@@ -1254,12 +1253,12 @@ export const createBrandModeTheme = (
       ...paletteExtras,
     } as PaletteOptions,
     components: {
-      ...withCssVars(componentStyles, colors),
+      ...withCssVars(muiOverrides, colors),
       ...(cssVars
         ? {
             MuiCssBaseline: {
               styleOverrides: {
-                ...withCssVars(componentStyles, colors).MuiCssBaseline
+                ...withCssVars(muiOverrides, colors).MuiCssBaseline
                   .styleOverrides,
                 ':root': {
                   ...createCssVars(colors),
@@ -1306,7 +1305,6 @@ const createDarkTheme = (scheme?: DarkColorScheme): Theme =>
 const createLightTheme = (scheme?: ColorScheme): Theme =>
   createBrandModeTheme(createLightThemeColors(scheme), 'light')
 
-// Theme 型も明示的にエクスポート
 export type { AppTheme }
 
 export { theme, lightTheme, darkTheme, createDarkTheme, createLightTheme }

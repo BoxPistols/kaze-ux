@@ -122,8 +122,8 @@ export const formatSecondsDuration = (seconds: number): string => {
 }
 
 /**
- * ファイルサイズをフォーマット
- * @param bytes - バイト数
+ * バイト数を、読みやすい単位（KB・MB など）の文字にする
+ * @param bytes - 元の大きさ
  * @returns フォーマット済みのファイルサイズ文字列
  */
 export const formatFileSize = (bytes: number): string => {

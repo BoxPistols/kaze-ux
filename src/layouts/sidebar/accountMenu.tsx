@@ -20,7 +20,7 @@ import type { AccountMenuItem } from './types'
 export type AccountMenuProps = {
   userName?: string
   userEmail?: string
-  /** サイドバーの開閉状態 */
+  /** サイドバーが広がっているか。畳んでいる間は顔写真だけを出す */
   isOpen?: boolean
   menuItems?: AccountMenuItem[]
 }

@@ -7,9 +7,9 @@ import { SidebarToggle } from './sidebarToggle'
 export type FullScreenLayoutWithSidebarProps = {
   /** Drawerの開閉状態 */
   isOpen: boolean
-  /** 閉じるコールバック */
+  /** 背景・Esc・開閉ボタンのどれでも呼ばれる */
   onClose: () => void
-  /** メインコンテンツ */
+  /** 画面いっぱいに置く本文 */
   children: React.ReactNode
 } & Required<
   Pick<SidebarProps, 'accountMenu' | 'menuItems' | 'appName' | 'defaultUrl'>

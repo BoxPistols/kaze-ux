@@ -22,7 +22,7 @@ export interface FabProps extends Omit<MuiFabProps, 'children'> {
   tooltip?: string
   /** ツールチップの位置 */
   tooltipPlacement?: 'top' | 'bottom' | 'left' | 'right'
-  /** ローディング状態 */
+  /** 押した後の処理が終わるまで true */
   loading?: boolean
   /** 表示/非表示アニメーション */
   visible?: boolean
@@ -99,7 +99,7 @@ const getPlacementStyles = (
  *   onClick={handleAdd}
  * />
  *
- * // ローディング状態
+ * // 処理を待っている間
  * <Fab
  *   icon={<SyncIcon />}
  *   tooltip="同期中"

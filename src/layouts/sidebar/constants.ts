@@ -41,8 +41,8 @@ export const defaultMenuItems: MenuItem[] = []
  * 本文の上下の余白（テーマの spacing の単位）。
  * 広い画面には上部バーが無いので、上を少し広く空ける
  */
-export const MAIN_ELEMENT_PADDING_TOP_SPACING = 4
-export const MAIN_ELEMENT_PADDING_BOTTOM_SPACING = 3
+export const PAGE_GAP_TOP = 4
+export const PAGE_GAP_BOTTOM = 3
 
 /** 本文の最大幅。テーマに layout が無いときに使う。値の意味はテーマ側と同じ */
 export const CONTAINER_MAX_WIDTH = {

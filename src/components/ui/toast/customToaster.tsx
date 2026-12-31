@@ -6,7 +6,7 @@ import { Toaster } from 'sonner'
 import { useDsMessages } from '@/locale'
 
 export interface CustomToasterProps {
-  /** 同時に表示するトーストの最大数 */
+  /** 重ねて出す通知の上限。超えた分は古い順に隠れる */
   visibleToasts?: number
   /** リッチカラーを使用 */
   richColors?: boolean
@@ -59,7 +59,7 @@ export type ToastOffset =
  * toast.dismiss(id)
  * ```
  *
- * 公式リファレンス: https://sonner.emilkowal.ski/toaster#api-reference
+ * sonner の設定の一覧: https://sonner.emilkowal.ski/toaster#api-reference
  */
 export const CustomToaster = ({
   visibleToasts = 5,
@@ -74,12 +74,11 @@ export const CustomToaster = ({
   const mode = useTheme().palette.mode
   const { common } = useDsMessages()
 
-  // SSR/hydrationの不一致を防ぐため、マウント後にのみレンダリング
+  // 通知の置き場はブラウザにしか無い。サーバーの出力と食い違わないよう、最初の描画では出さない
   useEffect(() => {
     setIsMounted(true)
   }, [])
 
-  // クライアントサイドでのみレンダリング
   if (!isMounted) {
     return null
   }

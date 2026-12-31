@@ -177,7 +177,7 @@ export interface ResourceTableProps<T extends { id: string | number }> {
   hideColumns?: string[]
   /** 行クリック時のコールバック */
   onRowClick?: (params: GridRowParams<T>) => void
-  /** ローディング状態 */
+  /** 行のデータを取りに行っている間 true */
   loading?: boolean
   /** 高さ */
   height?: string | number

@@ -23,8 +23,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * ページヘッダーコンポーネント
- * 見出しとサブタイトルを含む汎用的なページヘッダー
+ * 画面の先頭に置く見出し（h1）。補足の 1 行と、その画面の主操作を添えられる
  */
 export const PageHeader = ({
   title,

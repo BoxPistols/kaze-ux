@@ -21,7 +21,7 @@ import { FIELD_LABEL_LINE_HEIGHT, FIELD_TEXT_GAP } from '@/themes/field'
 import { HelpHint } from '../HelpHint'
 import { RequiredMark } from '../RequiredMark'
 
-// オプションの型定義
+// 選択肢 1 件。value で見分け、label を画面に出す
 export interface OptionType {
   value: string | number
   label: string
@@ -116,7 +116,7 @@ export const MultiSelectAutocomplete = ({
   const [internalValue, setInternalValue] = useState<OptionType[]>([])
   const currentValue = propValue !== undefined ? propValue : internalValue
 
-  // 値変更のハンドラー
+  // 選び直しを受け取る
   // 必須項目の場合、選択済みの項目を全て削除しようとする操作を防ぐ
   // currentValue.length > 0 の条件により、初期状態（未選択）からの選択は許可される
   const handleChange = useCallback(

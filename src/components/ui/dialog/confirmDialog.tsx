@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from 'react'
 
 export type ConfirmDialogProps = {
-  /** ダイアログのタイトル */
+  /** 何を確かめているかを示す見出し */
   title?: string
   /** 確認メッセージ */
   message?: string
@@ -34,7 +34,7 @@ export type ConfirmDialogProps = {
   confirmVariant?: 'text' | 'outlined' | 'contained'
   /** カスタムコンテンツ */
   children?: ReactNode
-  /** ローディング状態 */
+  /** 実行の返事を待っている間 true */
   loading?: boolean
   /** 確定ボタン無効化 */
   confirmDisabled?: boolean
